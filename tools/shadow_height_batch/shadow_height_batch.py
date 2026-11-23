@@ -23,6 +23,43 @@ import threading
 import traceback
 import zipfile
 
+
+
+def _use_own_geo_data():
+    """Use the PROJ and GDAL data shipped with this program. Other GIS software (ArcGIS, QGIS, PostGIS, OSGeo4W) often sets
+    PROJ_LIB / PROJ_DATA / GDAL_DATA / GDAL_DRIVER_PATH system-wide; an older proj.db then gives 'SQLite error',
+    'DATABASE.LAYOUT.VERSION' or 'cannot create CRS / geodetic CRS' errors, and foreign GDAL plugins can crash."""
+    import importlib.util
+    cands = [os.path.join(os.path.dirname(os.path.abspath(__file__)), "rasterio")]
+    try:
+        sp = importlib.util.find_spec("rasterio")
+        if sp and sp.submodule_search_locations:
+            cands += list(sp.submodule_search_locations)
+    except Exception:
+        pass
+    found = None
+    for d in cands:
+        pd_ = os.path.join(d, "proj_data")
+        if os.path.isfile(os.path.join(pd_, "proj.db")):
+            found = d; break
+    for k in ("GDAL_DRIVER_PATH", "GDAL_SKIP", "PROJ_CURL_CA_BUNDLE", "PROJ_USER_WRITABLE_DIRECTORY", "PROJ_AUX_DB"):
+        os.environ.pop(k, None)
+    if found:
+        os.environ["PROJ_DATA"] = os.environ["PROJ_LIB"] = os.path.join(found, "proj_data")
+        gd = os.path.join(found, "gdal_data")
+        if os.path.isdir(gd):
+            os.environ["GDAL_DATA"] = gd
+        else:
+            os.environ.pop("GDAL_DATA", None)
+    os.environ["PROJ_NETWORK"] = "OFF"
+    return found
+
+
+GEO_DATA_DIR = _use_own_geo_data()
+import warnings
+warnings.filterwarnings("ignore", message=".*not georeferenced.*")
+warnings.filterwarnings("ignore", message=".*no geotransform.*")
+
 import numpy as np
 import cv2
 import rasterio
@@ -32,7 +69,7 @@ import shapefile
 from PIL import Image, ImageDraw, ImageFont
 
 APP = "Shadow Height Batch"
-VERSION = "3.5"
+VERSION = "3.6"
 D2R, R2D = math.pi / 180.0, 180.0 / math.pi
 FT = 3.28084
 # automatic modes: minaret / mast shadows are 1.4-2.5 m wide; gaps between buildings and kerb lines are thinner
@@ -211,15 +248,17 @@ def read_points(path):
 # ======================================================================= image helpers
 class Img:
     def __init__(self, path):
-        if path.lower().endswith(".ecw"):
-            try:
-                self.ds = rasterio.open(path)
-            except Exception:
-                raise ValueError("ECW needs the Hexagon ECW driver. Export the ECW to GeoTIFF or JP2 in ArcGIS Pro "
-                                 "(Data > Export Raster) and select that file.")
-        else:
+        try:
             self.ds = rasterio.open(path)
+        except Exception as ex:
+            if path.lower().endswith((".ecw", ".sid")):
+                raise ValueError("ECW / MrSID can only be read through ArcGIS Pro (Hexagon/LizardTech licence). The program converts it "
+                                 "automatically when ArcGIS Pro is installed; otherwise export it to GeoTIFF/JP2. (" + str(ex) + ")")
+            raise ValueError(f"Cannot open the image {os.path.basename(path)}: {ex}")
         d = self.ds
+        if d.crs is None and d.transform == rasterio.Affine.identity():
+            raise ValueError(f"{os.path.basename(path)} has no georeference. For a Google Earth screenshot give its view KML "
+                             "(Google Earth view box); for other images add a world file / use a GeoTIFF.")
         self.crs = d.crs
         self.geographic = bool(d.crs and d.crs.is_geographic)
         latc = (d.bounds.top + d.bounds.bottom) / 2
@@ -511,7 +550,7 @@ def write_outputs(rows, img, opt, shaz, el, el_src, log):
             font = ImageFont.load_default()
     tiles = []
     for r, p in rows:
-        if not p["inside"]:
+        if img is None or not p.get("inside"):
             continue
         half = int(35 / img.pm)
         a, c0, r0 = img.read(p["col"], p["row"], half)
@@ -544,7 +583,7 @@ def write_outputs(rows, img, opt, shaz, el, el_src, log):
     if chips:
         np.savez_compressed(base + "_chips.npz", names=np.array([c[0] for c in chips]), chips=np.array([c[1] for c in chips], np.uint8),
                             vecs=np.array([c[2] for c in chips], np.float32))
-    if any(p.get("streak") for r, p in rows):
+    if img is not None and any(p.get("streak") for r, p in rows):
         try:
             n_html = write_review_html(rows, img, base, os.path.basename(base))
             log(f"Review page: {os.path.basename(base)}_review.html ({n_html} cards) - open it in a browser, mark Yes/No, press 'Save labels'"
@@ -555,6 +594,104 @@ def write_outputs(rows, img, opt, shaz, el, el_src, log):
     cnt = Counter(str(r.get("status", "")).split(" - ")[0].split(":")[0] for r, _ in rows)
     log(f"Done: {len(rows)} rows (" + ", ".join(f"{v} {k}" for k, v in cnt.most_common()) + f"). Outputs in {out}")
     log("   " + ", ".join(os.path.basename(base) + s for s in (".csv", "_points.shp", "_shadow_lines.shp", ".kml", "_review.jpg")))
+
+
+# ======================================================================= shadow lines drawn in Google Earth (no image needed)
+def read_lines(path):
+    """Paths (LineString) from KML/KMZ, or polylines from a WGS84 shapefile: list of dict(name, coords=[(lat, lon), ...])."""
+    out = []
+    ext = os.path.splitext(path)[1].lower()
+    if ext in (".kml", ".kmz"):
+        t = _kml_text(path)
+        for pm in re.findall(r"<Placemark[\s\S]*?</Placemark>", t):
+            nm = _tag(pm, "name", "") or ""
+            for blk in re.findall(r"<LineString>[\s\S]*?<coordinates>([\s\S]*?)</coordinates>", pm):
+                cs = [(float(c.split(",")[1]), float(c.split(",")[0])) for c in blk.split() if len(c.split(",")) >= 2]
+                if len(cs) >= 2:
+                    out.append(dict(name=nm.strip() or f"L{len(out) + 1}", coords=cs))
+    elif ext == ".shp":
+        prj = os.path.splitext(path)[0] + ".prj"
+        if os.path.exists(prj) and "PROJCS" in open(prj).read().upper():
+            raise ValueError("The lines shapefile is projected. Export it in WGS 1984 (geographic) first.")
+        r = shapefile.Reader(path)
+        fl = [f[0] for f in r.fields[1:]]; low = {f.lower(): f for f in fl}
+        nf = next((low[k] for k in ("name", "id", "label") if k in low), None)
+        for i, sr in enumerate(r.iterShapeRecords(), 1):
+            if sr.shape.shapeType in (3, 13, 23) and len(sr.shape.points) >= 2:
+                rec = dict(zip(fl, sr.record))
+                out.append(dict(name=str(rec.get(nf)) if nf else f"L{i}", coords=[(y, x) for x, y in sr.shape.points]))
+    return out
+
+
+def has_lines(path):
+    try:
+        return bool(path) and os.path.exists(path) and len(read_lines(path)) > 0
+    except Exception:
+        return False
+
+
+def _geo_len_az(la1, lo1, la2, lo2):
+    k = 111320.0 * math.cos(math.radians((la1 + la2) / 2))
+    dx, dy = (lo2 - lo1) * k, (la2 - la1) * 110700.0
+    return math.hypot(dx, dy), (math.degrees(math.atan2(dx, dy)) + 360) % 360
+
+
+def run_lines(opt, log=print, progress=lambda f: None):
+    """Each path = one shadow, drawn from the object base to the shadow tip (Google Earth ruler / Add Path).
+    Height = shadow length x tan(sun elevation). Sun: typed elevation; or the imagery date (+ time); with the date only,
+    the time is solved from each line's own direction."""
+    lines = read_lines(opt["points"])
+    if not lines:
+        raise ValueError("No paths (lines) found in " + os.path.basename(opt["points"]))
+    log(f"{len(lines)} shadow lines from {os.path.basename(opt['points'])}")
+    tz = opt.get("tz", 3.0)
+    rows = []
+    for i, ln in enumerate(lines):
+        progress(i / len(lines))
+        (la1, lo1), (la2, lo2) = ln["coords"][0], ln["coords"][-1]
+        L, az = _geo_len_az(la1, lo1, la2, lo2)
+        if len(ln["coords"]) > 2:                              # bent path: follow it
+            L = sum(_geo_len_az(*ln["coords"][j], *ln["coords"][j + 1])[0] for j in range(len(ln["coords"]) - 1))
+        el, src, note, flip = None, "", "", False
+        if opt.get("sun_elev") is not None:
+            el, src = float(opt["sun_elev"]), "entered by user (metadata)"
+        elif opt.get("date") is not None:
+            if opt.get("time") is not None:
+                t_utc = dt.datetime.combine(opt["date"], opt["time"]) - dt.timedelta(hours=tz)
+                el, sa = sun_position(t_utc, la1, lo1)[:2]
+                exp = (sa + 180) % 360
+                src = f"date {opt['date']} {opt['time'].strftime('%H:%M')}"
+                if abs(wrap180(az - exp)) > 90:
+                    flip = True
+                if min(abs(wrap180(az - exp)), abs(wrap180(az + 180 - exp))) > 20:
+                    note = f" - line direction is {min(abs(wrap180(az - exp)), abs(wrap180(az + 180 - exp))):.0f} deg off the sun's shadow direction"
+            else:
+                el, tl = elevation_from_date(opt["date"], tz, la1, lo1, az, None)
+                if el is None:
+                    el2, tl2 = elevation_from_date(opt["date"], tz, la1, lo1, (az + 180) % 360, None)
+                    if el2 is not None:
+                        el, tl, flip = el2, tl2, True
+                src = f"date {opt['date']}, time from line direction ({tl} local)" if el is not None else ""
+        if el is None:
+            rows.append((dict(name=ln["name"], status="no sun: give the sun elevation or the imagery date", height_m=None, lat=la1, lon=lo1,
+                              shadow_m=round(L, 2), shadow_az=round(az, 1)), dict(inside=False, streak=None)))
+            continue
+        if flip:                                               # drawn tip -> base: swap
+            (la1, lo1), (la2, lo2) = (la2, lo2), (la1, lo1); az = (az + 180) % 360
+            note = " - drawn tip to base, swapped" + note
+        h = L * math.tan(el * D2R)
+        lo_, hi_ = (L * 0.98 - 0.5) * math.tan((el - 1) * D2R), (L * 1.02 + 0.5) * math.tan((el + 1) * D2R)
+        st = ("ok" if h >= (opt.get("min_height") or 0) else "below minimum height") + note
+        rows.append((dict(name=ln["name"], status=st, height_m=round(h, 1), height_low_m=round(max(0, lo_), 1), height_high_m=round(hi_, 1),
+                          height_ft=round(h * FT, 1), dms=f"{dms(lo1, 'E', 'W')} {dms(la1, 'N', 'S')}", lat=round(la1, 7), lon=round(lo1, 7),
+                          shadow_m=round(L, 2), shadow_az=round(az, 1), sun_elev=round(el, 2), tip_lat=round(la2, 7), tip_lon=round(lo2, 7),
+                          sun_source=src), dict(inside=False, streak=None)))
+    progress(1.0)
+    ok = [r for r, _ in rows if r.get("height_m") is not None]
+    log(f"{len(ok)} heights from shadow lines" + (f" (sun {ok[0]['sun_elev']} deg)" if ok and opt.get("sun_elev") is not None else ""))
+    opt = dict(opt); opt.setdefault("out_name", "shadow_line_heights")
+    write_outputs(rows, None, opt, None, None, "", log)
+    return [r for r, _ in rows]
 
 
 # ======================================================================= learned shadow classifier
@@ -1080,7 +1217,9 @@ def download_service_image(opt, log=print, progress=lambda f: None, stop=lambda:
     k = 111320.0 * math.cos(math.radians((la0 + la1) / 2))
     wm, hm = (lo1 - lo0) * k, (la1 - la0) * 110700.0
     km2 = wm * hm / 1e6
-    lim = opt.get("max_service_km2", 25.0)
+    lim = opt.get("max_service_km2") or 1e9
+    if km2 > 50:
+        log(f"Large area ({km2:.0f} km2): about {int(km2 * 210)} tiles to download at level 19 - this can take a while.")
     if km2 > lim:
         raise ValueError(f"The area is {km2:.1f} km2 - larger than {lim:.0f} km2 per run. Split it into smaller areas "
                          "(several 'Limit to area' files) or use an exported image.")
@@ -1128,9 +1267,252 @@ def download_service_image(opt, log=print, progress=lambda f: None, stop=lambda:
     return out, sorted(dates)
 
 
+# ----------------------------------------------------------------------- ECW / MrSID through ArcGIS Pro
+ARCPY_CONVERT = r"""
+import sys, arcpy
+src, dst = sys.argv[1], sys.argv[2]
+ext = sys.argv[3] if len(sys.argv) > 3 else ""
+arcpy.env.overwriteOutput = True
+arcpy.env.compression = "LZ77"
+if ext:
+    w, s, e, n = [float(v) for v in ext.split(",")]
+    sr = arcpy.Describe(src).spatialReference
+    ex = arcpy.Extent(w, s, e, n, None, None, None, None, arcpy.SpatialReference(4326)).projectAs(sr)
+    arcpy.management.Clip(src, "%f %f %f %f" % (ex.XMin, ex.YMin, ex.XMax, ex.YMax), dst, "#", "#", "NONE", "NO_MAINTAIN_EXTENT")
+else:
+    arcpy.management.CopyRaster(src, dst, format="TIFF")
+print("ARCPY_OK")
+"""
+
+
+def find_arcgis_python():
+    """propy.bat of an installed ArcGIS Pro (registry, then the default folders)."""
+    cands = []
+    try:
+        import winreg
+        for hive in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
+            try:
+                k = winreg.OpenKey(hive, r"SOFTWARE\ESRI\ArcGISPro")
+                cands.append(winreg.QueryValueEx(k, "InstallDir")[0])
+            except Exception:
+                pass
+    except Exception:
+        pass
+    for env in ("ProgramFiles", "ProgramW6432", "LOCALAPPDATA"):
+        if os.environ.get(env):
+            cands += [os.path.join(os.environ[env], "ArcGIS", "Pro"), os.path.join(os.environ[env], "Programs", "ArcGIS", "Pro")]
+    for d in cands:
+        f = os.path.join(d, "bin", "Python", "Scripts", "propy.bat")
+        if os.path.exists(f):
+            return f
+    return None
+
+
+def convert_with_arcgis(path, out_dir, bbox=None, log=print):
+    """ECW / MrSID -> GeoTIFF with ArcGIS Pro's own Python (arcpy has the licensed decoders). bbox = (lat0, lon0, lat1, lon1) clips."""
+    import subprocess, tempfile
+    os.makedirs(out_dir, exist_ok=True)
+    tag = "" if not bbox else "_%.4f_%.4f_%.4f_%.4f" % bbox
+    dst = os.path.join(out_dir, os.path.splitext(os.path.basename(path))[0] + tag.replace(".", "p") + "_converted.tif")
+    if os.path.exists(dst) and os.path.getsize(dst) > 0:
+        log(f"Using the earlier conversion {os.path.basename(dst)}"); return dst
+    propy = find_arcgis_python()
+    if not propy:
+        raise ValueError("This image is ECW / MrSID. Its decoder is licensed and only ArcGIS Pro (or ERDAS/Global Mapper) has it - "
+                         "ArcGIS Pro was not found on this computer. Export the image to GeoTIFF/JP2 (ArcGIS Pro: Export Raster) and select that.")
+    scr = os.path.join(tempfile.gettempdir(), "shb_arcpy_convert.py")
+    open(scr, "w").write(ARCPY_CONVERT)
+    args = [propy, scr, path, dst] + (["%f,%f,%f,%f" % (bbox[1], bbox[0], bbox[3], bbox[2])] if bbox else [])
+    log(f"Converting {os.path.basename(path)} with ArcGIS Pro ({'clip to the area' if bbox else 'whole image - can take a while'}) ...")
+    flags = 0x08000000 if os.name == "nt" else 0          # CREATE_NO_WINDOW
+    r = subprocess.run(args, capture_output=True, text=True, timeout=6 * 3600, creationflags=flags)
+    if "ARCPY_OK" not in (r.stdout or "") or not os.path.exists(dst):
+        raise ValueError("ArcGIS Pro could not convert the image:\n" + ((r.stdout or "") + (r.stderr or ""))[-1500:])
+    log(f"Converted to {os.path.basename(dst)}")
+    return dst
+
+
+# ----------------------------------------------------------------------- Google Earth: screenshot + view KML, GroundOverlay
+def _kml_text(path):
+    if path.lower().endswith(".kmz"):
+        with zipfile.ZipFile(path) as z:
+            return z.read(next(n for n in z.namelist() if n.lower().endswith(".kml"))).decode("utf-8", "replace")
+    return open(path, encoding="utf-8", errors="replace").read()
+
+
+def _tag(block, name, default=None):
+    m_ = re.search(r"<(?:\w+:)?%s>\s*([^<]*?)\s*</(?:\w+:)?%s>" % (name, name), block)
+    return m_.group(1) if m_ else default
+
+
+def read_ge_view(path):
+    """Camera of a Google Earth Pro view (PhotoOverlay / Placemark / Document with <Camera> or <LookAt>) saved as KML/KMZ."""
+    t = _kml_text(path)
+    cam = re.search(r"<Camera>([\s\S]*?)</Camera>", t)
+    if cam:
+        c = cam.group(1)
+        v = dict(lat=float(_tag(c, "latitude")), lon=float(_tag(c, "longitude")), alt=float(_tag(c, "altitude", 0)),
+                 heading=float(_tag(c, "heading", 0)), tilt=float(_tag(c, "tilt", 0)), roll=float(_tag(c, "roll", 0)),
+                 mode=_tag(c, "altitudeMode", "relativeToGround"))
+    else:
+        la = re.search(r"<LookAt>([\s\S]*?)</LookAt>", t)
+        if not la:
+            raise ValueError(f"{os.path.basename(path)} has no <Camera> or <LookAt>. In Google Earth Pro save the view with "
+                             "Add > Photo (Photo Overlay) or a placemark 'Snapshot current view', then File > Save Place As.")
+        c = la.group(1)
+        v = dict(lat=float(_tag(c, "latitude")), lon=float(_tag(c, "longitude")), alt=float(_tag(c, "range", 0)) + float(_tag(c, "altitude", 0)),
+                 heading=float(_tag(c, "heading", 0)), tilt=float(_tag(c, "tilt", 0)), roll=0.0, mode="relativeToGround")
+    return v
+
+
+def find_ge_view_for(img_path):
+    """A KML/KMZ with a camera next to the screenshot (same name first, then any)."""
+    d = os.path.dirname(os.path.abspath(img_path)); stem = os.path.splitext(os.path.basename(img_path))[0].lower()
+    files = [f for f in os.listdir(d) if f.lower().endswith((".kml", ".kmz"))]
+    files.sort(key=lambda f: 0 if os.path.splitext(f)[0].lower() == stem else 1)
+    for f in files:
+        try:
+            read_ge_view(os.path.join(d, f)); return os.path.join(d, f)
+        except Exception:
+            continue
+    return None
+
+
+def georef_ge_screenshot(img_path, view_path, out_dir, fov_deg=60.0, gsd=None, log=print):
+    """Google Earth Pro straight-down screenshot ('File > Save > Save Image') + its view KML -> north-up GeoTIFF (EPSG:4326).
+    Ground pixel size = 2 x camera height x tan(FOV/2) / image width (Google Earth: 60 deg horizontal field of view)."""
+    v = read_ge_view(view_path)
+    if abs(v["tilt"]) > 1.0:
+        raise ValueError(f"The Google Earth view is tilted {v['tilt']:.1f} deg. Press U (look straight down) and R (reset), "
+                         "save the image and the view again.")
+    if (v["mode"] or "").lower() == "absolute":
+        log("Note: the view altitude is 'absolute' (above sea level) - Riyadh ground (~600 m) is not subtracted; "
+            "use 'relative to ground' views or give the pixel size.")
+    im = np.array(Image.open(img_path).convert("RGB"))
+    H, W = im.shape[:2]
+    g = gsd or 2.0 * v["alt"] * math.tan(math.radians(fov_deg) / 2.0) / W
+    log(f"Google Earth view: camera {v['alt']:.0f} m above ground, heading {v['heading']:.1f} deg, {W} x {H} px -> {g:.3f} m per pixel")
+    if g > 0.6:
+        log(f"WARNING: {g:.2f} m per pixel is coarse for thin objects - zoom in closer (camera below ~{0.35 * W / (2 * math.tan(math.radians(fov_deg) / 2)):.0f} m "
+            "for this image width) and use 'Save Image' with the largest resolution.")
+    ps = math.radians(v["heading"]); Rm = 6371008.8
+    kx = Rm * math.cos(math.radians(v["lat"])) * math.pi / 180.0; ky = Rm * math.pi / 180.0
+    half = math.hypot(W, H) / 2 * g
+    n = int(2 * half / g)
+    dlon, dlat = 2 * half / kx / n, 2 * half / ky / n
+    from rasterio.transform import from_origin
+    T = from_origin(v["lon"] - half / kx, v["lat"] + half / ky, dlon, dlat)
+    jj, ii = np.meshgrid(np.arange(n), np.arange(n))
+    lon = T.c + (jj + 0.5) * dlon; lat = T.f - (ii + 0.5) * dlat
+    e = (lon - v["lon"]) * kx; nn = (lat - v["lat"]) * ky
+    u = e * math.cos(ps) - nn * math.sin(ps); w_ = e * math.sin(ps) + nn * math.cos(ps)
+    mapx = (W / 2 + u / g).astype(np.float32); mapy = (H / 2 - w_ / g).astype(np.float32)
+    out = cv2.remap(im, mapx, mapy, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0))
+    os.makedirs(out_dir, exist_ok=True)
+    dst = os.path.join(out_dir, os.path.splitext(os.path.basename(img_path))[0] + "_georef.tif")
+    with rasterio.open(dst, "w", driver="GTiff", width=n, height=n, count=3, dtype="uint8", crs="EPSG:4326", transform=T,
+                       compress="deflate", nodata=0) as d:
+        d.write(np.moveaxis(out, -1, 0))
+    return dst
+
+
+def georef_ground_overlay(kml_path, out_dir, log=print):
+    """KML/KMZ GroundOverlay (LatLonBox with rotation, or gx:LatLonQuad) + its image -> north-up GeoTIFF (EPSG:4326)."""
+    t = _kml_text(kml_path)
+    go = re.search(r"<GroundOverlay>([\s\S]*?)</GroundOverlay>", t)
+    if not go:
+        if "<PhotoOverlay" in t or "<Camera>" in t:
+            raise ValueError("This KML is a Google Earth view without an image. Select the saved screenshot (JPG) as the Image "
+                             "and this KML in the 'Google Earth view' box.")
+        raise ValueError(f"{os.path.basename(kml_path)} has no GroundOverlay image.")
+    b = go.group(1)
+    href = _tag(b, "href")
+    if not href:
+        raise ValueError("The GroundOverlay has no image (Icon href).")
+    href = href.replace("&amp;", "&")
+    if kml_path.lower().endswith(".kmz"):
+        with zipfile.ZipFile(kml_path) as z:
+            nm = next((x for x in z.namelist() if x.replace("\\", "/").endswith(href.replace("\\", "/"))), None)
+            if not nm:
+                raise ValueError("Image " + href + " not found inside the KMZ.")
+            im = Image.open(__import__("io").BytesIO(z.read(nm))).convert("RGB")
+    else:
+        f = href if os.path.isabs(href) else os.path.join(os.path.dirname(os.path.abspath(kml_path)), href)
+        if not os.path.exists(f):
+            raise ValueError("GroundOverlay image not found: " + f)
+        im = Image.open(f).convert("RGB")
+    a = np.array(im); H, W = a.shape[:2]
+    quad = re.search(r"<gx:LatLonQuad>[\s\S]*?<coordinates>([\s\S]*?)</coordinates>", b)
+    if quad:
+        pts = [tuple(map(float, c.split(",")[:2])) for c in quad.group(1).split()]       # lon,lat: LL, LR, UR, UL
+    else:
+        N, S_, E, Wd = (float(_tag(b, k)) for k in ("north", "south", "east", "west"))
+        rot = math.radians(float(_tag(b, "rotation", 0) or 0))
+        cx, cy = (E + Wd) / 2, (N + S_) / 2; k = math.cos(math.radians(cy))
+        def rp(x, y):
+            dx, dy = (x - cx) * k, y - cy
+            return cx + (dx * math.cos(rot) - dy * math.sin(rot)) / k, cy + dx * math.sin(rot) + dy * math.cos(rot)
+        pts = [rp(Wd, S_), rp(E, S_), rp(E, N), rp(Wd, N)]
+    lons = [p[0] for p in pts]; lats = [p[1] for p in pts]
+    lon0, lon1, lat0, lat1 = min(lons), max(lons), min(lats), max(lats)
+    mx = (lon1 - lon0) * 111320 * math.cos(math.radians((lat0 + lat1) / 2)) / W
+    my = (lat1 - lat0) * 110700 / H
+    res = min(mx, my) if min(mx, my) > 0 else 0.3
+    nw, nh = int((lon1 - lon0) * 111320 * math.cos(math.radians((lat0 + lat1) / 2)) / res), int((lat1 - lat0) * 110700 / res)
+    from rasterio.transform import from_bounds
+    T = from_bounds(lon0, lat0, lon1, lat1, nw, nh)
+    src = np.float32([[0, H], [W, H], [W, 0], [0, 0]])
+    dstp = np.float32([[(p[0] - lon0) / (lon1 - lon0) * nw, (lat1 - p[1]) / (lat1 - lat0) * nh] for p in pts])
+    M = cv2.getPerspectiveTransform(src, dstp)
+    out = cv2.warpPerspective(a, M, (nw, nh), flags=cv2.INTER_LINEAR, borderValue=(0, 0, 0))
+    dst = os.path.join(out_dir, os.path.splitext(os.path.basename(kml_path))[0] + "_overlay.tif")
+    os.makedirs(out_dir, exist_ok=True)
+    with rasterio.open(dst, "w", driver="GTiff", width=nw, height=nh, count=3, dtype="uint8", crs="EPSG:4326", transform=T,
+                       compress="deflate", nodata=0) as d:
+        d.write(np.moveaxis(out, -1, 0))
+    log(f"GroundOverlay georeferenced: {nw} x {nh} px, {res:.2f} m per pixel")
+    return dst
+
+
+def _bbox_for(opt, buf_m=250.0):
+    try:
+        la0, lo0, la1, lo1 = extent_for_service(dict(opt, _log=lambda *a: None))
+        return la0, lo0, la1, lo1
+    except Exception:
+        return None
+
+
 def prepare_image(opt, log=print, progress=lambda f: None, stop=lambda: False):
     """If the image is a service URL, download the area and fill the date from the service metadata when the sun is to come from the date."""
-    if not is_service(opt.get("image")):
+    img_ = (opt.get("image") or "").strip().strip('"')
+    if img_ and not is_service(img_):
+        ext = os.path.splitext(img_)[1].lower()
+        out_dir = opt.get("out_dir") or os.path.join(os.path.dirname(os.path.abspath(img_)), "shadow_height_output")
+        if ext in (".kml", ".kmz"):
+            return dict(opt, image=georef_ground_overlay(img_, out_dir, log))
+        if ext in (".ecw", ".sid"):
+            try:
+                with rasterio.open(img_):
+                    return opt                                   # this GDAL can read it
+            except Exception:
+                pass
+            bb = _bbox_for(opt) if (opt.get("area") or opt.get("points")) else None
+            return dict(opt, image=convert_with_arcgis(img_, out_dir, bb, log))
+        if ext in (".jpg", ".jpeg", ".png", ".bmp"):
+            georef = False
+            try:
+                with rasterio.open(img_) as d_:
+                    georef = d_.crs is not None or d_.transform != rasterio.Affine.identity()
+            except Exception:
+                pass
+            if opt.get("ge_view") or not georef:
+                view = opt.get("ge_view") or find_ge_view_for(img_)
+                if not view:
+                    raise ValueError("This picture has no georeference. If it is a Google Earth screenshot, also give the view KML "
+                                     "(Google Earth Pro: Add > Photo or 'Snapshot current view', File > Save Place As) in the 'Google Earth view' box.")
+                return dict(opt, image=georef_ge_screenshot(img_, view, out_dir, opt.get("ge_fov", 60.0), opt.get("ge_gsd"), log))
+        return opt
+    if not is_service(img_):
         return opt
     opt = dict(opt)
     path, dates = download_service_image(opt, log, progress, stop)
@@ -1830,6 +2212,76 @@ def selftest(folder):
         ok = ok and good
     except Exception as ex:
         print("Training test FAILED:", ex); traceback.print_exc(); ok = False
+    # Google Earth: screenshot + view KML, GroundOverlay KML, and shadow lines (paths) without any image
+    try:
+        with rasterio.open(tif) as src_:
+            arr = np.moveaxis(src_.read(), 0, -1)
+        img0 = Img(tif)
+        la_c, lo_c = img0.to_latlon(img0.ds.width / 2, img0.ds.height / 2)
+        Wg, Hg, gsd_, head = 1400, 900, 0.40, 25.0
+        alt = gsd_ * Wg / (2 * math.tan(math.radians(30)))
+        ps = math.radians(head); Rm = 6371008.8
+        kx = Rm * math.cos(math.radians(la_c)) * math.pi / 180; ky = Rm * math.pi / 180
+        yy, xx = np.mgrid[0:Hg, 0:Wg]
+        u = (xx + 0.5 - Wg / 2) * gsd_; w_ = (Hg / 2 - (yy + 0.5)) * gsd_
+        e = u * math.cos(ps) + w_ * math.sin(ps); nn = -u * math.sin(ps) + w_ * math.cos(ps)
+        lat_ = la_c + nn / ky; lon_ = lo_c + e / kx
+        xs_, ys_ = warp_transform("EPSG:4326", img0.crs, lon_.ravel().tolist(), lat_.ravel().tolist())
+        inv = ~img0.ds.transform
+        cc = np.array([inv * (x_, y_) for x_, y_ in zip(xs_, ys_)], np.float32)
+        shot = cv2.remap(arr, cc[:, 0].reshape(Hg, Wg), cc[:, 1].reshape(Hg, Wg), cv2.INTER_LINEAR, borderValue=(200, 200, 200))
+        gdir = os.path.join(folder, "selftest_google_earth"); os.makedirs(gdir, exist_ok=True)
+        Image.fromarray(shot).save(os.path.join(gdir, "screenshot.jpg"), quality=95)
+        open(os.path.join(gdir, "screenshot.kml"), "w").write(
+            f'<kml><PhotoOverlay><Camera><longitude>{lo_c}</longitude><latitude>{la_c}</latitude><altitude>{alt}</altitude>'
+            f'<heading>{head}</heading><tilt>0</tilt><roll>0</roll><gx:altitudeMode>relativeToSeaFloor</gx:altitudeMode></Camera></PhotoOverlay></kml>')
+        o = prepare_image(dict(image=os.path.join(gdir, "screenshot.jpg"), out_dir=gdir), log=print)
+        rows_g = run_batch(dict(image=o["image"], points=pcsv, out_dir=os.path.join(gdir, "out"), search_m=8, max_shadow_m=80,
+                                sun_elev=el, shadow_az=None, min_height=None), log=print)
+        eg = [abs((r.get("height_m") or 0) - h) for (c, r_, h), r in zip(towers, rows_g)]
+        good = max(eg) <= 3.0
+        print(f"Google Earth screenshot: heights {[float(r.get('height_m') or 0) for r in rows_g]}", "OK" if good else "FAILED")
+        ok = ok and good
+        # GroundOverlay: north-up JPG + LatLonBox
+        b_ = img0.ds.bounds
+        lo_w, la_s = warp_transform(img0.crs, "EPSG:4326", [b_.left], [b_.bottom]); lo_e, la_n = warp_transform(img0.crs, "EPSG:4326", [b_.right], [b_.top])
+        geo_n = os.path.join(gdir, "overlay.tif")
+        from rasterio.warp import reproject as _rp, Resampling as _RS
+        from rasterio.transform import from_bounds as _fb
+        nw_, nh_ = 1000, 1000
+        T_ = _fb(lo_w[0], la_s[0], lo_e[0], la_n[0], nw_, nh_)
+        o3 = np.zeros((3, nh_, nw_), np.uint8)
+        with rasterio.open(tif) as src_:
+            for bi in range(3):
+                _rp(rasterio.band(src_, bi + 1), o3[bi], dst_transform=T_, dst_crs="EPSG:4326", resampling=_RS.bilinear)
+        Image.fromarray(np.moveaxis(o3, 0, -1)).save(os.path.join(gdir, "overlay.jpg"), quality=95)
+        open(os.path.join(gdir, "overlay.kml"), "w").write(
+            f'<kml><GroundOverlay><Icon><href>overlay.jpg</href></Icon><LatLonBox><north>{la_n[0]}</north><south>{la_s[0]}</south>'
+            f'<east>{lo_e[0]}</east><west>{lo_w[0]}</west><rotation>0</rotation></LatLonBox></GroundOverlay></kml>')
+        o = prepare_image(dict(image=os.path.join(gdir, "overlay.kml"), out_dir=gdir), log=print)
+        rows_o = run_batch(dict(image=o["image"], points=pcsv, out_dir=os.path.join(gdir, "out_overlay"), search_m=8, max_shadow_m=80,
+                                sun_elev=el, shadow_az=None, min_height=None), log=print)
+        eo = [abs((r.get("height_m") or 0) - h) for (c, r_, h), r in zip(towers, rows_o)]
+        good = max(eo) <= 3.0
+        print(f"Google Earth GroundOverlay: heights {[float(r.get('height_m') or 0) for r in rows_o]}", "OK" if good else "FAILED")
+        ok = ok and good
+        # shadow lines drawn as paths: height = length x tan(sun)
+        L_ = [h / math.tan(math.radians(el)) for c, r_, h in towers]
+        pm_ = ""
+        for (c, r_, h), la, lo, Lm in zip(towers, lats, lons, L_):
+            la2 = la + Lm * math.cos(math.radians(shaz)) / 110700.0; lo2 = lo + Lm * math.sin(math.radians(shaz)) / (111320.0 * math.cos(math.radians(la)))
+            pm_ += f"<Placemark><name>T{h}</name><LineString><coordinates>{lo},{la},0 {lo2},{la2},0</coordinates></LineString></Placemark>"
+        open(os.path.join(gdir, "paths.kml"), "w").write(f"<kml><Document>{pm_}</Document></kml>")
+        rows_l = run_lines(dict(points=os.path.join(gdir, "paths.kml"), out_dir=os.path.join(gdir, "out_lines"), sun_elev=el), log=print)
+        el_ = [abs((r.get("height_m") or 0) - h) for (c, r_, h), r in zip(towers, rows_l)]
+        rows_d = run_lines(dict(points=os.path.join(gdir, "paths.kml"), out_dir=os.path.join(gdir, "out_lines_date"), date=dt.date(2025, 3, 30), tz=3.0), log=print)
+        good = max(el_) <= 0.5 and all(r.get("height_m") for r in rows_d)
+        print(f"Shadow lines (paths): heights {[r.get('height_m') for r in rows_l]}, from date only {[r.get('height_m') for r in rows_d]}",
+              "OK" if good else "FAILED")
+        ok = ok and good
+    except Exception as ex:
+        print("Google Earth test FAILED:", ex); traceback.print_exc(); ok = False
+    print("PROJ data:", os.environ.get("PROJ_DATA"))
     try:
         n_m = len(read_sites(builtin_mosques()))
         print(f"Built-in mosque list: {n_m} mosques", "OK" if n_m > 10000 else "FAILED")
@@ -1846,7 +2298,7 @@ def gui():
     from tkinter import ttk, filedialog, messagebox
     root = tk.Tk(); root.title(f"{APP} {VERSION}"); root.geometry("860x900")
     v = {k: tk.StringVar() for k in ("image", "points", "mosques", "area", "out", "elev", "date", "time", "tz", "az", "search", "maxsh", "minh", "dn", "de", "train",
-                                     "second", "token", "elev2", "az2")}
+                                     "second", "token", "elev2", "az2", "geview", "gegsd")}
     v["tz"].set("3"); v["search"].set("25"); v["maxsh"].set("80"); v["minh"].set("15"); v["dn"].set("0"); v["de"].set("0")
     mode = tk.StringVar(value="known")
     job = tk.StringVar(value="points")
@@ -1876,11 +2328,15 @@ def gui():
         if browse:
             ttk.Button(frm, text="Browse...", command=browse).grid(row=r, column=2, padx=4)
     vec = [("Vector", "*.csv *.txt *.shp *.kml *.kmz"), ("All", "*.*")]
-    row(1, "Image (file or service URL)", v["image"], lambda: v["image"].set(filedialog.askopenfilename(filetypes=[("Images", "*.tif *.tiff *.jp2 *.img *.ecw"), ("All", "*.*")])))
-    row(2, "Points (CSV / SHP / KML)", v["points"], lambda: v["points"].set(filedialog.askopenfilename(filetypes=vec)))
+    row(1, "Image (file / URL / GE)", v["image"], lambda: v["image"].set(filedialog.askopenfilename(filetypes=[("Images", "*.tif *.tiff *.jp2 *.img *.ecw *.sid *.jpg *.jpeg *.png *.kml *.kmz"), ("All", "*.*")])))
+    row(2, "Points or GE paths", v["points"], lambda: v["points"].set(filedialog.askopenfilename(filetypes=vec)))
     row(3, "Mosques file (optional)", v["mosques"], lambda: v["mosques"].set(filedialog.askopenfilename(filetypes=vec)))
     row(4, "Limit to area (optional)", v["area"], lambda: v["area"].set(filedialog.askopenfilename(filetypes=vec)))
     row(5, "Output folder", v["out"], lambda: v["out"].set(filedialog.askdirectory()))
+    row(10, "Google Earth view (KML)", v["geview"], lambda: v["geview"].set(filedialog.askopenfilename(filetypes=[("Google Earth", "*.kml *.kmz"), ("All", "*.*")])))
+    gf = ttk.Frame(frm); gf.grid(row=11, column=1, sticky="w")
+    ttk.Label(gf, text="for a Google Earth screenshot (JPG). Pixel size m (optional, from the scale bar):").pack(side="left")
+    ttk.Entry(gf, textvariable=v["gegsd"], width=8).pack(side="left", padx=4)
     sf = ttk.LabelFrame(frm, text="Second image check (optional) - basemap / WMS / WMTS / ArcGIS MapServer URL, or an image file of another date", padding=6)
     sf.grid(row=9, column=0, columnspan=3, sticky="we", pady=4)
     ttk.Entry(sf, textvariable=v["second"], width=78).grid(row=0, column=0, columnspan=5, sticky="we")
@@ -1925,13 +2381,28 @@ def gui():
                 outm = run_train(folders, log=log)
                 root.after(0, lambda: messagebox.showinfo(APP, "Model trained and saved:\n" + outm))
                 return
-            out = v["out"].get() or os.path.join(os.path.dirname(v["image"].get()), "shadow_height_output")
+            pts_ = v["points"].get().strip()
+            lines_mode = j == "points" and has_lines(pts_)
+            out = v["out"].get() or os.path.join(os.path.dirname(v["image"].get().strip() or pts_ or os.getcwd()), "shadow_height_output")
             o = dict(image=v["image"].get(), points=v["points"].get().strip() or None, out_dir=out,
                      search_m=num("search", 25), max_shadow_m=num("maxsh", 80), min_height=num("minh"), shadow_az=num("az"),
                      offset_n=num("dn", 0), offset_e=num("de", 0), tz=num("tz", 3), use_known=mode.get() == "known",
                      mosques=v["mosques"].get().strip() or None, area=v["area"].get().strip() or None,
                      second=v["second"].get().strip() or None, second_token=v["token"].get().strip() or None,
-                     second_elev=num("elev2"), second_az=num("az2"))
+                     second_elev=num("elev2"), second_az=num("az2"), ge_view=v["geview"].get().strip() or None, ge_gsd=num("gegsd"))
+            if lines_mode:
+                o["use_known"] = False
+                if v["elev"].get().strip() and mode.get() != "date":
+                    o["sun_elev"] = num("elev")
+                elif v["date"].get().strip():
+                    o["date"] = dt.date.fromisoformat(v["date"].get().strip())
+                    if v["time"].get().strip():
+                        hh, mm = v["time"].get().strip().split(":")[:2]; o["time"] = dt.time(int(hh), int(mm))
+                else:
+                    raise ValueError("Shadow lines: type the sun elevation, or the Google Earth imagery date (shown at the bottom of Google Earth).")
+                run_lines(o, log=log, progress=lambda f: root.after(0, lambda: pb.configure(value=f * 100)))
+                root.after(0, lambda: messagebox.showinfo(APP, "Finished. Results in:\n" + out))
+                return
             if not o["image"]:
                 raise ValueError("Choose the image: a GeoTIFF / JP2 file, or paste an imagery service URL (WMS / WMTS / ArcGIS MapServer) "
                                  "into the Image box together with a 'Limit to area' file.")
@@ -2019,6 +2490,9 @@ def main():
     ap.add_argument("--no-known", action="store_true", help="ignore known_height_m column")
     ap.add_argument("--scan", action="store_true", help="scan the whole image (or --area) for tall thin objects; no points needed")
     ap.add_argument("--area", help="KML/KMZ/SHP/CSV whose extent limits the scan")
+    ap.add_argument("--ge-view", help="Google Earth view KML/KMZ (Camera/LookAt) for a screenshot given as --image")
+    ap.add_argument("--ge-fov", type=float, default=60.0, help="Google Earth horizontal field of view (default 60)")
+    ap.add_argument("--ge-gsd", type=float, help="screenshot metres per pixel (overrides the camera calculation)")
     ap.add_argument("--second", help="second view: image file, ArcGIS .../MapServer URL, XYZ/WMTS URL with {z}/{x}/{y}, or WMS URL")
     ap.add_argument("--second-token"); ap.add_argument("--second-zoom", type=int, default=19)
     ap.add_argument("--second-elev", type=float); ap.add_argument("--second-az", type=float)
@@ -2052,6 +2526,14 @@ def main():
         o["date"] = dt.date.fromisoformat(a.date)
         if a.time:
             hh, mm = a.time.split(":")[:2]; o["time"] = dt.time(int(hh), int(mm))
+    o.update(ge_view=a.ge_view, ge_fov=a.ge_fov, ge_gsd=a.ge_gsd)
+    if a.points and has_lines(a.points) and not (a.mosques_auto or a.mosques or a.scan):
+        o["use_known"] = False
+        run_lines(o)
+        return
+    if o.get("image") and not is_service(o["image"]):
+        o["area"] = a.area
+        o = prepare_image(o)
     if is_service(o.get("image")):
         o["area"] = a.area; o["mosques"] = a.mosques
         if not o.get("out_dir"):

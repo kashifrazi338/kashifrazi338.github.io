@@ -1,4 +1,4 @@
-SHADOW HEIGHT BATCH 3.5  -  heights of minarets, towers, poles and pylons from satellite shadows
+SHADOW HEIGHT BATCH 3.6  -  heights of minarets, towers, poles and pylons from satellite shadows
 ================================================================================================
 
 WHAT IT DOES
@@ -62,6 +62,33 @@ In dense blocks, narrow gaps between buildings still look like minaret shadows, 
 About 200-300 labelled examples from your own imagery should improve it clearly.
 Shadows that fall into a dark courtyard or onto another building's shadow cannot be seen - those minarets are missed.
 
+NEW IN 3.6
+- No more PROJ / SQLite / "geodetic CRS" errors: the program always uses its own PROJ and GDAL data, even when ArcGIS, QGIS,
+  PostGIS or OSGeo4W have set PROJ_LIB / GDAL_DATA on the computer (that older proj.db caused the errors).
+- ECW and MrSID: select them directly. Their decoders are licensed (Hexagon / LizardTech) and cannot be shipped in this
+  program, so it converts them through your installed ArcGIS Pro automatically (only the area / around the points if given,
+  otherwise the whole image) and keeps the GeoTIFF in the output folder for the next run.
+- No area limit for service downloads (large areas just take longer).
+- GOOGLE EARTH (see below).
+
+GOOGLE EARTH PRO
+A) Shadow lines - no image needed (most direct):
+   In Google Earth Pro draw each shadow with Add > Path (or the Ruler > Path, Save): click the object's BASE first, then the
+   shadow TIP. Put the paths in a folder, right-click > Save Place As > KML/KMZ. In the program: "Measure heights at my points",
+   Points = that KML, and type either the sun elevation, or the imagery date shown at the bottom of Google Earth
+   (historical imagery slider). With the date only, the time of day is worked out from each line's direction.
+   Output: CSV / shapefile / KML with the height of every line.
+B) Screenshot + view KML (automatic shadow finding):
+   1. Look straight down: press U, then R (north up is not required, the heading is read from the KML).
+   2. Zoom in so thin shadows are at least 15-20 pixels long (camera below ~800 m for a 2500 px wide image).
+   3. File > Save > Save Image (largest resolution) -> screenshot.jpg
+   4. Add > Photo (Photo Overlay) at the same view, or a placemark with 'Snapshot current view', then
+      right-click > Save Place As -> screenshot.kml  (same name as the JPG: found automatically)
+   In the program: Image = screenshot.jpg, Google Earth view = screenshot.kml (or leave empty when it has the same name),
+   Points (or an automatic mode), Sun = imagery date. Pixel size = 2 x camera height x tan(30 deg) / image width;
+   if Google Earth shows a scale bar you can type the exact metres per pixel instead.
+C) Ground Overlay KML/KMZ (image with LatLonBox or LatLonQuad): select the KML/KMZ itself as the Image.
+
 WORK FROM A SERVICE URL ONLY - NO IMAGE FILE (NEW in 3.3)
 Paste the imagery service into the Image box instead of a file:
    ArcGIS MapServer   https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer
@@ -70,7 +97,7 @@ Paste the imagery service into the Image box instead of a file:
    WMTS / XYZ         https://yourserver/.../{TileMatrix}/{TileRow}/{TileCol}.jpg   or   .../{z}/{x}/{y}.jpg
    (a Map Viewer link "...mapviewer/index.html?url=<service>" also works - the service URL is taken out of it)
 and choose "Limit to area" (KML/KMZ/SHP/CSV, or an image file whose extent is the area) and an Output folder.
-The program downloads only that area (up to 25 km2 per run) at 0.3 m into service_image.tif in the output folder and
+The program downloads only that area at 0.3 m into service_image.tif in the output folder and
 extracts from it. Sun: World Imagery tells the acquisition date of the area - leave the sun options as they are
 (or choose "Image date" and leave it empty) and the program uses that date and the shadow direction it measures
 (about +-10% on heights). If the service gives no date (plain WMS), enter the sun elevation or the date.
