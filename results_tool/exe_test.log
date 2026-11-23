@@ -59,8 +59,36 @@ Review load: top 12% of candidates hold half of the real objects, top 42% hold 8
 Trained on 41 confirmed / 822 rejected examples; cross-validated AUC 0.83 (l2=0.3), 0.82 (l2=0.1), 0.81 (l2=0.03), 0.78 (l2=0.01); using l2=0.3
 Model saved: exe_test\selftest_model.npz  (6 new examples). Automatic modes use it from now on. Share it with colleagues by copying shadow_model.npz next to their ShadowHeightBatch.exe.
 Training + review page: OK
+Google Earth view: camera 485 m above ground, heading 25.0 deg, 1400 x 900 px -> 0.400 m per pixel
+6 points read; image 1664 x 1664 px, 0.40 x 0.40 m per pixel
+Shadow direction detected from 6 image windows: 302 deg
+Sun elevation used: 50.00 deg  (entered by user (metadata))
+Review page: shadow_heights_review.html (6 cards) - open it in a browser, mark Yes/No, press 'Save labels'.
+Done: 6 rows (6 ok). Outputs in exe_test\selftest_google_earth\out
+   shadow_heights.csv, shadow_heights_points.shp, shadow_heights_shadow_lines.shp, shadow_heights.kml, shadow_heights_review.jpg
+Google Earth screenshot: heights [19.5, 27.6, 34.7, 17.6, 44.7, 23.8] OK
+GroundOverlay georeferenced: 1026 x 1000 px, 0.59 m per pixel
+6 points read; image 1026 x 1000 px, 0.59 x 0.59 m per pixel
+Shadow direction detected from 6 image windows: 292 deg
+Sun elevation used: 50.00 deg  (entered by user (metadata))
+Review page: shadow_heights_review.html (6 cards) - open it in a browser, mark Yes/No, press 'Save labels'.
+Done: 6 rows (6 ok). Outputs in exe_test\selftest_google_earth\out_overlay
+   shadow_heights.csv, shadow_heights_points.shp, shadow_heights_shadow_lines.shp, shadow_heights.kml, shadow_heights_review.jpg
+Google Earth GroundOverlay: heights [19.0, 27.5, 34.5, 17.6, 44.4, 23.3] OK
+6 shadow lines from paths.kml
+6 heights from shadow lines (sun 50.0 deg)
+Done: 6 rows (6 ok). Outputs in exe_test\selftest_google_earth\out_lines
+   shadow_line_heights.csv, shadow_line_heights_points.shp, shadow_line_heights_shadow_lines.shp, shadow_line_heights.kml, shadow_line_heights_review.jpg
+6 shadow lines from paths.kml
+6 heights from shadow lines
+Done: 6 rows (6 ok). Outputs in exe_test\selftest_google_earth\out_lines_date
+   shadow_line_heights.csv, shadow_line_heights_points.shp, shadow_line_heights_shadow_lines.shp, shadow_line_heights.kml, shadow_line_heights_review.jpg
+Shadow lines (paths): heights [20.0, 28.0, 35.0, 18.0, 45.0, 24.0], from date only [23.0, 32.2, 40.2, 20.7, 51.7, 27.6] OK
+PROJ data: C:\Users\RUNNER~1\AppData\Local\Temp\onefile_5344_907650_-T3gY2rV4yg\rasterio\proj_data
 Built-in mosque list: 21003 mosques OK
 SELFTEST PASSED max error 0.3 m
+PROJ conflict test: PASSED
+ValueError: This image is ECW / MrSID. Its decoder is licensed and only ArcGIS Pro (or ERDAS/Global Mapper) has it - ArcGIS Pro was not found on this computer. Export the image to GeoTIFF/JP2 (ArcGIS Pro: Export Raster) and select that.
 second image window: OK | acquisition: 20250905 WV03
 Area: lat 24.72350 to 24.72620, lon 46.84250 to 46.84550
 Downloading 0.09 km2 from the service (arcgis) at 0.3 m: 1012 x 997 px ...
