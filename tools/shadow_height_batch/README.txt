@@ -1,4 +1,4 @@
-SHADOW HEIGHT BATCH 3.6  -  heights of minarets, towers, poles and pylons from satellite shadows
+SHADOW HEIGHT BATCH 3.7  -  heights of minarets, towers, poles and pylons from satellite shadows
 ================================================================================================
 
 WHAT IT DOES
@@ -61,6 +61,16 @@ ranked list holds half of the real minarets, the top 49% holds 85%. Every Train 
 In dense blocks, narrow gaps between buildings still look like minaret shadows, so ALWAYS check the review page.
 About 200-300 labelled examples from your own imagery should improve it clearly.
 Shadows that fall into a dark courtyard or onto another building's shadow cannot be seen - those minarets are missed.
+
+NEW IN 3.7
+- Automatic modes show only 'likely' and 'possible' results. Candidates the model rates 'unlikely' (walls, kerbs, car rows,
+  building edges) are no longer put in the CSV / shapefiles / KML / review sheet; they are listed in <name>_unlikely.csv and
+  stay on the review page for labelling. Tick "also show candidates rated 'unlikely'" to get everything (old behaviour).
+- The review sheet shows each result's status in colour: green = likely, yellow = possible, red = unlikely.
+- Model updated with your corrections (MIN-11 and MIN-17 not minarets).
+- Where it works best: minarets-around-mosques mode in residential areas. In high-rise / commercial districts (Olaya,
+  Kingdom Centre) and villa areas with long compound walls, streets, walls and car rows run in the shadow direction and are
+  rejected - few or no results there is the correct answer; use 'Measure heights at my points' or Google Earth paths.
 
 NEW IN 3.6
 - No more PROJ / SQLite / "geodetic CRS" errors: the program always uses its own PROJ and GDAL data, even when ArcGIS, QGIS,

@@ -69,7 +69,7 @@ import shapefile
 from PIL import Image, ImageDraw, ImageFont
 
 APP = "Shadow Height Batch"
-VERSION = "3.6"
+VERSION = "3.7"
 D2R, R2D = math.pi / 180.0, 180.0 / math.pi
 FT = 3.28084
 # automatic modes: minaret / mast shadows are 1.4-2.5 m wide; gaps between buildings and kerb lines are thinner
@@ -507,6 +507,21 @@ PRJ = ('GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",SPHEROID["WGS_1984",6378137.0,2
 def write_outputs(rows, img, opt, shaz, el, el_src, log):
     out = opt["out_dir"]; os.makedirs(out, exist_ok=True)
     base = os.path.join(out, opt.get("out_name", "shadow_heights"))
+    all_rows = rows
+    # automatic modes: candidates the model rates 'unlikely' are not results - keep them out of the CSV / shapefiles / KML /
+    # review sheet (they stay in <name>_unlikely.csv and on the review page, where they can be labelled for training)
+    unl = [(r, p) for r, p in rows if str(r.get("status", "")).startswith("unlikely")]
+    if unl and not opt.get("show_unlikely"):
+        rows = [(r, p) for r, p in rows if not str(r.get("status", "")).startswith("unlikely")]
+        with open(base + "_unlikely.csv", "w", newline="", encoding="utf-8-sig") as f:
+            w = csv.DictWriter(f, fieldnames=["name", "status", "height_m", "lat", "lon", "shadow_m", "shadow_az", "model_score"], extrasaction="ignore")
+            w.writeheader()
+            for r, _ in unl:
+                w.writerow(r)
+        log(f"{len(unl)} candidates rated 'unlikely' (walls, kerbs, car rows, building edges) are left out of the results "
+            f"- listed in {os.path.basename(base)}_unlikely.csv and on the review page.")
+        if not rows:
+            log("No likely or possible thin objects found in this area.")
     cols = ["name", "status", "height_m", "height_low_m", "height_high_m", "height_ft", "dms", "lat", "lon", "shadow_m", "shadow_az",
             "sun_elev", "known_height_m", "error_vs_known_m", "tip_lat", "tip_lon", "input_lat", "input_lon", "width_m", "mosque_lat", "mosque_lon", "model_score", "h2_m", "second_check", "second_date", "confirm", "sun_source"]
     with open(base + ".csv", "w", newline="", encoding="utf-8-sig") as f:
@@ -568,7 +583,13 @@ def write_outputs(rows, img, opt, shaz, el, el_src, log):
             dr.line([(xs, ys), (xe, ye)], fill=(0, 255, 255), width=2)
             dr.ellipse([xs - 4, ys - 4, xs + 4, ys + 4], outline=(255, 255, 0), width=2)
         lab = f"{str(r['name'])[:14]}  " + (f"{r['height_m']:.0f} m" if r.get("height_m") is not None else "no shadow")
+        st_ = str(r.get("status", ""))
+        cls_ = st_.split()[0] if st_ else ""
+        col_ = {"likely": (60, 220, 60), "possible": (255, 200, 0), "unlikely": (255, 70, 70), "ok": (255, 255, 0)}.get(cls_, (255, 255, 255))
         dr.rectangle([0, 0, 260, 17], fill=(0, 0, 0)); dr.text((3, 2), lab, fill=(255, 255, 0), font=font)
+        if cls_ in ("likely", "possible", "unlikely"):
+            dr.rectangle([0, 243, 260, 260], fill=(0, 0, 0)); dr.text((3, 245), st_[:40], fill=col_, font=font)
+            dr.rectangle([0, 0, 259, 259], outline=col_, width=3)
         tiles.append(im)
     if tiles:
         cols_, per = 6, 240                                  # JPEG height limit: several sheets of 40 rows
@@ -579,19 +600,19 @@ def write_outputs(rows, img, opt, shaz, el, el_src, log):
                 sheet.paste(t, ((i % cols_) * 260, (i // cols_) * 260))
             sheet.save(base + ("_review.jpg" if k == 0 else f"_review_{k // per + 1}.jpg"), quality=88)
     # candidate chips (for training) and the clickable review page
-    chips = [(str(r["name"]), p["chip"], p["vec"]) for r, p in rows if p.get("chip") is not None and p.get("vec") is not None]
+    chips = [(str(r["name"]), p["chip"], p["vec"]) for r, p in all_rows if p.get("chip") is not None and p.get("vec") is not None]
     if chips:
         np.savez_compressed(base + "_chips.npz", names=np.array([c[0] for c in chips]), chips=np.array([c[1] for c in chips], np.uint8),
                             vecs=np.array([c[2] for c in chips], np.float32))
-    if img is not None and any(p.get("streak") for r, p in rows):
+    if img is not None and any(p.get("streak") for r, p in all_rows):
         try:
-            n_html = write_review_html(rows, img, base, os.path.basename(base))
+            n_html = write_review_html(all_rows, img, base, os.path.basename(base))
             log(f"Review page: {os.path.basename(base)}_review.html ({n_html} cards) - open it in a browser, mark Yes/No, press 'Save labels'"
                 + (" and put the downloaded CSV in this folder; then use 'Train' to teach the model." if chips else "."))
         except Exception as ex:
             log("Review page could not be written: " + str(ex))
     from collections import Counter
-    cnt = Counter(str(r.get("status", "")).split(" - ")[0].split(":")[0] for r, _ in rows)
+    cnt = Counter(str(r.get("status", "")).split(" - ")[0].split(" / ")[0].split(":")[0] for r, _ in rows)
     log(f"Done: {len(rows)} rows (" + ", ".join(f"{v} {k}" for k, v in cnt.most_common()) + f"). Outputs in {out}")
     log("   " + ", ".join(os.path.basename(base) + s for s in (".csv", "_points.shp", "_shadow_lines.shp", ".kml", "_review.jpg")))
 
@@ -2299,6 +2320,7 @@ def gui():
     root = tk.Tk(); root.title(f"{APP} {VERSION}"); root.geometry("860x900")
     v = {k: tk.StringVar() for k in ("image", "points", "mosques", "area", "out", "elev", "date", "time", "tz", "az", "search", "maxsh", "minh", "dn", "de", "train",
                                      "second", "token", "elev2", "az2", "geview", "gegsd")}
+    show_unl = tk.BooleanVar(value=False)
     v["tz"].set("3"); v["search"].set("25"); v["maxsh"].set("80"); v["minh"].set("15"); v["dn"].set("0"); v["de"].set("0")
     mode = tk.StringVar(value="known")
     job = tk.StringVar(value="points")
@@ -2360,6 +2382,7 @@ def gui():
     for i, (lab, k) in enumerate(opts):
         ttk.Label(of, text=lab).grid(row=i // 2, column=(i % 2) * 2, sticky="w", padx=4, pady=2)
         ttk.Entry(of, textvariable=v[k], width=10).grid(row=i // 2, column=(i % 2) * 2 + 1, sticky="w", pady=2)
+    ttk.Checkbutton(of, text="Automatic modes: also show candidates rated 'unlikely' (normally walls, kerbs, car rows)", variable=show_unl).grid(row=3, column=0, columnspan=4, sticky="w")
     pb = ttk.Progressbar(frm, mode="determinate", maximum=100); pb.grid(row=14, column=0, columnspan=3, sticky="we", pady=8)
     txt = tk.Text(frm, height=12, wrap="word"); txt.grid(row=16, column=0, columnspan=3, sticky="nsew")
     frm.columnconfigure(1, weight=1); frm.rowconfigure(16, weight=1)
@@ -2389,7 +2412,8 @@ def gui():
                      offset_n=num("dn", 0), offset_e=num("de", 0), tz=num("tz", 3), use_known=mode.get() == "known",
                      mosques=v["mosques"].get().strip() or None, area=v["area"].get().strip() or None,
                      second=v["second"].get().strip() or None, second_token=v["token"].get().strip() or None,
-                     second_elev=num("elev2"), second_az=num("az2"), ge_view=v["geview"].get().strip() or None, ge_gsd=num("gegsd"))
+                     second_elev=num("elev2"), second_az=num("az2"), ge_view=v["geview"].get().strip() or None, ge_gsd=num("gegsd"),
+                     show_unlikely=show_unl.get())
             if lines_mode:
                 o["use_known"] = False
                 if v["elev"].get().strip() and mode.get() != "date":
@@ -2493,6 +2517,7 @@ def main():
     ap.add_argument("--ge-view", help="Google Earth view KML/KMZ (Camera/LookAt) for a screenshot given as --image")
     ap.add_argument("--ge-fov", type=float, default=60.0, help="Google Earth horizontal field of view (default 60)")
     ap.add_argument("--ge-gsd", type=float, help="screenshot metres per pixel (overrides the camera calculation)")
+    ap.add_argument("--show-unlikely", action="store_true", help="automatic modes: keep 'unlikely' candidates in the results")
     ap.add_argument("--second", help="second view: image file, ArcGIS .../MapServer URL, XYZ/WMTS URL with {z}/{x}/{y}, or WMS URL")
     ap.add_argument("--second-token"); ap.add_argument("--second-zoom", type=int, default=19)
     ap.add_argument("--second-elev", type=float); ap.add_argument("--second-az", type=float)
@@ -2526,7 +2551,7 @@ def main():
         o["date"] = dt.date.fromisoformat(a.date)
         if a.time:
             hh, mm = a.time.split(":")[:2]; o["time"] = dt.time(int(hh), int(mm))
-    o.update(ge_view=a.ge_view, ge_fov=a.ge_fov, ge_gsd=a.ge_gsd)
+    o.update(ge_view=a.ge_view, ge_fov=a.ge_fov, ge_gsd=a.ge_gsd, show_unlikely=a.show_unlikely)
     if a.points and has_lines(a.points) and not (a.mosques_auto or a.mosques or a.scan):
         o["use_known"] = False
         run_lines(o)
