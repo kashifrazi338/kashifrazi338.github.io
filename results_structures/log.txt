@@ -1,0 +1,4 @@
+$ osmium extract -b 34.4,16.3,59.9,32.2 gcc.osm.pbf -o box.pbf --overwrite -s smart
+$ osmium tags-filter box.pbf n/power=tower nwr/man_made=mast nwr/man_made=tower nwr/man_made=communications_tower nwr/man_made=water_tower nwr/man_made=chimney nwr/man_made=minaret nwr/tower:type=minaret nwr/building:part=minaret nwr/building=minaret nwr/man_made=storage_tank nwr/man_made=crane nwr/man_made=flagpole nwr/man_made=lighthouse nwr/building=water_tower nwr/man_made=antenna -o f.pbf --overwrite
+$ osmium export f.pbf -f geojsonseq -a type,id -o f.geojsonseq --overwrite
+DONE 281190 [('pylon', 243702), ('water tank', 12758), ('communication tower', 7041), ('tank', 5257), ('tower', 4104), ('chimney', 2671), ('mast', 2290), ('minaret', 1786), ('water tower', 889), ('crane', 325), ('flagpole', 256), ('lighting tower', 83), ('lighthouse', 28)] 1159 with height tag
