@@ -62,6 +62,27 @@ In dense blocks, narrow gaps between buildings still look like minaret shadows, 
 About 200-300 labelled examples from your own imagery should improve it clearly.
 Shadows that fall into a dark courtyard or onto another building's shadow cannot be seen - those minarets are missed.
 
+NEW IN 3.8 - OBSTACLE LISTS (issue logs, QC lists) AND nDSM HEIGHTS
+- Points file can be your obstacle issue log as it is: CSV or shapefile with Easting/Northing (or lat/lon) and a
+  Remarks column. From the remark the program takes the object type (building, pylon, minaret, communication tower,
+  tower, tank, crane, ...) and the height it states ("above 30 m"). Rows with 0,0 coordinates are skipped.
+- Each type is measured its own way: thin shadow for minarets / poles / masts, lattice triangle for pylons and
+  towers, wide shadow edge for buildings and tanks. Unknown type on a large roof = building.
+- With an imagery service (World Imagery URL) every point gets its own image window, its own acquisition date and
+  its own sun (satellite pass time), so points spread over the whole Kingdom can go in one run. Where the service has
+  no detail at full zoom, the best available zoom is used; the pixel size of each point is in column pixel_m.
+- nDSM raster (DSM - DTM, any coordinate system): put it in "nDSM raster (optional)". Height = highest nDSM cell
+  within the radius (default 15 m) of each point - the reference height. The shadow (if an image/service is given)
+  is the cross-check: status "ok - shadow and nDSM agree" or "check: shadow X m, nDSM Y m". The Image box may be
+  blank: then the heights come from the nDSM only (fast, no internet).
+- Status column: ok / ok - verify (wide or lattice shadow, or another method that agrees with the remark) /
+  check: measured X m, remark says above Y m / no shadow found.
+- HOW GOOD IS IT: shadows need a sharp image. At 0.3-0.5 m pixels heights are typically within 2-4 m. World Imagery
+  in most rural / desert areas is only ~1.1 m (zoom 17) - heights from it are rough (several metres off) and short
+  objects are missed. For correct heights use the nDSM, or your own 0.3-0.5 m imagery as the Image.
+  Command line: ShadowHeightBatch.exe --points Issue_Log.csv --ndsm ndsm.tif --out result
+                ShadowHeightBatch.exe --points Issue_Log.csv --ndsm ndsm.tif --image <service URL or image> --out result
+
 NEW IN 3.7
 - Automatic modes show only 'likely' and 'possible' results. Candidates the model rates 'unlikely' (walls, kerbs, car rows,
   building edges) are no longer put in the CSV / shapefiles / KML / review sheet; they are listed in <name>_unlikely.csv and

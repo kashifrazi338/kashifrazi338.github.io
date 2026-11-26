@@ -568,15 +568,18 @@ def write_outputs(rows, img, opt, shaz, el, el_src, log):
         sw = shapefile.Writer(f"{base}_{kind}", shapeType=shapefile.POINT if kind == "points" else shapefile.POLYLINE, encoding="utf-8")
         for fd in (("NAME", "C", 40, 0), ("STATUS", "C", 60, 0), ("HEIGHT_M", "F", 8, 1), ("H_LOW_M", "F", 8, 1), ("H_HIGH_M", "F", 8, 1),
                    ("SHADOW_M", "F", 8, 2), ("SHADOW_AZ", "F", 6, 1), ("SUN_ELEV", "F", 6, 2), ("DMS", "C", 40, 0),
-                   ("MODEL", "F", 8, 2), ("CONFIRM", "C", 3, 0)):
+                   ("MODEL", "F", 8, 2), ("CONFIRM", "C", 3, 0), ("TYPE", "C", 24, 0), ("NDSM_M", "F", 8, 1)):
             sw.field(*fd)
         for r, _ in ok:
             if kind == "points":
                 sw.point(r["lon"], r["lat"])
-            else:
+            elif r.get("tip_lat") is not None:
                 sw.line([[[r["lon"], r["lat"]], [r["tip_lon"], r["tip_lat"]]]])
-            sw.record(str(r["name"])[:40], r["status"][:60], r["height_m"], r["height_low_m"], r["height_high_m"], r["shadow_m"], r["shadow_az"], r["sun_elev"], r["dms"],
-                      r.get("model_score") if r.get("model_score") not in ("", None) else None, "")
+            else:
+                continue
+            nv = lambda k: r.get(k) if r.get(k) not in ("", None) else None
+            sw.record(str(r["name"])[:40], r["status"][:60], r["height_m"], nv("height_low_m"), nv("height_high_m"), nv("shadow_m"), nv("shadow_az"), nv("sun_elev"),
+                      r.get("dms", ""), nv("model_score"), "", str(r.get("type", ""))[:24], nv("ndsm_height_m"))
         sw.close()
         open(f"{base}_{kind}.prj", "w").write(PRJ); open(f"{base}_{kind}.cpg", "w").write("UTF-8")
     with open(base + ".kml", "w", encoding="utf-8") as f:
@@ -586,9 +589,15 @@ def write_outputs(rows, img, opt, shaz, el, el_src, log):
         for r, _ in ok:
             nm = str(r["name"]).replace("&", "&amp;").replace("<", "&lt;")
             st = "ok" if (r["status"] == "ok" or r["status"].startswith("likely")) else "low"
-            f.write(f'<Placemark><name>{nm} {r["height_m"]:.0f} m</name><description>{r["height_low_m"]}-{r["height_high_m"]} m; shadow {r["shadow_m"]} m at {r["shadow_az"]} deg; sun {r["sun_elev"]} deg</description>'
+            st = "ok" if (r["status"].startswith("ok") or r["status"].startswith("likely")) else "low"
+            desc = (f'{r.get("type", "")} ' if r.get("type") else "") + (f'nDSM {r["ndsm_height_m"]} m; ' if r.get("ndsm_height_m") not in ("", None) else "")
+            if r.get("shadow_m") not in ("", None):
+                desc += f'{r.get("height_low_m")}-{r.get("height_high_m")} m; shadow {r["shadow_m"]} m at {r["shadow_az"]} deg; sun {r["sun_elev"]} deg'
+            line = (f'<LineString><tessellate>1</tessellate><coordinates>{r["lon"]},{r["lat"]},0 {r["tip_lon"]},{r["tip_lat"]},0</coordinates></LineString>'
+                    if r.get("tip_lat") is not None else "")
+            f.write(f'<Placemark><name>{nm} {r["height_m"]:.0f} m</name><description>{desc} | {r["status"]}</description>'
                     f'<styleUrl>#{st}</styleUrl><MultiGeometry><Point><extrude>1</extrude><altitudeMode>relativeToGround</altitudeMode><coordinates>{r["lon"]},{r["lat"]},{r["height_m"]}</coordinates></Point>'
-                    f'<LineString><tessellate>1</tessellate><coordinates>{r["lon"]},{r["lat"]},0 {r["tip_lon"]},{r["tip_lat"]},0</coordinates></LineString></MultiGeometry></Placemark>')
+                    f'{line}</MultiGeometry></Placemark>')
         f.write("</Document></kml>")
     # review sheet
     try:
@@ -755,25 +764,67 @@ def lattice_tip(img, col, row, shaz, max_m=110, spread=8, step=2):
     return best
 
 
-def measure_object(img, col, row, otype, shaz, opt, min_len=4.0):
-    """Height-measuring method by object type. Returns (streak dict or None, method)."""
+def on_roof_area(img, col, row):
+    """Area (m2) of the bright, flat patch the point sits on - large = the point is on a building roof."""
+    half = int(40 / img.pm)
+    a, c0, r0 = img.read(col, row, half)
+    if a is None:
+        return 0.0
+    L = cv2.GaussianBlur(a.mean(0).astype(np.float32), (0, 0), 1.0)
+    thr = np.percentile(L, 55)
+    m = (L > thr).astype(np.uint8)
+    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    n, lab = cv2.connectedComponents(m)
+    cx, cy = int(col - c0), int(row - r0)
+    rr = max(1, int(3 / img.pm))
+    ids = np.unique(lab[max(0, cy - rr):cy + rr + 1, max(0, cx - rr):cx + rr + 1]); ids = ids[ids > 0]
+    if len(ids) == 0:
+        return 0.0
+    return float(max((lab == i).sum() for i in ids) * img.pm * img.pm)
+
+
+def measure_object(img, col, row, otype, shaz, opt, min_len=4.0, claim=None, tan_el=None):
+    """Height-measuring method by object type. Returns (streak dict or None, method).
+    Candidates: thin streak (minarets, poles, masts), lattice triangle (pylons, towers), wide shadow (buildings, tanks).
+    The type decides the first choice; for an unknown type a large roof under the point means a building. If the first
+    choice is clearly below the height the remark states, another method that agrees with it is used (flagged 'verify')."""
     mx = opt.get("max_shadow_m", 80)
     search = opt.get("search_m", 25)
-    if otype in WIDE_TYPES:
-        s = wide_shadow(img, col, row, shaz, max_m=max(mx, 120))
-        return s, "wide shadow (building/tank)"
-    s = find_streak(img, col, row, shaz, search, mx, min_len=min_len)
-    if otype in LATTICE_TYPES:
-        if s is None or s["length_m"] < 6:
+    res = {}
+    def thin():
+        if "thin" not in res:
+            res["thin"] = find_streak(img, col, row, shaz, search, mx, min_len=min_len)
+        return res["thin"]
+    def lattice():
+        if "lattice" not in res:
             t = lattice_tip(img, col, row, shaz, max_m=max(mx, 100))
-            if t is not None and t["score"] > 0.08:
-                return t, "lattice triangle (pylon/tower)"
-        return s, "thin shadow"
-    if s is None and otype == "unknown":
-        w = wide_shadow(img, col, row, shaz, max_m=max(mx, 120))
-        if w is not None:
-            return w, "wide shadow (building/tank)"
-    return s, "thin shadow"
+            res["lattice"] = t if (t is not None and t["score"] > 0.08) else None
+        return res["lattice"]
+    def wide():
+        if "wide" not in res:
+            res["wide"] = wide_shadow(img, col, row, shaz, max_m=max(mx, 120))
+        return res["wide"]
+    names = {"thin": "thin shadow", "lattice": "lattice triangle (pylon/tower)", "wide": "wide shadow (building/tank)"}
+    if otype in WIDE_TYPES:
+        order = ["wide", "thin"]
+    elif otype in LATTICE_TYPES or otype == "tower":
+        order = ["thin", "lattice", "wide"]
+    elif otype in THIN_TYPES:
+        order = ["thin", "lattice"]
+    else:                                                    # unknown: roof under the point -> building
+        order = ["wide", "thin", "lattice"] if on_roof_area(img, col, row) > 250 else ["thin", "lattice", "wide"]
+    fn = {"thin": thin, "lattice": lattice, "wide": wide}
+    first = None
+    for k in order:
+        s_ = fn[k]()
+        if s_ is not None and s_["length_m"] >= 3:
+            first = (s_, names[k]); break
+    if claim and tan_el and (first is None or first[0]["length_m"] * tan_el < 0.85 * claim):
+        for k in order:
+            s_ = fn[k]()
+            if s_ is not None and 0.85 * claim <= s_["length_m"] * tan_el <= 4 * claim:
+                return s_, names[k] + " - alternative method agrees with the remark"
+    return first if first else (None, names[order[0]])
 
 
 def sun_for_acquisition(day, tz, lat, lon, detected_az=None):
@@ -797,13 +848,72 @@ def sun_for_acquisition(day, tz, lat, lon, detected_az=None):
     return e_, sa, f"{minute // 60:02d}:{minute % 60:02d}", note
 
 
+def ndsm_heights(path, pts, radius_m=15.0):
+    """Height above ground from an nDSM raster (DSM - DTM, any CRS): highest cell within radius_m of each point.
+    Returns one dict(h, lat, lon) per point (the location of the highest cell) or None outside the raster."""
+    from rasterio.warp import transform as _tr
+    out = []
+    with rasterio.open(path) as ds:
+        crs = ds.crs
+        if crs is None:
+            raise ValueError("The nDSM raster has no coordinate system.")
+        xs, ys = _tr("EPSG:4326", crs, [p["lon"] for p in pts], [p["lat"] for p in pts]) if pts else ([], [])
+        if crs.is_geographic:
+            pm = abs(ds.transform.a) * 111320.0
+        else:
+            pm = abs(ds.transform.a) * (crs.linear_units_factor[1] if hasattr(crs, "linear_units_factor") else 1.0)
+        rad = max(1, int(math.ceil(radius_m / max(pm, 1e-6))))
+        nod = ds.nodata
+        for p, x, y in zip(pts, xs, ys):
+            r, c = ds.index(x, y)
+            if r < -rad or c < -rad or r >= ds.height + rad or c >= ds.width + rad:
+                out.append(None); continue
+            win = rasterio.windows.Window(c - rad, r - rad, 2 * rad + 1, 2 * rad + 1)
+            a = ds.read(1, window=win, boundless=True, fill_value=nod if nod is not None else -9999).astype(np.float64)
+            yy, xx = np.mgrid[-rad:rad + 1, -rad:rad + 1]
+            ok = (yy ** 2 + xx ** 2 <= rad * rad) & np.isfinite(a) & (a > -1000) & (a < 2000)
+            if nod is not None:
+                ok &= a != nod
+            if not ok.any():
+                out.append(None); continue
+            a[~ok] = -1e9
+            k = int(np.argmax(a)); rr, cc = divmod(k, a.shape[1])
+            mx, my = ds.xy(r - rad + rr, c - rad + cc)
+            lo, la = _tr(crs, "EPSG:4326", [mx], [my])
+            out.append(dict(h=max(0.0, float(a[rr, cc])), lat=la[0], lon=lo[0]))
+    return out
+
+
 def run_points_service(opt, log=print, progress=lambda f: None, stop=lambda: False):
     """Points spread over a large region, measured from an imagery service: every point gets its own image window,
     acquisition date and sun (grouped per acquisition and ~10 km cell), and a method that fits its object type."""
     pts = read_points(opt["points"])
     log(f"{len(pts)} points; types: " + ", ".join(f"{k} {v}" for k, v in __import__("collections").Counter(p.get("otype", "unknown") for p in pts).most_common()))
-    src = SecondImage(opt["image"], opt.get("out_dir"), zoom=opt.get("service_zoom", 19), token=opt.get("service_token") or opt.get("second_token"), log=log)
+    nd = None
+    if opt.get("ndsm"):
+        nd = ndsm_heights(opt["ndsm"], pts, opt.get("ndsm_radius", 15.0))
+        log(f"nDSM: height found for {sum(1 for v in nd if v)} of {len(pts)} points (highest cell within {opt.get('ndsm_radius', 15.0):g} m)")
+        for p, v in zip(pts, nd):
+            p["_ndsm"] = v
     os.makedirs(opt["out_dir"], exist_ok=True)
+    if not opt.get("image"):                          # nDSM only: no imagery
+        if nd is None:
+            raise ValueError("Choose the image (file or service URL) or an nDSM raster.")
+        rows = []
+        for p in pts:
+            v = p.get("_ndsm"); claim = p.get("min_claim")
+            row = dict(name=p["name"], type=p.get("otype", ""), claimed_above_m=claim or "", remarks=p.get("text", "")[:120],
+                       lat=round(p["lat"], 7), lon=round(p["lon"], 7), dms=f"{dms(p['lon'], 'E', 'W')} {dms(p['lat'], 'N', 'S')}",
+                       method="nDSM (highest cell within radius)")
+            if v is None:
+                row["status"] = "outside the nDSM"
+            else:
+                row.update(height_m=round(v["h"], 1), height_ft=round(v["h"] * FT, 1), ndsm_height_m=round(v["h"], 1),
+                           tip_lat=round(v["lat"], 7), tip_lon=round(v["lon"], 7))
+                row["status"] = f"check: nDSM {v['h']:.0f} m, remark says above {claim:.0f} m" if (claim and v["h"] < 0.85 * claim) else "ok"
+            rows.append((row, dict(inside=False, streak=None)))
+        return _points_service_outputs(rows, [], opt, log)
+    src = SecondImage(opt["image"], opt.get("out_dir"), zoom=opt.get("service_zoom", 19), token=opt.get("service_token") or opt.get("second_token"), log=log)
     keep_dir = os.path.join(opt["out_dir"], "point_windows"); os.makedirs(keep_dir, exist_ok=True)
     half_m = max(60.0, opt.get("search_m", 25) + max(opt.get("max_shadow_m", 80), 100) + 20)
     wins = []
@@ -858,7 +968,8 @@ def run_points_service(opt, log=print, progress=lambda f: None, stop=lambda: Fal
             if shaz is not None:
                 try:
                     ml = max(4.0, 0.5 * p["min_claim"] / math.tan(el * D2R)) if (p.get("min_claim") and el) else 4.0
-                    st, method = measure_object(im, c, r, p.get("otype", "unknown"), shaz, opt, min_len=ml)
+                    st, method = measure_object(im, c, r, p.get("otype", "unknown"), shaz, opt, min_len=ml,
+                                                claim=p.get("min_claim"), tan_el=math.tan(el * D2R) if el else None)
                 except Exception as ex:
                     st, method = None, "error: " + str(ex)[:60]
             row = dict(name=p["name"], type=p.get("otype", ""), claimed_above_m=p.get("min_claim") or "", remarks=p.get("text", "")[:120],
@@ -877,12 +988,24 @@ def run_points_service(opt, log=print, progress=lambda f: None, stop=lambda: Fal
                            height_low_m=round(max(0, (st["length_m"] - 1.5) * math.tan((el - 2) * D2R)), 1),
                            height_high_m=round((st["length_m"] + 1.5) * math.tan((el + 2) * D2R), 1))
                 claim = p.get("min_claim")
-                if claim and h < 0.85 * claim:
+                v = p.get("_ndsm")
+                if v is not None:
+                    row["shadow_height_m"] = row["height_m"]
+                if v is not None and abs(h - v["h"]) <= max(3.0, 0.2 * v["h"]):
+                    row["status"] = "ok - shadow and nDSM agree"
+                elif v is not None:
+                    row["status"] = f"check: shadow {h:.0f} m, nDSM {v['h']:.0f} m"
+                elif claim and h < 0.85 * claim:
                     row["status"] = f"check: measured {h:.0f} m, remark says above {claim:.0f} m"
-                elif "lattice" in method or "wide" in method:
+                elif "alternative" in method or "lattice" in method or "wide" in method:
                     row["status"] = "ok - verify (" + method.split(" (")[0] + ")"
                 else:
                     row["status"] = "ok"
+            v = p.get("_ndsm")
+            if v is not None:                         # the nDSM value is the reference height; the shadow is the cross-check
+                row.update(ndsm_height_m=round(v["h"], 1), height_m=round(v["h"], 1), height_ft=round(v["h"] * FT, 1))
+                if st is None:
+                    row["status"] = "ok - nDSM only (no shadow found)"
             rows.append((row, dict(inside=False, streak=None)))
             # review tile
             try:
@@ -902,12 +1025,19 @@ def run_points_service(opt, log=print, progress=lambda f: None, stop=lambda: Fal
         progress(0.5 + 0.5 * gi / max(1, len(groups)))
     for p, wp, d in wins:
         if not wp:
-            rows.append((dict(name=p["name"], type=p.get("otype", ""), status="no imagery from the service here", lat=p["lat"], lon=p["lon"]), dict(inside=False, streak=None)))
+            r_ = dict(name=p["name"], type=p.get("otype", ""), status="no imagery from the service here", lat=p["lat"], lon=p["lon"])
+            if p.get("_ndsm"):
+                r_.update(status="ok - nDSM only (no imagery)", height_m=round(p["_ndsm"]["h"], 1), ndsm_height_m=round(p["_ndsm"]["h"], 1))
+            rows.append((r_, dict(inside=False, streak=None)))
+    return _points_service_outputs(rows, tiles, opt, log)
+
+
+def _points_service_outputs(rows, tiles, opt, log):
     opt = dict(opt); opt.setdefault("out_name", "obstacle_heights")
     write_outputs(rows, None, opt, None, None, "", log)
     base = os.path.join(opt["out_dir"], opt["out_name"])
     with open(base + ".csv", "w", newline="", encoding="utf-8-sig") as f:      # full table with type / remark / method columns
-        cols = ["name", "type", "claimed_above_m", "status", "height_m", "height_low_m", "height_high_m", "height_ft", "shadow_m", "shadow_az",
+        cols = ["name", "type", "claimed_above_m", "status", "height_m", "ndsm_height_m", "shadow_height_m", "height_low_m", "height_high_m", "height_ft", "shadow_m", "shadow_az",
                 "sun_elev", "acquisition", "pixel_m", "method", "dms", "lat", "lon", "tip_lat", "tip_lon", "remarks", "sun_source"]
         w = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore"); w.writeheader()
         for r_, _ in rows:
@@ -2625,6 +2755,35 @@ def selftest(folder):
         ok = ok and good
     except Exception as ex:
         print("Google Earth test FAILED:", ex); traceback.print_exc(); ok = False
+    # nDSM (DSM - DTM) heights for typed obstacle points (issue-log style: Easting/Northing + remarks), with and without imagery
+    try:
+        ndir = os.path.join(folder, "selftest_ndsm"); os.makedirs(ndir, exist_ok=True)
+        nd = np.zeros((600, 600), np.float32)                      # 1 m cells over the same ground, highest cell 3 m from each point
+        for (c, r_, h) in towers:
+            cc, rr = int(c * 0.5) + 3, int(r_ * 0.5)
+            nd[rr - 1:rr + 2, cc - 1:cc + 2] = h - 2; nd[rr, cc] = h
+        nd[100:140, 400:440] = 30.0                                # a building far from every point
+        ntif = os.path.join(ndir, "ndsm.tif")
+        with rasterio.open(ntif, "w", driver="GTiff", width=600, height=600, count=1, dtype="float32", crs="EPSG:32638",
+                           transform=from_origin(x0, y0, 1.0, 1.0), nodata=-9999) as d:
+            d.write(nd, 1)
+        ncsv = os.path.join(ndir, "issue_log.csv")
+        with open(ncsv, "w", newline="") as f:
+            w = csv.writer(f); w.writerow(["ID", "Category", "Remarks", "Easting", "Northing"])
+            for i, ((c, r_, h), la, lo) in enumerate(zip(towers, lats, lons), 1):
+                w.writerow([f"OBS-{i}", "Obstacle", f"Communication tower above {h - 5} m not captured", lo, la])
+            w.writerow(["OBS-out", "Obstacle", "pylon above 20 m", 47.9, 25.9])
+        rows_n = run_points_service(dict(points=ncsv, out_dir=os.path.join(ndir, "out_ndsm_only"), ndsm=ntif, ndsm_radius=10), log=print)
+        en = [abs((r.get("height_m") or 0) - h) for (c, r_, h), r in zip(towers, rows_n)]
+        good = max(en) <= 0.01 and rows_n[-1]["status"] == "outside the nDSM" and all("tower" in str(r.get("type")) for r in rows_n[:6])
+        rows_b = run_points_service(dict(points=ncsv, image=tif, out_dir=os.path.join(ndir, "out_ndsm_image"), ndsm=ntif, ndsm_radius=10,
+                                         search_m=8, max_shadow_m=80, sun_elev=el, use_known=False), log=print)
+        agree = sum(1 for r in rows_b if str(r.get("status", "")).startswith("ok - shadow and nDSM agree"))
+        good = good and agree >= 5
+        print(f"nDSM heights {[r.get('height_m') for r in rows_n[:6]]}, with imagery: shadow agrees with nDSM at {agree} of 6", "OK" if good else "FAILED")
+        ok = ok and good
+    except Exception as ex:
+        print("nDSM test FAILED:", ex); traceback.print_exc(); ok = False
     print("PROJ data:", os.environ.get("PROJ_DATA"))
     try:
         n_m = len(read_sites(builtin_mosques()))
@@ -2642,9 +2801,9 @@ def gui():
     from tkinter import ttk, filedialog, messagebox
     root = tk.Tk(); root.title(f"{APP} {VERSION}"); root.geometry("860x900")
     v = {k: tk.StringVar() for k in ("image", "points", "mosques", "area", "out", "elev", "date", "time", "tz", "az", "search", "maxsh", "minh", "dn", "de", "train",
-                                     "second", "token", "elev2", "az2", "geview", "gegsd")}
+                                     "second", "token", "elev2", "az2", "geview", "gegsd", "ndsm", "ndsmr")}
     show_unl = tk.BooleanVar(value=False)
-    v["tz"].set("3"); v["search"].set("25"); v["maxsh"].set("80"); v["minh"].set("15"); v["dn"].set("0"); v["de"].set("0")
+    v["tz"].set("3"); v["search"].set("25"); v["maxsh"].set("80"); v["minh"].set("15"); v["dn"].set("0"); v["de"].set("0"); v["ndsmr"].set("15")
     mode = tk.StringVar(value="known")
     job = tk.StringVar(value="points")
     stop_flag = {"stop": False}
@@ -2679,6 +2838,11 @@ def gui():
     row(4, "Limit to area (optional)", v["area"], lambda: v["area"].set(filedialog.askopenfilename(filetypes=vec)))
     row(5, "Output folder", v["out"], lambda: v["out"].set(filedialog.askdirectory()))
     row(10, "Google Earth view (KML)", v["geview"], lambda: v["geview"].set(filedialog.askopenfilename(filetypes=[("Google Earth", "*.kml *.kmz"), ("All", "*.*")])))
+    row(12, "nDSM raster (optional)", v["ndsm"], lambda: v["ndsm"].set(filedialog.askopenfilename(filetypes=[("Rasters", "*.tif *.tiff *.img *.vrt *.asc"), ("All", "*.*")])))
+    nf = ttk.Frame(frm); nf.grid(row=13, column=1, sticky="w")
+    ttk.Label(nf, text="points mode: height = highest nDSM (DSM - DTM) cell within").pack(side="left")
+    ttk.Entry(nf, textvariable=v["ndsmr"], width=5).pack(side="left", padx=4)
+    ttk.Label(nf, text="m of each point; the shadow is the cross-check. Image may be blank.").pack(side="left")
     gf = ttk.Frame(frm); gf.grid(row=11, column=1, sticky="w")
     ttk.Label(gf, text="for a Google Earth screenshot (JPG). Pixel size m (optional, from the scale bar):").pack(side="left")
     ttk.Entry(gf, textvariable=v["gegsd"], width=8).pack(side="left", padx=4)
@@ -2706,7 +2870,7 @@ def gui():
         ttk.Label(of, text=lab).grid(row=i // 2, column=(i % 2) * 2, sticky="w", padx=4, pady=2)
         ttk.Entry(of, textvariable=v[k], width=10).grid(row=i // 2, column=(i % 2) * 2 + 1, sticky="w", pady=2)
     ttk.Checkbutton(of, text="Automatic modes: also show candidates rated 'unlikely' (normally walls, kerbs, car rows)", variable=show_unl).grid(row=3, column=0, columnspan=4, sticky="w")
-    pb = ttk.Progressbar(frm, mode="determinate", maximum=100); pb.grid(row=14, column=0, columnspan=3, sticky="we", pady=8)
+    pb = ttk.Progressbar(frm, mode="determinate", maximum=100); pb.grid(row=15, column=0, columnspan=3, sticky="we", pady=8)
     txt = tk.Text(frm, height=12, wrap="word"); txt.grid(row=16, column=0, columnspan=3, sticky="nsew")
     frm.columnconfigure(1, weight=1); frm.rowconfigure(16, weight=1)
 
@@ -2736,7 +2900,20 @@ def gui():
                      mosques=v["mosques"].get().strip() or None, area=v["area"].get().strip() or None,
                      second=v["second"].get().strip() or None, second_token=v["token"].get().strip() or None,
                      second_elev=num("elev2"), second_az=num("az2"), ge_view=v["geview"].get().strip() or None, ge_gsd=num("gegsd"),
-                     show_unlikely=show_unl.get())
+                     show_unlikely=show_unl.get(), ndsm=v["ndsm"].get().strip() or None, ndsm_radius=num("ndsmr", 15))
+            if j == "points" and o["ndsm"] and not lines_mode and (not o["image"] or is_service(o["image"])):
+                if not o["points"]:
+                    raise ValueError("Choose the points file.")
+                if o["image"] and not v["out"].get().strip():
+                    raise ValueError("With an imagery service as the image, choose an output folder.")
+                if mode.get() == "elev" and v["elev"].get().strip():
+                    o["sun_elev"] = num("elev")
+                elif mode.get() == "date" and v["date"].get().strip():
+                    o["date"] = dt.date.fromisoformat(v["date"].get().strip())
+                o["use_known"] = False
+                run_points_service(o, log=log, progress=lambda f: root.after(0, lambda: pb.configure(value=f * 100)), stop=lambda: stop_flag["stop"])
+                root.after(0, lambda: messagebox.showinfo(APP, "Finished. Results in:\n" + out))
+                return
             if lines_mode:
                 o["use_known"] = False
                 if v["elev"].get().strip() and mode.get() != "date":
@@ -2845,6 +3022,8 @@ def main():
     ap.add_argument("--ge-view", help="Google Earth view KML/KMZ (Camera/LookAt) for a screenshot given as --image")
     ap.add_argument("--ge-fov", type=float, default=60.0, help="Google Earth horizontal field of view (default 60)")
     ap.add_argument("--ge-gsd", type=float, help="screenshot metres per pixel (overrides the camera calculation)")
+    ap.add_argument("--ndsm", help="points mode: nDSM raster (DSM - DTM); height = highest cell near each point, shadow = cross-check (image optional)")
+    ap.add_argument("--ndsm-radius", type=float, default=15.0, help="nDSM search radius around each point, m (default 15)")
     ap.add_argument("--show-unlikely", action="store_true", help="automatic modes: keep 'unlikely' candidates in the results")
     ap.add_argument("--second", help="second view: image file, ArcGIS .../MapServer URL, XYZ/WMTS URL with {z}/{x}/{y}, or WMS URL")
     ap.add_argument("--second-token"); ap.add_argument("--second-zoom", type=int, default=19)
@@ -2879,7 +3058,10 @@ def main():
         o["date"] = dt.date.fromisoformat(a.date)
         if a.time:
             hh, mm = a.time.split(":")[:2]; o["time"] = dt.time(int(hh), int(mm))
-    o.update(ge_view=a.ge_view, ge_fov=a.ge_fov, ge_gsd=a.ge_gsd, show_unlikely=a.show_unlikely)
+    o.update(ge_view=a.ge_view, ge_fov=a.ge_fov, ge_gsd=a.ge_gsd, show_unlikely=a.show_unlikely, ndsm=a.ndsm, ndsm_radius=a.ndsm_radius)
+    if a.points and a.ndsm and not a.image:
+        run_points_service(o)
+        return
     if a.points and has_lines(a.points) and not (a.mosques_auto or a.mosques or a.scan):
         o["use_known"] = False
         run_lines(o)
