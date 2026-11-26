@@ -63,7 +63,8 @@ About 200-300 labelled examples from your own imagery should improve it clearly.
 Shadows that fall into a dark courtyard or onto another building's shadow cannot be seen - those minarets are missed.
 
 NEW IN 3.8.1
-- Progress bar no longer hidden behind the Run / Stop buttons. A status line next to Stop shows the current step
+- Progress bar no longer hidden behind the Run / Stop buttons. Progress, Run / Stop, status and log stay at the bottom of
+  the window; the settings above scroll (mouse wheel) when the screen is small. A status line next to Stop shows the current step
   (downloading imagery / scanning / measuring / second image check), percent, time running and time left.
 - The log reports progress about every 30 s with minutes left, for downloads, scans, mosque search and point measuring.
 - Tiles download 8 at a time (several times faster for large areas). If most tiles fail (no internet / proxy), the

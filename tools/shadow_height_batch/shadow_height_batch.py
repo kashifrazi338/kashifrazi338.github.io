@@ -2887,7 +2887,7 @@ def selftest(folder):
 def gui():
     import tkinter as tk
     from tkinter import ttk, filedialog, messagebox
-    root = tk.Tk(); root.title(f"{APP} {VERSION}"); root.geometry("860x900")
+    root = tk.Tk(); root.title(f"{APP} {VERSION}"); root.geometry(f"880x{max(560, min(980, root.winfo_screenheight() - 90))}+20+10")
     v = {k: tk.StringVar() for k in ("image", "points", "mosques", "area", "out", "elev", "date", "time", "tz", "az", "search", "maxsh", "minh", "dn", "de", "train",
                                      "second", "token", "elev2", "az2", "geview", "gegsd", "ndsm", "ndsmr")}
     show_unl = tk.BooleanVar(value=False)
@@ -2895,7 +2895,16 @@ def gui():
     mode = tk.StringVar(value="known")
     job = tk.StringVar(value="points")
     stop_flag = {"stop": False}
-    frm = ttk.Frame(root, padding=12); frm.pack(fill="both", expand=True)
+    # bottom pane (progress, Run / Stop, status, log) always visible; the settings above scroll on small screens
+    bot = ttk.Frame(root, padding=(12, 0, 12, 8)); bot.pack(side="bottom", fill="x")
+    outer = ttk.Frame(root); outer.pack(side="top", fill="both", expand=True)
+    cv = tk.Canvas(outer, highlightthickness=0, background=ttk.Style().lookup("TFrame", "background") or None)
+    sbar = ttk.Scrollbar(outer, orient="vertical", command=cv.yview); cv.configure(yscrollcommand=sbar.set)
+    sbar.pack(side="right", fill="y"); cv.pack(side="left", fill="both", expand=True)
+    frm = ttk.Frame(cv, padding=12); _win = cv.create_window((0, 0), window=frm, anchor="nw")
+    frm.bind("<Configure>", lambda e: cv.configure(scrollregion=cv.bbox("all")))
+    cv.bind("<Configure>", lambda e: cv.itemconfigure(_win, width=e.width))
+    cv.bind_all("<MouseWheel>", lambda e: cv.yview_scroll(int(-e.delta / 120), "units") if str(e.widget).startswith(str(outer)) else None)
 
     jf = ttk.LabelFrame(frm, text="What to do", padding=8); jf.grid(row=0, column=0, columnspan=3, sticky="we", pady=(0, 6))
     ttk.Radiobutton(jf, text="Measure heights at my points (points file required)", variable=job, value="points").grid(row=0, column=0, sticky="w")
@@ -2958,9 +2967,10 @@ def gui():
         ttk.Label(of, text=lab).grid(row=i // 2, column=(i % 2) * 2, sticky="w", padx=4, pady=2)
         ttk.Entry(of, textvariable=v[k], width=10).grid(row=i // 2, column=(i % 2) * 2 + 1, sticky="w", pady=2)
     ttk.Checkbutton(of, text="Automatic modes: also show candidates rated 'unlikely' (normally walls, kerbs, car rows)", variable=show_unl).grid(row=3, column=0, columnspan=4, sticky="w")
-    pb = ttk.Progressbar(frm, mode="determinate", maximum=100); pb.grid(row=14, column=0, columnspan=3, sticky="we", pady=(8, 0))
-    txt = tk.Text(frm, height=12, wrap="word"); txt.grid(row=16, column=0, columnspan=3, sticky="nsew")
-    frm.columnconfigure(1, weight=1); frm.rowconfigure(16, weight=1)
+    pb = ttk.Progressbar(bot, mode="determinate", maximum=100); pb.pack(side="top", fill="x", pady=(6, 0))
+    bf = ttk.Frame(bot); bf.pack(side="top", fill="x", pady=4)
+    txt = tk.Text(bot, height=9, wrap="word"); txt.pack(side="top", fill="both", expand=True)
+    frm.columnconfigure(1, weight=1)
 
     def log(m):
         m = str(m)
@@ -3102,7 +3112,6 @@ def gui():
         txt.delete("1.0", "end"); run_btn.configure(state="disabled"); stop_btn.configure(state="normal"); stop_flag["stop"] = False
         pstate.update(t0=0.0, f=0.0, stage="", run0=time.time()); status.set("starting ...")
         threading.Thread(target=work, daemon=True).start()
-    bf = ttk.Frame(frm); bf.grid(row=15, column=0, columnspan=3, pady=4)
     run_btn = ttk.Button(bf, text="Run", command=start); run_btn.pack(side="left", padx=6)
     stop_btn = ttk.Button(bf, text="Stop", state="disabled", command=lambda: (stop_flag.update(stop=True), status.set("stopping after the current step ..."))); stop_btn.pack(side="left", padx=6)
     status = tk.StringVar(value="")
