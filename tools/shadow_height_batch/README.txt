@@ -62,6 +62,18 @@ In dense blocks, narrow gaps between buildings still look like minaret shadows, 
 About 200-300 labelled examples from your own imagery should improve it clearly.
 Shadows that fall into a dark courtyard or onto another building's shadow cannot be seen - those minarets are missed.
 
+NEW IN 3.8.1
+- Progress bar no longer hidden behind the Run / Stop buttons. A status line next to Stop shows the current step
+  (downloading imagery / scanning / measuring / second image check), percent, time running and time left.
+- The log reports progress about every 30 s with minutes left, for downloads, scans, mosque search and point measuring.
+- Tiles download 8 at a time (several times faster for large areas). If most tiles fail (no internet / proxy), the
+  run stops with a message instead of waiting.
+- WMS: a GetCapabilities link works - the layer is read from the capabilities (first image layer; the log lists all).
+  Add LAYERS=<name> to the URL to pick another. If the second image gives nothing for the first 5 candidates, the
+  second image check is skipped with a message.
+- Large areas: 58 km2 at 0.3 m is ~12,000 tiles and a 29,000 x 22,000 px scan - expect a long run (the status line
+  gives the estimate). Splitting into 5-10 km2 areas gives results sooner.
+
 NEW IN 3.8 - OBSTACLE LISTS (issue logs, QC lists) AND nDSM HEIGHTS
 - Points file can be your obstacle issue log as it is: CSV or shapefile with Easting/Northing (or lat/lon) and a
   Remarks column. From the remark the program takes the object type (building, pylon, minaret, communication tower,

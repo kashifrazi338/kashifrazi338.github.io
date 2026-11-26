@@ -34,7 +34,7 @@ jobs:
           --include-data-files=tools/shadow_height_batch/shadow_training_data.npz=shadow_training_data.npz
           --nofollow-import-to=pytest --nofollow-import-to=IPython --nofollow-import-to=matplotlib
           --windows-console-mode=attach
-          --company-name="Shadow Height" --product-name="Shadow Height Batch" --file-version=3.8.0.0 --product-version=3.8.0.0
+          --company-name="Shadow Height" --product-name="Shadow Height Batch" --file-version=3.8.1.0 --product-version=3.8.1.0
           --output-filename=ShadowHeightBatch.exe --output-dir=build
           tools/shadow_height_batch/shadow_height_batch.py
       - name: Test exe
@@ -56,13 +56,14 @@ jobs:
           ./build/ShadowHeightBatch.exe --mosques-auto --image "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer" --area svc_point.kml --out svc_out2 2>&1 | tee -a exe_test.log
           ls svc_out2/minaret_scan_heights.csv
           SHB_GUI_SMOKE=gui_exe.txt ./build/ShadowHeightBatch.exe; sleep 3; cat gui_exe.txt | tee -a exe_test.log
+          SHB_GUI_SMOKE=gui_exe2.txt SHB_GUI_SHOT=gui_run.png ./build/ShadowHeightBatch.exe; sleep 4; cat gui_exe2.txt gui_exe2.txt.err 2>/dev/null | tee -a exe_test.log; ls -la gui_run.png
       - name: Package and commit
         shell: bash
         run: |
           mkdir -p results_tool pkg
           cp build/ShadowHeightBatch.exe tools/shadow_height_batch/README.txt tools/shadow_height_batch/points_template.csv pkg/
-          (cd pkg && 7z a -tzip ../results_tool/ShadowHeightBatch_v3_8.zip *)
-          cp exe_test.log results_tool/
+          (cd pkg && 7z a -tzip ../results_tool/ShadowHeightBatch_v3_8_1.zip *)
+          cp exe_test.log results_tool/; cp gui_run.png results_tool/ || true
           git config user.name "github-actions"; git config user.email "actions@github.com"
           git add results_tool
           git commit -m "Shadow height batch tool build ${{ github.run_id }} [skip ci]"

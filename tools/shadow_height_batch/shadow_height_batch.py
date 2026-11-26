@@ -20,6 +20,7 @@ import os
 import re
 import sys
 import threading
+import time
 import traceback
 import zipfile
 
@@ -69,7 +70,7 @@ import shapefile
 from PIL import Image, ImageDraw, ImageFont
 
 APP = "Shadow Height Batch"
-VERSION = "3.8"
+VERSION = "3.8.1"
 D2R, R2D = math.pi / 180.0, 180.0 / math.pi
 FT = 3.28084
 # automatic modes: minaret / mast shadows are 1.4-2.5 m wide; gaps between buildings and kerb lines are thinner
@@ -919,6 +920,7 @@ def run_points_service(opt, log=print, progress=lambda f: None, stop=lambda: Fal
     keep_dir = os.path.join(opt["out_dir"], "point_windows"); os.makedirs(keep_dir, exist_ok=True)
     half_m = max(60.0, opt.get("search_m", 25) + max(opt.get("max_shadow_m", 80), 100) + 20)
     wins = []
+    log("STEP Downloading image windows around the points")
     try:
         for i, p in enumerate(pts):
             if stop():
@@ -935,7 +937,7 @@ def run_points_service(opt, log=print, progress=lambda f: None, stop=lambda: Fal
                 os.replace(wp, dst); wp = dst
             p["_zoom"] = getattr(src, "last_zoom", None) if wp else None
             wins.append((p, wp, src.date(p["lat"], p["lon"]) if wp else ""))
-            if (i + 1) % 50 == 0:
+            if (i + 1) % 25 == 0 or i + 1 == len(pts):
                 log(f"  {i + 1} of {len(pts)} windows downloaded")
     finally:
         src.close()
@@ -944,13 +946,16 @@ def run_points_service(opt, log=print, progress=lambda f: None, stop=lambda: Fal
         if wp:
             groups.setdefault((d, round(p["lat"] / 0.1), round(p["lon"] / 0.1)), []).append((p, wp, d))
     rows = []; tiles = []
-    gi = 0
+    gi = 0; done_ = 0; n_meas = sum(len(v) for v in groups.values()); t0 = time.time(); t_log = t0
+    log(f"STEP Measuring heights ({n_meas} points)")
     for (d, _, _), items in groups.items():
         gi += 1
+        if stop():
+            raise ValueError("Stopped by user.")
         imgs = [(p, Img(wp), wp) for p, wp, _ in items]
         shaz = opt.get("shadow_az")
-        if shaz is None:
-            azs = [detect_shadow_azimuth(im, [(im.ds.width // 2, im.ds.height // 2)], lambda *a: None) for _, im, _ in imgs]
+        if shaz is None:                                  # shadow direction from up to 5 windows of this acquisition
+            azs = [detect_shadow_azimuth(im, [(im.ds.width // 2, im.ds.height // 2)], lambda *a: None) for _, im, _ in imgs[:5]]
             azs = [a for a in azs if a is not None]
             shaz = float(np.median(azs)) if azs else None
         el, src_txt = None, ""
@@ -965,6 +970,14 @@ def run_points_service(opt, log=print, progress=lambda f: None, stop=lambda: Fal
                 src_txt = f"acquisition {d or day} ~{tl} (UTC{tz_:+.0f}), sun {el:.1f} deg, shadow dir {sa:.0f}" + (f" - {note}" if note else "")
                 shaz = sa                                     # search along the sun's real shadow direction
         for p, im, wp in imgs:
+            done_ += 1
+            progress(0.5 + 0.5 * done_ / max(1, n_meas))
+            if time.time() - t_log > 20 or done_ == n_meas:
+                t_log = time.time()
+                log(f"  all {n_meas} points measured" if done_ == n_meas else
+                    f"  {done_} of {n_meas} points measured - about {int((t_log - t0) / done_ * (n_meas - done_) / 60) + 1} min left")
+            if stop():
+                raise ValueError("Stopped by user.")
             c, r = im.to_pixel(p["lat"], p["lon"])
             st = None; method = ""
             if shaz is not None:
@@ -1024,7 +1037,6 @@ def run_points_service(opt, log=print, progress=lambda f: None, stop=lambda: Fal
                     tiles.append(ti)
             except Exception:
                 pass
-        progress(0.5 + 0.5 * gi / max(1, len(groups)))
     for p, wp, d in wins:
         if not wp:
             r_ = dict(name=p["name"], type=p.get("otype", ""), status="no imagery from the service here", lat=p["lat"], lon=p["lon"])
@@ -1533,10 +1545,52 @@ class SecondImage:
         for k in range(3):
             try:
                 req = urllib.request.Request(url, headers={"User-Agent": f"{APP} {VERSION}"})
-                return urllib.request.urlopen(req, timeout=30).read()
+                return urllib.request.urlopen(req, timeout=20).read()
             except Exception as e:
                 last = e
+                if "404" in str(e) or "400" in str(e):
+                    break
+                time.sleep(1 + k)
         raise last
+
+    def _wms_getmap(self):
+        """GetMap URL prefix (WMS 1.1.1, EPSG:4326 lon/lat). Accepts a GetCapabilities link or a bare endpoint; the layer is
+        taken from LAYERS= in the URL, else the first named layer of the capabilities document."""
+        if getattr(self, "_wms_u", None):
+            return self._wms_u
+        import urllib.parse as up
+        sp = up.urlsplit(self.spec)
+        q = [(k, v) for k, v in up.parse_qsl(sp.query, keep_blank_values=True)]
+        keep = [(k, v) for k, v in q if k.lower() not in ("service", "request", "version", "srs", "crs", "bbox", "width", "height", "format", "styles")]
+        base = up.urlunsplit((sp.scheme, sp.netloc, sp.path, up.urlencode(keep), ""))
+        layers = next((v for k, v in q if k.lower() == "layers"), None)
+        fmt = next((v for k, v in q if k.lower() == "format"), None)
+        if not layers:
+            cap = self._get(base + ("&" if "?" in base else "?") + "SERVICE=WMS&REQUEST=GetCapabilities&VERSION=1.1.1").decode("utf-8", "replace")
+            import xml.etree.ElementTree as ET
+            try:
+                root_ = ET.fromstring(cap.encode("utf-8"))
+            except Exception:
+                raise ValueError("The WMS did not return a capabilities document: " + cap[:200])
+            tag = lambda e: e.tag.split("}")[-1]
+            lays = [e for e in root_.iter() if tag(e) == "Layer"]
+            nm = lambda e: next((c.text.strip() for c in e if tag(c) == "Name" and c.text), None)
+            names = [nm(e) for e in lays if nm(e)]
+            leaf = [nm(e) for e in lays if nm(e) and not any(tag(c) == "Layer" for c in e)]
+            if not names:
+                raise ValueError("The WMS capabilities list no named layer - add LAYERS=<name> to the URL.")
+            layers = (leaf or names)[0]
+            fm = re.findall(r"<Format>(image/[^<]+)</Format>", cap)
+            fmt = fmt or next((f for f in ("image/jpeg", "image/png") if f in fm), "image/png")
+            if self.log:
+                self.log(f"WMS layer: {layers} (layers offered: {', '.join(names[:12])}{' ...' if len(names) > 12 else ''}) - add LAYERS=<name> to the URL to choose another")
+        lk = [k for k, v in keep if k.lower() == "layers"]
+        if lk:
+            keep = [(k, v) for k, v in keep if k.lower() != "layers"]
+            base = up.urlunsplit((sp.scheme, sp.netloc, sp.path, up.urlencode(keep), ""))
+        self._wms_u = (base + ("&" if "?" in base else "?") + "SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&STYLES=&SRS=EPSG:4326"
+                       + "&LAYERS=" + up.quote(layers, safe=",:") + "&FORMAT=" + up.quote(fmt or "image/jpeg", safe="/"))
+        return self._wms_u
 
     def date(self, lat, lon):
         """Acquisition date / source of the second image at this place (ArcGIS World Imagery style identify), else ''."""
@@ -1575,10 +1629,7 @@ class SecondImage:
                     reproject(rasterio.band(s, b), out[i], dst_transform=T, dst_crs="EPSG:4326", resampling=Resampling.bilinear)
             return out
         if self.kind == "wms":
-            base = self.spec; u = base
-            if "request=getmap" not in base.lower():
-                u = base + ("&" if "?" in base else "?") + "SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&STYLES=&FORMAT=image/jpeg&SRS=EPSG:4326"
-            u += f"&BBOX={l},{b_},{r_},{t}&WIDTH={w}&HEIGHT={h}"
+            u = self._wms_getmap() + f"&BBOX={l},{b_},{r_},{t}&WIDTH={w}&HEIGHT={h}"
             data = self._get(u)
             try:
                 im = Image.open(io.BytesIO(data)).convert("RGB")
@@ -1604,22 +1655,33 @@ class SecondImage:
             ty0, ty1 = int((O - my(t)) // ts), int((O - my(b_)) // ts)
             mos = np.zeros(((ty1 - ty0 + 1) * 256, (tx1 - tx0 + 1) * 256, 3), np.uint8)
             n_ph = n_all = 0
+
+            def _one(key):
+                Z_, tx_, ty_ = key
+                if self.kind == "arcgis":
+                    u = f"{self.base}/tile/{Z_}/{ty_}/{tx_}"
+                else:
+                    u = (self.spec.replace("{z}", str(Z_)).replace("{x}", str(tx_)).replace("{y}", str(ty_))
+                         .replace("{TileMatrix}", str(Z_)).replace("{TileCol}", str(tx_)).replace("{TileRow}", str(ty_)))
+                try:
+                    return key, np.array(Image.open(io.BytesIO(self._get(u))).convert("RGB"))[:256, :256]
+                except Exception:
+                    return key, None
+            need = [(Z, tx, ty) for ty in range(ty0, ty1 + 1) for tx in range(tx0, tx1 + 1) if (Z, tx, ty) not in self._cache]
+            if need:                                          # tiles in parallel (8 at a time)
+                from concurrent.futures import ThreadPoolExecutor
+                with ThreadPoolExecutor(max_workers=min(8, len(need))) as ex_:
+                    for key, tile_ in ex_.map(_one, need):
+                        self._cache[key] = tile_
+                        self.n_tiles = getattr(self, "n_tiles", 0) + 1
+                        if tile_ is None:
+                            self.n_failed = getattr(self, "n_failed", 0) + 1
+                while len(self._cache) > 3000:
+                    self._cache.pop(next(iter(self._cache)))
             for ty in range(ty0, ty1 + 1):
                 for tx in range(tx0, tx1 + 1):
                     key = (Z, tx, ty)
-                    if key not in self._cache:
-                        if self.kind == "arcgis":
-                            u = f"{self.base}/tile/{Z}/{ty}/{tx}"
-                        else:
-                            u = (self.spec.replace("{z}", str(Z)).replace("{x}", str(tx)).replace("{y}", str(ty))
-                                 .replace("{TileMatrix}", str(Z)).replace("{TileCol}", str(tx)).replace("{TileRow}", str(ty)))
-                        try:
-                            self._cache[key] = np.array(Image.open(io.BytesIO(self._get(u))).convert("RGB"))[:256, :256]
-                        except Exception:
-                            self._cache[key] = None
-                        if len(self._cache) > 3000:
-                            self._cache.pop(next(iter(self._cache)))
-                    tile = self._cache[key]
+                    tile = self._cache.get(key)
                     n_all += 1
                     if placeholder(tile):
                         n_ph += 1
@@ -1706,6 +1768,7 @@ def download_service_image(opt, log=print, progress=lambda f: None, stop=lambda:
     os.makedirs(opt["out_dir"], exist_ok=True)
     out = os.path.join(opt["out_dir"], "service_image.tif")
     src = SecondImage(spec, opt["out_dir"], zoom=opt.get("service_zoom", 19), token=opt.get("service_token") or opt.get("second_token"), log=log)
+    log(f"STEP Downloading imagery ({km2:.1f} km2)")
     log(f"Downloading {km2:.2f} km2 from the service ({src.kind}) at {res_m} m: {W} x {H} px ...")
     dates = set()
     try:
@@ -1719,11 +1782,19 @@ def download_service_image(opt, log=print, progress=lambda f: None, stop=lambda:
                     blockxsize=256, blockysize=256, compress="deflate", BIGTIFF="IF_SAFER")
         blocks = [(r, c) for r in range(0, H, B) for c in range(0, W, B)]
         filled = 0
+        t0 = time.time(); t_log = t0
         with rasterio.open(out, "w", **prof) as dst:
             for i, (r, c) in enumerate(blocks):
                 if stop():
                     raise ValueError("Stopped by user.")
                 progress(i / len(blocks))
+                if i and (time.time() - t_log > 30 or i == len(blocks) - 1):
+                    t_log = time.time(); el_ = t_log - t0
+                    nf = getattr(src, "n_failed", 0)
+                    log(f"  {100 * i / len(blocks):.0f}% downloaded ({i} of {len(blocks)} blocks, {getattr(src, 'n_tiles', 0)} tiles"
+                        + (f", {nf} failed" if nf else "") + f") - about {int(el_ / i * (len(blocks) - i) / 60) + 1} min left")
+                    if i >= 4 and nf > 0.5 * max(1, getattr(src, "n_tiles", 0)):
+                        raise ValueError("Most tiles fail to download - check the internet connection / proxy, or the service URL and token.")
                 h_, w_ = min(B, H - r), min(B, W - c)
                 Tb = rasterio.transform.Affine(T.a, 0, T.c + c * T.a, 0, T.e, T.f + r * T.e)
                 a = src.fetch_grid(Tb, w_, h_)
@@ -2037,6 +2108,7 @@ def second_view_check(rows, img, opt, el1, log=print, progress=lambda f: None, s
     """Measure every candidate again in the second image. A real tall object casts a shadow from the same base in both
     images; its height from the second image must agree. Adds h2_m / second_check columns and adjusts the status."""
     src = SecondImage(opt["second"], opt.get("out_dir"), zoom=opt.get("second_zoom", 19), token=opt.get("second_token"), log=log)
+    log("STEP Second image check")
     log(f"Second image: {opt['second']} ({src.kind})")
     meas = []
     try:
@@ -2054,7 +2126,13 @@ def second_view_check(rows, img, opt, el1, log=print, progress=lambda f: None, s
                 if i == 0:
                     log("  second image fetch failed: " + str(ex))
             if not wp:
-                meas.append(None); continue
+                meas.append(None)
+                if i == 4 and not any(meas):
+                    log("  the second image gave nothing for the first 5 candidates - second image check skipped "
+                        "(check the URL / that the service is running / that it covers this area)")
+                    meas += [None] * (len(todo) - len(meas))
+                    break
+                continue
             de_, dn_, resp = _register(img, wp, lat, lon)
             w = Img(wp)
             la2 = lat - dn_ / 110700.0; lo2 = lon - de_ / (111320.0 * math.cos(math.radians(lat)))
@@ -2347,7 +2425,12 @@ def run_scan(opt, log=print, progress=lambda f: None, stop=lambda: False):
     pad = int((opt["max_shadow_m"] + 15) / img.pm)
     tiles = [(c, r) for r in range(R0, R1, T) for c in range(C0, C1, T)]
     cands = []
+    log(f"STEP Scanning for thin shadows ({len(tiles)} tiles)")
+    t0 = time.time(); t_log = t0
     for ti, (c, r) in enumerate(tiles):
+        if ti and time.time() - t_log > 30:
+            t_log = time.time()
+            log(f"  {100 * ti / len(tiles):.0f}% scanned ({ti} of {len(tiles)} tiles, {len(cands)} raw streaks) - about {int((t_log - t0) / ti * (len(tiles) - ti) / 60) + 1} min left")
         if stop():
             raise ValueError("Stopped by user.")
         progress(ti / max(1, len(tiles)))
@@ -2366,8 +2449,6 @@ def run_scan(opt, log=print, progress=lambda f: None, stop=lambda: False):
         for s in scan_tile(L, img, shaz, opt.get("spread", 20), opt.get("step", 4), min_len, opt["max_shadow_m"], core):
             s["start"] = (s["start"][0] + cc0, s["start"][1] + rr0); s["end"] = (s["end"][0] + cc0, s["end"][1] + rr0)
             cands.append(s)
-        if (ti + 1) % 25 == 0:
-            log(f"  {ti + 1} of {len(tiles)} tiles scanned, {len(cands)} raw streaks")
     progress(1.0)
     found = dedupe_streaks(cands, img.pm)
     log(f"{len(found)} separate thin shadows found")
@@ -2526,10 +2607,15 @@ def run_mosques(opt, log=print, progress=lambda f: None, stop=lambda: False):
     per = opt.get("per_mosque", 3 if model is not None else 2)
     max_h = opt.get("max_height", 60.0)
     cands = []
+    log(f"STEP Searching around {len(inside)} mosques")
+    t0 = time.time(); t_log = t0
     for i, (la, lo, rad, c, r) in enumerate(inside):
         if stop():
             raise ValueError("Stopped by user.")
         progress(i / len(inside))
+        if i and time.time() - t_log > 30:
+            t_log = time.time()
+            log(f"  {i} of {len(inside)} mosques searched - about {int((t_log - t0) / i * (len(inside) - i) / 60) + 1} min left")
         search = min(90.0, rad + 12.0)
         cs = find_streak(img, c, r, shaz, search, opt["max_shadow_m"], spread=spread, collect=True, min_len=min_len)
         # thin streaks (< 1.3 m) are mostly gaps between buildings, kerbs or fences, not minarets
@@ -2872,11 +2958,14 @@ def gui():
         ttk.Label(of, text=lab).grid(row=i // 2, column=(i % 2) * 2, sticky="w", padx=4, pady=2)
         ttk.Entry(of, textvariable=v[k], width=10).grid(row=i // 2, column=(i % 2) * 2 + 1, sticky="w", pady=2)
     ttk.Checkbutton(of, text="Automatic modes: also show candidates rated 'unlikely' (normally walls, kerbs, car rows)", variable=show_unl).grid(row=3, column=0, columnspan=4, sticky="w")
-    pb = ttk.Progressbar(frm, mode="determinate", maximum=100); pb.grid(row=15, column=0, columnspan=3, sticky="we", pady=8)
+    pb = ttk.Progressbar(frm, mode="determinate", maximum=100); pb.grid(row=14, column=0, columnspan=3, sticky="we", pady=(8, 0))
     txt = tk.Text(frm, height=12, wrap="word"); txt.grid(row=16, column=0, columnspan=3, sticky="nsew")
     frm.columnconfigure(1, weight=1); frm.rowconfigure(16, weight=1)
 
     def log(m):
+        m = str(m)
+        if m.startswith("STEP "):                     # stage name for the status line
+            pstate["stage"] = m[5:].strip(); m = ">> " + m[5:].strip()
         root.after(0, lambda: (txt.insert("end", m + "\n"), txt.see("end")))
 
     def num(k, default=None):
@@ -2913,7 +3002,7 @@ def gui():
                 elif mode.get() == "date" and v["date"].get().strip():
                     o["date"] = dt.date.fromisoformat(v["date"].get().strip())
                 o["use_known"] = False
-                run_points_service(o, log=log, progress=lambda f: root.after(0, lambda: pb.configure(value=f * 100)), stop=lambda: stop_flag["stop"])
+                run_points_service(o, log=log, progress=set_progress, stop=lambda: stop_flag["stop"])
                 root.after(0, lambda: messagebox.showinfo(APP, "Finished. Results in:\n" + out))
                 return
             if lines_mode:
@@ -2926,7 +3015,7 @@ def gui():
                         hh, mm = v["time"].get().strip().split(":")[:2]; o["time"] = dt.time(int(hh), int(mm))
                 else:
                     raise ValueError("Shadow lines: type the sun elevation, or the Google Earth imagery date (shown at the bottom of Google Earth).")
-                run_lines(o, log=log, progress=lambda f: root.after(0, lambda: pb.configure(value=f * 100)))
+                run_lines(o, log=log, progress=set_progress)
                 root.after(0, lambda: messagebox.showinfo(APP, "Finished. Results in:\n" + out))
                 return
             if not o["image"]:
@@ -2967,7 +3056,7 @@ def gui():
                     raise ValueError("Image date must look like 2025-03-30.")
                 if v["time"].get().strip():
                     hh, mm = v["time"].get().strip().split(":")[:2]; o["time"] = dt.time(int(hh), int(mm))
-            prog = lambda f: root.after(0, lambda: pb.configure(value=f * 100))
+            prog = set_progress
             stop = lambda: stop_flag["stop"]
             if j == "points" and is_service(o["image"]):
                 o.setdefault("use_known", False)
@@ -2988,14 +3077,36 @@ def gui():
             log("ERROR: " + str(e)); log(traceback.format_exc())
             root.after(0, lambda: messagebox.showerror(APP, str(e)))
         finally:
-            root.after(0, lambda: (run_btn.configure(state="normal"), stop_btn.configure(state="disabled")))
+            root.after(0, lambda: (run_btn.configure(state="normal"), stop_btn.configure(state="disabled"),
+                               status.set(f"finished in {_fmt(time.time() - pstate['run0'])}")))
+
+    pstate = {"t0": 0.0, "f": 0.0, "stage": "", "run0": 0.0}
+
+    def _fmt(sec):
+        sec = int(max(0, sec))
+        return f"{sec // 3600}:{sec % 3600 // 60:02d}:{sec % 60:02d}" if sec >= 3600 else f"{sec // 60}:{sec % 60:02d}"
+
+    def set_progress(f):
+        """Progress bar + status line: stage, percent, elapsed and estimated time left (stages restart the bar)."""
+        now = time.time()
+        f = max(0.0, min(1.0, float(f)))
+        if f < pstate["f"] - 0.05 or not pstate["t0"]:
+            pstate["t0"] = now
+        pstate["f"] = f
+        el_ = now - pstate["t0"]
+        left = (el_ / f * (1 - f)) if f > 0.01 and el_ > 5 else None
+        msg = f"{pstate['stage']}  {f * 100:.0f}%   running {_fmt(now - pstate['run0'])}" + (f"   about {_fmt(left)} left in this step" if left is not None and f < 1 else "")
+        root.after(0, lambda: (pb.configure(value=f * 100), status.set(msg)))
 
     def start():
         txt.delete("1.0", "end"); run_btn.configure(state="disabled"); stop_btn.configure(state="normal"); stop_flag["stop"] = False
+        pstate.update(t0=0.0, f=0.0, stage="", run0=time.time()); status.set("starting ...")
         threading.Thread(target=work, daemon=True).start()
     bf = ttk.Frame(frm); bf.grid(row=15, column=0, columnspan=3, pady=4)
     run_btn = ttk.Button(bf, text="Run", command=start); run_btn.pack(side="left", padx=6)
-    stop_btn = ttk.Button(bf, text="Stop", state="disabled", command=lambda: stop_flag.update(stop=True)); stop_btn.pack(side="left", padx=6)
+    stop_btn = ttk.Button(bf, text="Stop", state="disabled", command=lambda: (stop_flag.update(stop=True), status.set("stopping after the current step ..."))); stop_btn.pack(side="left", padx=6)
+    status = tk.StringVar(value="")
+    ttk.Label(bf, textvariable=status, foreground="#1a5fb4").pack(side="left", padx=10)
     log("Measure at points: CSV with name, lat, lon (or a 'coord' column with DMS); optional known_height_m.\n"
         "Automatic minarets: no points needed - mosques come from the built-in list (or your file).\n"
         "Mosaics with several acquisition dates: run each acquisition strip separately (Limit to area), each has its own sun angle.\n"
@@ -3003,7 +3114,22 @@ def gui():
     if os.environ.get("SHB_GUI_SMOKE"):                     # build check: open the window, then close it
         def _close():
             open(os.environ["SHB_GUI_SMOKE"], "w").write("GUI OK"); root.destroy()
-        root.after(2000, _close)
+        if os.environ.get("SHB_GUI_SHOT"):                  # build check: progress bar + status line visible during a run
+            def _demo():
+                pstate.update(run0=time.time() - 754, t0=time.time() - 420, f=0.0)
+                run_btn.configure(state="disabled"); stop_btn.configure(state="normal")
+                log("STEP Downloading imagery (58.1 km2)"); log("  45% downloaded (287 of 638 blocks, 5480 tiles) - about 9 min left")
+                set_progress(0.62)
+            def _shot():
+                try:
+                    from PIL import ImageGrab
+                    root.update(); x, y = root.winfo_rootx(), root.winfo_rooty()
+                    ImageGrab.grab(bbox=(x, y, x + root.winfo_width(), y + root.winfo_height())).save(os.environ["SHB_GUI_SHOT"])
+                except Exception as ex:
+                    open(os.environ["SHB_GUI_SMOKE"] + ".err", "w").write(str(ex))
+            root.after(800, _demo); root.after(1800, _shot); root.after(2600, _close)
+        else:
+            root.after(2000, _close)
     root.mainloop()
 
 
