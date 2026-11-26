@@ -755,14 +755,14 @@ def lattice_tip(img, col, row, shaz, max_m=110, spread=8, step=2):
     return best
 
 
-def measure_object(img, col, row, otype, shaz, opt):
+def measure_object(img, col, row, otype, shaz, opt, min_len=4.0):
     """Height-measuring method by object type. Returns (streak dict or None, method)."""
     mx = opt.get("max_shadow_m", 80)
     search = opt.get("search_m", 25)
     if otype in WIDE_TYPES:
         s = wide_shadow(img, col, row, shaz, max_m=max(mx, 120))
         return s, "wide shadow (building/tank)"
-    s = find_streak(img, col, row, shaz, search, mx)
+    s = find_streak(img, col, row, shaz, search, mx, min_len=min_len)
     if otype in LATTICE_TYPES:
         if s is None or s["length_m"] < 6:
             t = lattice_tip(img, col, row, shaz, max_m=max(mx, 100))
@@ -774,6 +774,27 @@ def measure_object(img, col, row, otype, shaz, opt):
         if w is not None:
             return w, "wide shadow (building/tank)"
     return s, "thin shadow"
+
+
+def sun_for_acquisition(day, tz, lat, lon, detected_az=None):
+    """Sun for an imaging satellite pass on a known date. Earth-observation satellites image between about 09:30 and 12:30
+    local time: take the time in that window whose shadow direction is closest to the measured one (or 10:45 if none).
+    Returns (elevation, shadow azimuth, 'HH:MM', note)."""
+    best = None
+    for minute in range(9 * 60 + 30, 12 * 60 + 31, 3):
+        t_utc = dt.datetime(day.year, day.month, day.day) + dt.timedelta(minutes=minute) - dt.timedelta(hours=tz)
+        e_, a_ = sun_position(t_utc, lat, lon)[:2]
+        sa = (a_ + 180) % 360
+        d_ = abs(wrap180(sa - detected_az)) if detected_az is not None else abs(minute - 645)
+        if best is None or d_ < best[0]:
+            best = (d_, e_, sa, minute)
+    d_, e_, sa, minute = best
+    note = ""
+    if detected_az is None:
+        note = "time assumed 10:45 (no shadow direction measured)"
+    elif d_ > 15:
+        note = f"measured shadow direction {detected_az:.0f} deg is {d_:.0f} deg off the sun path - sun estimated"
+    return e_, sa, f"{minute // 60:02d}:{minute % 60:02d}", note
 
 
 def run_points_service(opt, log=print, progress=lambda f: None, stop=lambda: False):
@@ -825,15 +846,18 @@ def run_points_service(opt, log=print, progress=lambda f: None, stop=lambda: Fal
         else:
             mm = re.match(r"(\d{4})(\d{2})(\d{2})", d or "")
             day = dt.date(int(mm.group(1)), int(mm.group(2)), int(mm.group(3))) if mm else opt.get("date")
-            if day is not None and shaz is not None:
-                el, tl = elevation_from_date(day, opt.get("tz", 3.0), items[0][0]["lat"], items[0][0]["lon"], shaz, None)
-                src_txt = f"acquisition {d or day} ~{tl} local, shadow dir {shaz:.0f}" if el else ""
+            if day is not None:
+                tz_ = opt.get("tz") if opt.get("tz_fixed") else round(items[0][0]["lon"] / 15.0)    # local solar time zone
+                el, sa, tl, note = sun_for_acquisition(day, tz_, items[0][0]["lat"], items[0][0]["lon"], shaz)
+                src_txt = f"acquisition {d or day} ~{tl} (UTC{tz_:+.0f}), sun {el:.1f} deg, shadow dir {sa:.0f}" + (f" - {note}" if note else "")
+                shaz = sa                                     # search along the sun's real shadow direction
         for p, im, wp in imgs:
             c, r = im.to_pixel(p["lat"], p["lon"])
             st = None; method = ""
             if shaz is not None:
                 try:
-                    st, method = measure_object(im, c, r, p.get("otype", "unknown"), shaz, opt)
+                    ml = max(4.0, 0.5 * p["min_claim"] / math.tan(el * D2R)) if (p.get("min_claim") and el) else 4.0
+                    st, method = measure_object(im, c, r, p.get("otype", "unknown"), shaz, opt, min_len=ml)
                 except Exception as ex:
                     st, method = None, "error: " + str(ex)[:60]
             row = dict(name=p["name"], type=p.get("otype", ""), claimed_above_m=p.get("min_claim") or "", remarks=p.get("text", "")[:120],
