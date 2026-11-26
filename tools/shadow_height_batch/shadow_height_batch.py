@@ -812,14 +812,16 @@ def measure_object(img, col, row, otype, shaz, opt, min_len=4.0, claim=None, tan
     elif otype in THIN_TYPES:
         order = ["thin", "lattice"]
     else:                                                    # unknown: roof under the point -> building
-        order = ["wide", "thin", "lattice"] if on_roof_area(img, col, row) > 250 else ["thin", "lattice", "wide"]
+        order = ["wide", "thin"] if on_roof_area(img, col, row) > 250 else ["thin", "lattice", "wide"]
     fn = {"thin": thin, "lattice": lattice, "wide": wide}
     first = None
     for k in order:
         s_ = fn[k]()
         if s_ is not None and s_["length_m"] >= 3:
             first = (s_, names[k]); break
-    if claim and tan_el and (first is None or first[0]["length_m"] * tan_el < 0.85 * claim):
+    # the remark's height may pick between methods only when the type is known (for unknown objects in built-up areas the
+    # lattice / thin search otherwise finds some street edge of the 'right' length - agreement by construction, not evidence)
+    if claim and tan_el and otype not in ("unknown", "", None) and (first is None or first[0]["length_m"] * tan_el < 0.85 * claim):
         for k in order:
             s_ = fn[k]()
             if s_ is not None and 0.85 * claim <= s_["length_m"] * tan_el <= 4 * claim:
