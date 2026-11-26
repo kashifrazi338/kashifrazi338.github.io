@@ -62,6 +62,23 @@ In dense blocks, narrow gaps between buildings still look like minaret shadows, 
 About 200-300 labelled examples from your own imagery should improve it clearly.
 Shadows that fall into a dark courtyard or onto another building's shadow cannot be seen - those minarets are missed.
 
+NEW IN 3.9 - ONLY THE OBJECTS YOU WANT: PYLONS, TOWERS, MASTS, WATER TOWERS, MINARETS
+- New mode "AUTOMATIC: pylons, towers, masts, water towers (built-in OpenStreetMap list) + minarets". It does not hunt
+  for every dark line any more: it takes the known locations of these objects from a built-in OpenStreetMap list for
+  Saudi Arabia and the Gulf (281,000 objects: 244,000 power pylons, 20,000 water towers/tanks, 7,000 telecom towers,
+  4,000 towers, 2,300 masts, 2,700 chimneys, 1,800 minarets ...) and measures each one from its shadow with the method
+  for its type. Tick the types you want. Minarets also come from the mosque list (minaret search around each mosque).
+  Buildings, trees, walls, cars, kerbs are never reported.
+  Results: structure_heights.csv/.shp/.kml/review (column type, OSM height where mapped) + minaret_scan_heights.* .
+  Objects not mapped in OpenStreetMap are not found - add your own list with --structures yourfile.csv (lat/lon or
+  Easting/Northing + a type / remarks column), e.g. your obstacle issue log.
+- Areas with several acquisitions (e.g. WV02 September + GE01 December): every structure gets the sun of its own
+  acquisition date.
+- Scan mode: shadows that do not point along the sun's direction (kerbs, walls, car rows) and very thin dark lines
+  (gaps between buildings) are never results any more, whatever the model says. Scan mode is still for open ground; in
+  towns use the new mode.
+- WMS second image: works with a GetCapabilities link; Web-Mercator-only servers are handled.
+
 NEW IN 3.8.1
 - Progress bar no longer hidden behind the Run / Stop buttons. Progress, Run / Stop, status and log stay at the bottom of
   the window; the settings above scroll (mouse wheel) when the screen is small. A status line next to Stop shows the current step

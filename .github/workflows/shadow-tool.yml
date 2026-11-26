@@ -21,7 +21,7 @@ jobs:
       - name: Test source
         shell: bash
         run: |
-          cp tools/shadow_height_batch/mosques_ksa.csv.gz tools/shadow_height_batch/shadow_model.npz tools/shadow_height_batch/shadow_training_data.npz .
+          cp tools/shadow_height_batch/mosques_ksa.csv.gz tools/shadow_height_batch/structures_gcc.csv.gz tools/shadow_height_batch/shadow_model.npz tools/shadow_height_batch/shadow_training_data.npz .
           python tools/shadow_height_batch/shadow_height_batch.py --selftest src_test
           SHB_GUI_SMOKE=gui_src.txt python tools/shadow_height_batch/shadow_height_batch.py && cat gui_src.txt
       - name: Compile (native code, no Python source inside)
@@ -30,11 +30,12 @@ jobs:
           --enable-plugin=tk-inter
           --include-package=rasterio --include-package-data=rasterio --include-module=numpy._core._exceptions
           --include-data-files=tools/shadow_height_batch/mosques_ksa.csv.gz=mosques_ksa.csv.gz
+          --include-data-files=tools/shadow_height_batch/structures_gcc.csv.gz=structures_gcc.csv.gz
           --include-data-files=tools/shadow_height_batch/shadow_model.npz=shadow_model.npz
           --include-data-files=tools/shadow_height_batch/shadow_training_data.npz=shadow_training_data.npz
           --nofollow-import-to=pytest --nofollow-import-to=IPython --nofollow-import-to=matplotlib
           --windows-console-mode=attach
-          --company-name="Shadow Height" --product-name="Shadow Height Batch" --file-version=3.8.1.0 --product-version=3.8.1.0
+          --company-name="Shadow Height" --product-name="Shadow Height Batch" --file-version=3.9.0.0 --product-version=3.9.0.0
           --output-filename=ShadowHeightBatch.exe --output-dir=build
           tools/shadow_height_batch/shadow_height_batch.py
       - name: Test exe
@@ -55,6 +56,8 @@ jobs:
           printf '<kml><Placemark><Point><coordinates>46.8440,24.7248,0</coordinates></Point></Placemark></kml>' > svc_point.kml
           ./build/ShadowHeightBatch.exe --mosques-auto --image "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer" --area svc_point.kml --out svc_out2 2>&1 | tee -a exe_test.log
           ls svc_out2/minaret_scan_heights.csv
+          ./build/ShadowHeightBatch.exe --structures-auto --image "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer" --area svc_area.csv --out svc_out3 2>&1 | tee -a exe_test.log | tail -5
+          grep -q "known structures inside" exe_test.log
           SHB_GUI_SMOKE=gui_exe.txt ./build/ShadowHeightBatch.exe; sleep 3; cat gui_exe.txt | tee -a exe_test.log
           SHB_GUI_SMOKE=gui_exe2.txt SHB_GUI_SHOT=gui_run.png ./build/ShadowHeightBatch.exe; sleep 4; cat gui_exe2.txt | tee -a exe_test.log; (cat gui_exe2.txt.err 2>/dev/null || true); ls -la gui_run.png
       - name: Package and commit
@@ -62,7 +65,7 @@ jobs:
         run: |
           mkdir -p results_tool pkg
           cp build/ShadowHeightBatch.exe tools/shadow_height_batch/README.txt tools/shadow_height_batch/points_template.csv pkg/
-          (cd pkg && 7z a -tzip ../results_tool/ShadowHeightBatch_v3_8_1.zip *)
+          (cd pkg && 7z a -tzip ../results_tool/ShadowHeightBatch_v3_9.zip *)
           cp exe_test.log results_tool/; cp gui_run.png results_tool/ || true
           git config user.name "github-actions"; git config user.email "actions@github.com"
           git add results_tool

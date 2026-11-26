@@ -70,7 +70,7 @@ import shapefile
 from PIL import Image, ImageDraw, ImageFont
 
 APP = "Shadow Height Batch"
-VERSION = "3.8.1"
+VERSION = "3.9"
 D2R, R2D = math.pi / 180.0, 180.0 / math.pi
 FT = 3.28084
 # automatic modes: minaret / mast shadows are 1.4-2.5 m wide; gaps between buildings and kerb lines are thinner
@@ -1580,6 +1580,9 @@ class SecondImage:
             if not names:
                 raise ValueError("The WMS capabilities list no named layer - add LAYERS=<name> to the URL.")
             layers = (leaf or names)[0]
+            srs_ = set(re.findall(r"<(?:SRS|CRS)>\s*([^<\s]+)\s*</(?:SRS|CRS)>", cap.upper()))
+            if srs_ and "EPSG:4326" not in srs_ and ({"EPSG:3857", "EPSG:900913", "EPSG:102100"} & srs_):
+                self._wms_srs = "EPSG:3857"
             fm = re.findall(r"<Format>(image/[^<]+)</Format>", cap)
             fmt = fmt or next((f for f in ("image/jpeg", "image/png") if f in fm), "image/png")
             if self.log:
@@ -1588,7 +1591,7 @@ class SecondImage:
         if lk:
             keep = [(k, v) for k, v in keep if k.lower() != "layers"]
             base = up.urlunsplit((sp.scheme, sp.netloc, sp.path, up.urlencode(keep), ""))
-        self._wms_u = (base + ("&" if "?" in base else "?") + "SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&STYLES=&SRS=EPSG:4326"
+        self._wms_u = (base + ("&" if "?" in base else "?") + "SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&STYLES=&SRS=" + getattr(self, "_wms_srs", "EPSG:4326")
                        + "&LAYERS=" + up.quote(layers, safe=",:") + "&FORMAT=" + up.quote(fmt or "image/jpeg", safe="/"))
         return self._wms_u
 
@@ -1629,7 +1632,20 @@ class SecondImage:
                     reproject(rasterio.band(s, b), out[i], dst_transform=T, dst_crs="EPSG:4326", resampling=Resampling.bilinear)
             return out
         if self.kind == "wms":
-            u = self._wms_getmap() + f"&BBOX={l},{b_},{r_},{t}&WIDTH={w}&HEIGHT={h}"
+            u = self._wms_getmap()
+            if getattr(self, "_wms_srs", "EPSG:4326") == "EPSG:3857":      # server without EPSG:4326: ask in Web Mercator, warp back
+                xs_, ys_ = warp_transform("EPSG:4326", "EPSG:3857", [l, r_], [b_, t])
+                data = self._get(u + f"&BBOX={xs_[0]},{ys_[0]},{xs_[1]},{ys_[1]}&WIDTH={w}&HEIGHT={h}")
+                try:
+                    im = np.array(Image.open(io.BytesIO(data)).convert("RGB").resize((w, h))).astype(np.float32)
+                except Exception:
+                    raise ValueError("WMS did not return an image: " + data[:300].decode("utf-8", "replace"))
+                sT = from_origin(xs_[0], ys_[1], (xs_[1] - xs_[0]) / w, (ys_[1] - ys_[0]) / h)
+                for i in range(3):
+                    reproject(im[:, :, i], out[i], src_transform=sT, src_crs="EPSG:3857", dst_transform=T, dst_crs="EPSG:4326",
+                              resampling=Resampling.bilinear)
+                return out
+            u = u + f"&BBOX={l},{b_},{r_},{t}&WIDTH={w}&HEIGHT={h}"
             data = self._get(u)
             try:
                 im = Image.open(io.BytesIO(data)).convert("RGB")
@@ -2064,6 +2080,7 @@ def prepare_image(opt, log=print, progress=lambda f: None, stop=lambda: False):
     opt = dict(opt)
     path, dates = download_service_image(opt, log, progress, stop)
     opt["image"] = path
+    opt["_service_url"] = img_; opt["_dates"] = dates
     opt["area"] = None                      # the downloaded image is exactly the area
     if opt.get("sun_elev") is None and opt.get("date") is None and not opt.get("known_ok") and dates:
         m_ = re.match(r"(\d{4})(\d{2})(\d{2})", dates[0])
@@ -2112,7 +2129,7 @@ def second_view_check(rows, img, opt, el1, log=print, progress=lambda f: None, s
     log(f"Second image: {opt['second']} ({src.kind})")
     meas = []
     try:
-        todo = [(r, p) for r, p in rows if p.get("streak")]
+        todo = [(r, p) for r, p in rows if p.get("streak") and not str(r.get("status", "")).startswith("unlikely (rule)")]
         for i, (r, p) in enumerate(todo):
             if stop():
                 raise ValueError("Stopped by user.")
@@ -2146,7 +2163,7 @@ def second_view_check(rows, img, opt, el1, log=print, progress=lambda f: None, s
     finally:
         src.close()
     # calibrate the second image's sun (direction + elevation) per acquisition from the best-ranked candidates
-    todo = [(r, p) for r, p in rows if p.get("streak")]
+    todo = [(r, p) for r, p in rows if p.get("streak") and not str(r.get("status", "")).startswith("unlikely (rule)")]
     groups = {}
     for (r, p), m in zip(todo, meas):
         if m:
@@ -2481,6 +2498,11 @@ def run_scan(opt, log=print, progress=lambda f: None, stop=lambda: False):
         if ms is not None:
             s["mscore"] = ms
             st = model_class(model, ms) + " (model)" + ("" if st == "ok" else " / " + st.replace("check: ", ""))
+        # a vertical object's shadow points along the sun: other directions are kerbs, walls, car rows; very thin dark
+        # lines are gaps between buildings - these are never results, whatever the model says
+        if abs(wrap180(s["az"] - med_az)) > 10 or s["width_m"] < AUTO_OK_WIDTH:
+            st = "unlikely (rule) / " + ("direction differs from the sun's shadow direction" if abs(wrap180(s["az"] - med_az)) > 10
+                                         else "thin dark line - gap between buildings")
         r = dict(status=st, height_m=round(h, 1), height_low_m=round(lo_, 1), height_high_m=round(hi_, 1), height_ft=round(h * FT, 1),
                  shadow_m=round(s["length_m"], 2), shadow_az=round(s["az"], 1), sun_elev=round(el, 2), lat=round(bl, 7), lon=round(bo, 7),
                  dms=f"{dms(bo, 'E', 'W')} {dms(bl, 'N', 'S')}", tip_lat=round(tl, 7), tip_lon=round(to, 7), sun_source=el_src,
@@ -2548,6 +2570,165 @@ def builtin_mosques():
         if os.path.exists(f):
             return f
     raise ValueError("Built-in mosque list not found. Choose a mosques file (points or outlines).")
+
+
+# ----------------------------------------------------------------------- known tall structures (OpenStreetMap)
+OSM_TO_TYPE = {"water tank": "tank", "chimney": "smokestack", "flagpole": "pole", "lighting tower": "lighting structure",
+               "lighthouse": "tower"}
+STRUCTURE_GROUPS = {"pylon": ("pylon",), "tower": ("tower", "communication tower", "mast", "lighthouse", "lighting tower"),
+                    "water": ("water tower", "water tank"), "minaret": ("minaret",), "other": ("chimney", "crane", "flagpole")}
+
+
+def builtin_structures():
+    for d in (os.path.dirname(os.path.abspath(__file__)), os.path.dirname(os.path.abspath(sys.argv[0]))):
+        f = os.path.join(d, "structures_gcc.csv.gz")
+        if os.path.exists(f):
+            return f
+    raise ValueError("Built-in structures list (structures_gcc.csv.gz) not found next to the program.")
+
+
+def read_structures(path=None, kinds=None):
+    """Tall structures: list of dict(lat, lon, radius, type, osm_h). Built-in OSM list, or your CSV/SHP/KML points with a type column."""
+    import gzip
+    out = []
+    if path is None or path.lower().endswith(".gz"):
+        with gzip.open(path or builtin_structures(), "rt") as f:
+            for r in csv.DictReader(f):
+                out.append(dict(lat=float(r["lat"]), lon=float(r["lon"]), radius=float(r["radius_m"] or 0), type=r["type"],
+                                osm_h=float(r["osm_height_m"]) if r.get("osm_height_m") else None))
+    else:
+        for p in read_points(path):
+            out.append(dict(lat=p["lat"], lon=p["lon"], radius=0.0, type=p.get("otype") or "tower", osm_h=p.get("known_height")))
+    if kinds:
+        allow = set(t for k in kinds for t in STRUCTURE_GROUPS.get(k, (k,)))
+        out = [x for x in out if x["type"] in allow]
+    return out
+
+
+def run_structures(opt, log=print, progress=lambda f: None, stop=lambda: False):
+    """Heights of known tall structures - power pylons, masts / towers, water towers and tanks, minarets, chimneys - taken from
+    OpenStreetMap (built-in list) or your own file; each one measured from its shadow with the method for its type.
+    Nothing else (buildings, trees, walls, cars) is reported."""
+    img = Img(opt["image"])
+    log(f"Image {img.ds.width} x {img.ds.height} px, {img.mx:.2f} x {img.my:.2f} m per pixel")
+    dn, de = opt.get("offset_n", 0.0) or 0.0, opt.get("offset_e", 0.0) or 0.0
+    if opt.get("area"):
+        C0, R0, C1, R1 = read_aoi(opt["area"], img, 0, dn, de)
+    else:
+        C0, R0, C1, R1 = 0, 0, img.ds.width, img.ds.height
+    sites = read_structures(opt.get("structures") or opt.get("_builtin"), opt.get("structure_kinds"))
+    sdn, sde = (dn, de) if opt.get("structures") else (0.0, 0.0)
+    inside = []
+    for x in sites:
+        c, r = img.to_pixel(x["lat"] - sdn / 110700.0, x["lon"] - sde / (111320.0 * math.cos(x["lat"] * D2R)))
+        if C0 <= c < C1 and R0 <= r < R1:
+            inside.append((x, c, r))
+    from collections import Counter
+    log(f"{len(inside)} known structures inside the {'area' if opt.get('area') else 'image'} "
+        f"({'OpenStreetMap' if not opt.get('structures') else os.path.basename(opt['structures'])}): "
+        + ", ".join(f"{v} {k}" for k, v in Counter(x["type"] for x, _, _ in inside).most_common()))
+    if not inside:
+        log("No pylons / towers / masts / water towers are mapped in OpenStreetMap here.")
+        return []
+    shaz = opt.get("shadow_az")
+    la_c = float(np.mean([x["lat"] for x, _, _ in inside])); lo_c = float(np.mean([x["lon"] for x, _, _ in inside]))
+    if shaz is None:
+        pick = inside[:: max(1, len(inside) // 25)][:25]
+        shaz = detect_shadow_azimuth(img, [(int(c), int(r)) for _, c, r in pick], log)
+        if shaz is None:
+            grid = [(C0 + (C1 - C0) * (i + 0.5) / 5, R0 + (R1 - R0) * (j + 0.5) / 5) for i in range(5) for j in range(5)]
+            shaz = detect_shadow_azimuth(img, [(int(c), int(r)) for c, r in grid], log)
+        if shaz is None:
+            raise ValueError("Could not detect the shadow direction; enter it manually.")
+    el, el_src = sun_for_scan(opt, img, shaz, dn, de, la_c, lo_c, log)
+    # several acquisitions in a service image: every structure gets the sun of its own acquisition
+    per_site = None
+    if opt.get("_service_url") and len(opt.get("_dates") or []) > 1 and opt.get("sun_elev") is None:
+        try:
+            per_site = SecondImage(opt["_service_url"], opt.get("out_dir"), log=lambda *a: None)
+            log("Several acquisitions in this area - each structure gets the sun of its own acquisition date.")
+        except Exception:
+            per_site = None
+    sun_cache = {}
+
+    def sun_at(la, lo):
+        if per_site is None:
+            return el, shaz, el_src
+        key = (round(la, 2), round(lo, 2))
+        if key not in sun_cache:
+            d_ = per_site.date(la, lo); m_ = re.match(r"(\d{4})(\d{2})(\d{2})", d_ or "")
+            if m_:
+                day = dt.date(int(m_.group(1)), int(m_.group(2)), int(m_.group(3)))
+                e_, sa, tl, _ = sun_for_acquisition(day, round(lo / 15.0), la, lo, shaz)
+                sun_cache[key] = (e_, sa, f"acquisition {d_} ~{tl}, sun {e_:.1f} deg, shadow dir {sa:.0f}")
+            else:
+                sun_cache[key] = (el, shaz, el_src)
+        return sun_cache[key]
+    log(f"Sun elevation used: {el:.2f} deg  ({el_src})")
+    min_h = opt.get("min_height") or 0.0
+    rows = []; below = 0; none_ = 0
+    log(f"STEP Measuring {len(inside)} structures")
+    t0 = time.time(); t_log = t0
+    for i, (x, c, r) in enumerate(inside):
+        if stop():
+            raise ValueError("Stopped by user.")
+        progress(i / len(inside))
+        if i and time.time() - t_log > 30:
+            t_log = time.time()
+            log(f"  {i} of {len(inside)} structures measured - about {int((t_log - t0) / i * (len(inside) - i) / 60) + 1} min left")
+        el_, shaz_, src_ = sun_at(x["lat"], x["lon"])
+        tan_ = math.tan(el_ * D2R)
+        t_ = OSM_TO_TYPE.get(x["type"], x["type"])
+        o_ = dict(opt, search_m=max(10.0, min(30.0, x["radius"] + 8.0)))
+        ml = max(3.0, 0.5 * min_h / tan_) if min_h else 3.0
+        try:
+            if x["type"] == "water tower":              # stalk + tank: the longer of thin and wide shadow
+                a_ = find_streak(img, c, r, shaz_, o_["search_m"], o_.get("max_shadow_m", 80), min_len=ml)
+                b_ = wide_shadow(img, c, r, shaz_, max_m=max(o_.get("max_shadow_m", 80), 120))
+                cand = [z for z in (a_, b_) if z is not None]
+                st = max(cand, key=lambda z: z["length_m"]) if cand else None
+                method = "water tower (stalk + tank shadow)"
+            else:
+                st, method = measure_object(img, c, r, t_, shaz_, o_, min_len=ml, claim=x["osm_h"], tan_el=tan_)
+        except Exception as ex:
+            st, method = None, "error: " + str(ex)[:60]
+        if st is None or st["length_m"] < 2:
+            none_ += 1
+            continue
+        h = st["length_m"] * tan_
+        if h < min_h:
+            below += 1
+            continue
+        status = "ok"
+        if x["osm_h"]:
+            status = ("ok - agrees with OSM height" if abs(h - x["osm_h"]) <= max(3.0, 0.2 * x["osm_h"])
+                      else f"check: OpenStreetMap says {x['osm_h']:.0f} m")
+        elif "lattice" in method or "wide" in method or "water" in method or "alternative" in method:
+            status = "ok - verify (" + method.split(" (")[0] + ")"
+        row = streak_row(st, img, el_, src_, dn, de, status)
+        row.update(type=x["type"], osm_height_m=x["osm_h"] or "", method=method, input_lat=round(x["lat"], 7), input_lon=round(x["lon"], 7))
+        rows.append((row, dict(inside=True, col=c, row=r, streak=st)))
+    progress(1.0)
+    if per_site is not None:
+        per_site.close()
+    order = {k: i for i, k in enumerate(("pylon", "communication tower", "tower", "mast", "water tower", "water tank", "minaret"))}
+    rows.sort(key=lambda t_: (order.get(t_[0]["type"], 9), -t_[0]["height_m"]))
+    cnt = Counter()
+    for r_, _ in rows:
+        cnt[r_["type"]] += 1
+        r_["name"] = f"{r_['type'][:3].upper().replace(' ', '')}-{cnt[r_['type']]:04d}"
+    log(f"{len(rows)} structures measured at or above {min_h:.0f} m (" + ", ".join(f"{v} {k}" for k, v in cnt.most_common()) + ")"
+        + (f"; {below} below {min_h:.0f} m" if below else "") + (f"; no shadow found for {none_}" if none_ else ""))
+    opt = dict(opt); opt.setdefault("out_name", "structure_heights")
+    write_outputs(rows, img, opt, shaz, el, el_src, log)
+    base = os.path.join(opt["out_dir"], opt["out_name"])
+    with open(base + ".csv", "w", newline="", encoding="utf-8-sig") as f:   # with type / OSM height / method columns
+        cols = ["name", "type", "status", "height_m", "height_low_m", "height_high_m", "height_ft", "osm_height_m", "shadow_m", "shadow_az",
+                "sun_elev", "method", "dms", "lat", "lon", "tip_lat", "tip_lon", "input_lat", "input_lon", "sun_source"]
+        w = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore"); w.writeheader()
+        for r_, _ in rows:
+            w.writerow(r_)
+    return [r_ for r_, _ in rows]
 
 
 def streak_row(s, img, el, el_src, dn, de, status):
@@ -2843,6 +3024,27 @@ def selftest(folder):
         ok = ok and good
     except Exception as ex:
         print("Google Earth test FAILED:", ex); traceback.print_exc(); ok = False
+    # known structures (OpenStreetMap-style list): only the listed objects are measured
+    try:
+        import gzip
+        sdir = os.path.join(folder, "selftest_structures"); os.makedirs(sdir, exist_ok=True)
+        sgz = os.path.join(sdir, "structures.csv.gz")
+        kinds_ = ["mast", "tower", "minaret", "mast", "tower", "communication tower"]
+        with gzip.open(sgz, "wt") as f:
+            f.write("lat,lon,radius_m,type,osm_height_m\n")
+            for (c, r_, h), la, lo, k in zip(towers, lats, lons, kinds_):
+                f.write(f"{la + 2.0 / 110700},{lo},0,{k},{h if k == 'minaret' else ''}\n")   # pins 2 m off, like OSM
+            f.write(f"{lats[0] + 0.0004},{lons[0] + 0.0004},0,water tower,\n")                  # empty ground: no shadow
+        rows_s = run_structures(dict(image=tif, out_dir=os.path.join(sdir, "out"), structures=None, max_shadow_m=80, sun_elev=el,
+                                     shadow_az=None, min_height=10, structure_kinds=["tower", "minaret", "water"], _builtin=sgz),
+                                log=print)
+        hs_ = {round(r["input_lat"] - 2.0 / 110700, 6): r["height_m"] for r in rows_s}
+        es_ = [abs(hs_.get(round(la, 6), 0) - h) for (c, r_, h), la in zip(towers, lats)]
+        good = len(rows_s) == 6 and max(es_) <= 3.0
+        print(f"Structures mode: {len(rows_s)} measured, heights {[r['height_m'] for r in rows_s]}", "OK" if good else "FAILED")
+        ok = ok and good
+    except Exception as ex:
+        print("Structures test FAILED:", ex); traceback.print_exc(); ok = False
     # nDSM (DSM - DTM) heights for typed obstacle points (issue-log style: Easting/Northing + remarks), with and without imagery
     try:
         ndir = os.path.join(folder, "selftest_ndsm"); os.makedirs(ndir, exist_ok=True)
@@ -2910,8 +3112,14 @@ def gui():
     ttk.Radiobutton(jf, text="Measure heights at my points (points file required)", variable=job, value="points").grid(row=0, column=0, sticky="w")
     ttk.Radiobutton(jf, text="AUTOMATIC: find minarets around every mosque (built-in Saudi/Gulf mosque list, or your own mosques file)",
                     variable=job, value="mosques").grid(row=1, column=0, sticky="w")
-    ttk.Radiobutton(jf, text="AUTOMATIC: scan the whole image / area for poles, masts, pylons, towers (best in open ground)",
+    ttk.Radiobutton(jf, text="AUTOMATIC: scan the whole image / area for any thin shadow (open ground only - in towns it finds walls and car rows)",
                     variable=job, value="scan").grid(row=2, column=0, sticky="w")
+    ttk.Radiobutton(jf, text="AUTOMATIC: pylons, towers, masts, water towers (built-in OpenStreetMap list) + minarets - only these objects",
+                    variable=job, value="structures").grid(row=5, column=0, sticky="w")
+    kf = ttk.Frame(jf); kf.grid(row=6, column=0, sticky="w", padx=22)
+    kinds_v = {k: tk.BooleanVar(value=True) for k in ("pylon", "tower", "water", "minaret")}
+    for k, lab in (("pylon", "power pylons"), ("tower", "towers / masts / telecom"), ("water", "water towers / tanks"), ("minaret", "minarets (mosques)")):
+        ttk.Checkbutton(kf, text=lab, variable=kinds_v[k]).pack(side="left", padx=4)
     ttk.Radiobutton(jf, text="TRAIN: learn from reviewed results (folders where you saved labels from the review page)",
                     variable=job, value="train").grid(row=3, column=0, sticky="w")
     tf = ttk.Frame(jf); tf.grid(row=4, column=0, sticky="we")
@@ -3078,6 +3286,20 @@ def gui():
                 raise ValueError("The service gives no acquisition date here - enter the sun elevation or the image date.")
             if j == "points":
                 run_batch(o, log=log, progress=prog)
+            elif j == "structures":
+                kinds = [k for k, b in kinds_v.items() if b.get()]
+                if not kinds:
+                    raise ValueError("Tick at least one object type.")
+                o["structure_kinds"] = kinds
+                run_structures(o, log=log, progress=prog, stop=stop)
+                if "minaret" in kinds:
+                    log("STEP Minarets around mosques")
+                    try:
+                        run_mosques(o, log=log, progress=prog, stop=stop)
+                    except ValueError as ex:
+                        if "No mosques" not in str(ex):
+                            raise
+                        log(str(ex))
             elif j == "mosques":
                 run_mosques(o, log=log, progress=prog, stop=stop)
             else:
@@ -3154,6 +3376,9 @@ def main():
     ap.add_argument("--shadow-az", type=float); ap.add_argument("--search", type=float, default=25); ap.add_argument("--max-shadow", type=float, default=80)
     ap.add_argument("--min-height", type=float, default=15); ap.add_argument("--offset-n", type=float, default=0); ap.add_argument("--offset-e", type=float, default=0)
     ap.add_argument("--no-known", action="store_true", help="ignore known_height_m column")
+    ap.add_argument("--structures-auto", action="store_true", help="pylons, towers, masts, water towers from the built-in OpenStreetMap list (+ minarets)")
+    ap.add_argument("--structures", help="your own structures file (points with a type / remarks column) instead of the built-in list")
+    ap.add_argument("--kinds", default="pylon,tower,water,minaret", help="structures mode: pylon,tower,water,minaret,other")
     ap.add_argument("--scan", action="store_true", help="scan the whole image (or --area) for tall thin objects; no points needed")
     ap.add_argument("--area", help="KML/KMZ/SHP/CSV whose extent limits the scan")
     ap.add_argument("--ge-view", help="Google Earth view KML/KMZ (Camera/LookAt) for a screenshot given as --image")
@@ -3199,11 +3424,11 @@ def main():
     if a.points and a.ndsm and not a.image:
         run_points_service(o)
         return
-    if a.points and has_lines(a.points) and not (a.mosques_auto or a.mosques or a.scan):
+    if a.points and has_lines(a.points) and not (a.mosques_auto or a.mosques or a.scan or a.structures_auto or a.structures):
         o["use_known"] = False
         run_lines(o)
         return
-    if a.points and is_service(o.get("image")) and not (a.mosques_auto or a.mosques or a.scan):
+    if a.points and is_service(o.get("image")) and not (a.mosques_auto or a.mosques or a.scan or a.structures_auto or a.structures):
         run_points_service(o)
         return
     if o.get("image") and not is_service(o["image"]):
@@ -3214,7 +3439,16 @@ def main():
         if not o.get("out_dir"):
             raise SystemExit("--out is required with an imagery service")
         o = prepare_image(o)
-    if a.mosques_auto or a.mosques:
+    if a.structures_auto or a.structures:
+        o.setdefault("area", a.area); o["structures"] = a.structures
+        o["structure_kinds"] = [k.strip() for k in a.kinds.split(",") if k.strip()]
+        run_structures(o)
+        if "minaret" in o["structure_kinds"] and not a.structures:
+            try:
+                run_mosques(o)
+            except ValueError as ex:
+                print(ex)
+    elif a.mosques_auto or a.mosques:
         o.setdefault("area", a.area); o["mosques"] = a.mosques
         run_mosques(o)
     elif a.scan:
