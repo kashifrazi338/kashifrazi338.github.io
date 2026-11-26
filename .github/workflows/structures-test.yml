@@ -1,0 +1,25 @@
+name: structures-test
+on:
+  workflow_dispatch:
+  push:
+    branches: [gba-obstacles]
+    paths: ['tools/structures_test/**', '.github/workflows/structures-test.yml']
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - run: pip install rasterio numpy opencv-python-headless pyshp pillow
+      - name: Structures + minarets on the user's 58 km2 area (World Imagery)
+        working-directory: tools/structures_test
+        run: python shadow_height_batch.py --structures-auto --image "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer" --area area.csv --out out --min-height 15 2>&1 | tee run.log | grep -vE "^  [0-9]+% downloaded" | tail -60
+      - name: Commit
+        run: |
+          mkdir -p results_structures_test && cd tools/structures_test/out && rm -f service_image.tif *.npz && zip -q -r ../../../results_structures_test/out.zip . && cp ../run.log ../../../results_structures_test/ && cd ../../..
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add results_structures_test && git commit -m "structures test ${{ github.run_id }} [skip ci]" && (git push || (git pull --rebase && git push))
