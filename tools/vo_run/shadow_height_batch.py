@@ -821,6 +821,7 @@ def run_points_service(opt, log=print, progress=lambda f: None, stop=lambda: Fal
             if wp:
                 dst = os.path.join(keep_dir, f"{re.sub(r'[^A-Za-z0-9_-]', '_', str(p['name']))}.tif")
                 os.replace(wp, dst); wp = dst
+            p["_zoom"] = getattr(src, "last_zoom", None) if wp else None
             wins.append((p, wp, src.date(p["lat"], p["lon"]) if wp else ""))
             if (i + 1) % 50 == 0:
                 log(f"  {i + 1} of {len(pts)} windows downloaded")
@@ -862,7 +863,8 @@ def run_points_service(opt, log=print, progress=lambda f: None, stop=lambda: Fal
                     st, method = None, "error: " + str(ex)[:60]
             row = dict(name=p["name"], type=p.get("otype", ""), claimed_above_m=p.get("min_claim") or "", remarks=p.get("text", "")[:120],
                        lat=round(p["lat"], 7), lon=round(p["lon"], 7), dms=f"{dms(p['lon'], 'E', 'W')} {dms(p['lat'], 'N', 'S')}",
-                       acquisition=d, method=method, sun_source=src_txt)
+                       acquisition=d, method=method, sun_source=src_txt,
+                       pixel_m=round(156543.03 * math.cos(math.radians(p["lat"])) / 2 ** p["_zoom"], 2) if p.get("_zoom") else "")
             if el is None:
                 row["status"] = "no sun: service gave no date here - enter sun elevation" if shaz is not None else "no shadow direction"
             elif st is None:
@@ -906,7 +908,7 @@ def run_points_service(opt, log=print, progress=lambda f: None, stop=lambda: Fal
     base = os.path.join(opt["out_dir"], opt["out_name"])
     with open(base + ".csv", "w", newline="", encoding="utf-8-sig") as f:      # full table with type / remark / method columns
         cols = ["name", "type", "claimed_above_m", "status", "height_m", "height_low_m", "height_high_m", "height_ft", "shadow_m", "shadow_az",
-                "sun_elev", "acquisition", "method", "dms", "lat", "lon", "tip_lat", "tip_lon", "remarks", "sun_source"]
+                "sun_elev", "acquisition", "pixel_m", "method", "dms", "lat", "lon", "tip_lat", "tip_lon", "remarks", "sun_source"]
         w = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore"); w.writeheader()
         for r_, _ in rows:
             w.writerow(r_)
@@ -1451,32 +1453,49 @@ class SecondImage:
             except Exception:
                 raise ValueError("WMS did not return an image: " + data[:300].decode("utf-8", "replace"))
             return np.moveaxis(np.array(im.resize((w, h))).astype(np.float32), -1, 0)
-        Z = self.zoom; O = math.pi * self.R; ts = 2 * O / 2 ** Z
+        O = math.pi * self.R
         mx = lambda lo: self.R * math.radians(lo)
         my = lambda la: self.R * math.log(math.tan(math.pi / 4 + math.radians(la) / 2))
-        tx0, tx1 = int((mx(l) + O) // ts), int((mx(r_) + O) // ts)
-        ty0, ty1 = int((O - my(t)) // ts), int((O - my(b_)) // ts)
-        mos = np.zeros(((ty1 - ty0 + 1) * 256, (tx1 - tx0 + 1) * 256, 3), np.uint8)
         if not hasattr(self, "_cache"):
             self._cache = {}
-        for ty in range(ty0, ty1 + 1):
-            for tx in range(tx0, tx1 + 1):
-                key = (Z, tx, ty)
-                if key not in self._cache:
-                    if self.kind == "arcgis":
-                        u = f"{self.base}/tile/{Z}/{ty}/{tx}"
-                    else:
-                        u = (self.spec.replace("{z}", str(Z)).replace("{x}", str(tx)).replace("{y}", str(ty))
-                             .replace("{TileMatrix}", str(Z)).replace("{TileCol}", str(tx)).replace("{TileRow}", str(ty)))
-                    try:
-                        self._cache[key] = np.array(Image.open(io.BytesIO(self._get(u))).convert("RGB"))[:256, :256]
-                    except Exception:
-                        self._cache[key] = None
-                    if len(self._cache) > 3000:
-                        self._cache.pop(next(iter(self._cache)))
-                tile = self._cache[key]
-                if tile is not None:
+
+        def placeholder(tile):
+            # 'Map data not yet available' / blank tiles: almost uniform light grey or empty
+            if tile is None:
+                return True
+            g = tile.mean(2)
+            return float((np.abs(g - np.median(g)) < 6).mean()) > 0.85
+
+        for Z in range(self.zoom, max(14, self.zoom - 4) - 1, -1):
+            ts = 2 * O / 2 ** Z
+            tx0, tx1 = int((mx(l) + O) // ts), int((mx(r_) + O) // ts)
+            ty0, ty1 = int((O - my(t)) // ts), int((O - my(b_)) // ts)
+            mos = np.zeros(((ty1 - ty0 + 1) * 256, (tx1 - tx0 + 1) * 256, 3), np.uint8)
+            n_ph = n_all = 0
+            for ty in range(ty0, ty1 + 1):
+                for tx in range(tx0, tx1 + 1):
+                    key = (Z, tx, ty)
+                    if key not in self._cache:
+                        if self.kind == "arcgis":
+                            u = f"{self.base}/tile/{Z}/{ty}/{tx}"
+                        else:
+                            u = (self.spec.replace("{z}", str(Z)).replace("{x}", str(tx)).replace("{y}", str(ty))
+                                 .replace("{TileMatrix}", str(Z)).replace("{TileCol}", str(tx)).replace("{TileRow}", str(ty)))
+                        try:
+                            self._cache[key] = np.array(Image.open(io.BytesIO(self._get(u))).convert("RGB"))[:256, :256]
+                        except Exception:
+                            self._cache[key] = None
+                        if len(self._cache) > 3000:
+                            self._cache.pop(next(iter(self._cache)))
+                    tile = self._cache[key]
+                    n_all += 1
+                    if placeholder(tile):
+                        n_ph += 1
+                        continue
                     mos[(ty - ty0) * 256:(ty - ty0) * 256 + tile.shape[0], (tx - tx0) * 256:(tx - tx0) * 256 + tile.shape[1]] = tile
+            if n_all and n_ph <= 0.3 * n_all:
+                break                                         # this zoom has real imagery here
+        self.last_zoom = Z
         if mos.max() == 0:
             return out
         src_T = from_origin(tx0 * ts - O, O - ty0 * ts, ts / 256, ts / 256)
