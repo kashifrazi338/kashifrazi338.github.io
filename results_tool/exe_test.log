@@ -87,7 +87,18 @@ Done: 6 rows (6 ok). Outputs in exe_test\selftest_google_earth\out_lines
 Done: 6 rows (6 ok). Outputs in exe_test\selftest_google_earth\out_lines_date
    shadow_line_heights.csv, shadow_line_heights_points.shp, shadow_line_heights_shadow_lines.shp, shadow_line_heights.kml, shadow_line_heights_review.jpg
 Shadow lines (paths): heights [20.0, 28.0, 35.0, 18.0, 45.0, 24.0], from date only [23.0, 32.2, 40.2, 20.7, 51.7, 27.6] OK
-PROJ data: C:\Users\RUNNER~1\AppData\Local\Temp\onefile_8816_028632_cqQslXcGwU8\rasterio\proj_data
+7 points; types: communication tower 6, pylon 1
+nDSM: height found for 6 of 7 points (highest cell within 10 m)
+Done: 7 rows (6 ok, 1 outside the nDSM). Outputs in exe_test\selftest_ndsm\out_ndsm_only
+   obstacle_heights.csv, obstacle_heights_points.shp, obstacle_heights_shadow_lines.shp, obstacle_heights.kml, obstacle_heights_review.jpg
+Results: 6 ok, 1 outside the nDSM
+7 points; types: communication tower 6, pylon 1
+nDSM: height found for 6 of 7 points (highest cell within 10 m)
+Done: 7 rows (6 ok, 1 no imagery from the service here). Outputs in exe_test\selftest_ndsm\out_ndsm_image
+   obstacle_heights.csv, obstacle_heights_points.shp, obstacle_heights_shadow_lines.shp, obstacle_heights.kml, obstacle_heights_review.jpg
+Results: 6 ok, 1 no imagery from the service here
+nDSM heights [20.0, 28.0, 35.0, 18.0, 45.0, 24.0], with imagery: shadow agrees with nDSM at 6 of 6 OK
+PROJ data: C:\Users\RUNNER~1\AppData\Local\Temp\onefile_5564_217520_sbYclQNtH2k\rasterio\proj_data
 Built-in mosque list: 21003 mosques OK
 SELFTEST PASSED max error 0.3 m
 PROJ conflict test: PASSED
