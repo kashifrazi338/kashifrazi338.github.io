@@ -1,0 +1,38 @@
+name: vo-obstacle-heights
+on:
+  workflow_dispatch:
+  push:
+    branches: [gba-obstacles]
+    paths: ['tools/vo_run/**', '.github/workflows/vo-run.yml']
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix: { shard: [0, 1, 2, 3, 4, 5] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - run: pip install rasterio numpy opencv-python-headless pyshp pillow
+      - name: Measure obstacle heights from World Imagery (each point its own date and sun)
+        working-directory: tools/vo_run
+        run: python shadow_height_batch.py --image "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer" --points points_${{ matrix.shard }}.csv --out out_${{ matrix.shard }} --min-height 0 2>&1 | grep -vE "windows downloaded" | tail -30
+      - uses: actions/upload-artifact@v4
+        with: { name: 'vo_${{ matrix.shard }}', path: 'tools/vo_run/out_${{ matrix.shard }}', retention-days: 5 }
+  collect:
+    needs: run
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: vo_parts }
+      - name: Commit
+        run: |
+          mkdir -p results_vo
+          for d in vo_parts/*; do (cd $d && rm -rf point_windows && zip -q -r ../../results_vo/$(basename $d).zip .); done
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add results_vo && git commit -m "VO obstacle heights ${{ github.run_id }} [skip ci]" && (git push || (git pull --rebase && git push))
