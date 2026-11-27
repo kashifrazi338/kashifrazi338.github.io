@@ -26,7 +26,7 @@ Using learned model (32 confirmed / 824 rejected examples, AUC 0.80)
 STEP Searching around 6 mosques
 6 candidate minaret shadows at or above 10 m around 6 mosques (4 likely). Open the review page, mark Yes/No and train: the model learns your imagery.
 1 candidates rated 'unlikely' (walls, kerbs, car rows, building edges) are left out of the results - listed in minaret_scan_heights_unlikely.csv and on the review page.
-Review page: minaret_scan_heights_review.html (6 cards) - open it in a browser, mark Yes/No, press 'Save labels' and put the downloaded CSV in this folder; then use 'Train' to teach the model.
+Review page: minaret_scan_heights_review.html (6 cards) - open it in a browser, mark Yes/No, press 'Save labels' - then TRAIN with the saved CSV (Add file...) to teach the model.
 Done: 5 rows (4 likely (model), 1 possible (model)). Outputs in exe_test\selftest_mosque
    minaret_scan_heights.csv, minaret_scan_heights_points.shp, minaret_scan_heights_shadow_lines.shp, minaret_scan_heights.kml, minaret_scan_heights_review.jpg
 mosque search: found 6 of 6 towers, heights [17.9, 20.3, 23.8, 28.0, 35.2, 45.3] OK
@@ -39,7 +39,7 @@ STEP Scanning for thin shadows (4 tiles)
 Ranking with the learned model (32 confirmed / 824 rejected examples)
 6 objects at or above 10 m (4 likely, 2 unlikely)
 2 candidates rated 'unlikely' (walls, kerbs, car rows, building edges) are left out of the results - listed in auto_scan_heights_unlikely.csv and on the review page.
-Review page: auto_scan_heights_review.html (6 cards) - open it in a browser, mark Yes/No, press 'Save labels' and put the downloaded CSV in this folder; then use 'Train' to teach the model.
+Review page: auto_scan_heights_review.html (6 cards) - open it in a browser, mark Yes/No, press 'Save labels' - then TRAIN with the saved CSV (Add file...) to teach the model.
 Done: 4 rows (4 likely (model)). Outputs in exe_test\selftest_whole-image
    auto_scan_heights.csv, auto_scan_heights_points.shp, auto_scan_heights_shadow_lines.shp, auto_scan_heights.kml, auto_scan_heights_review.jpg
 whole-image scan: found 6 of 6 towers, heights [17.9, 20.3, 23.8, 27.4, 34.6, 44.7] OK
@@ -56,16 +56,43 @@ Second image: exe_test\selftest_image.tif (file)
 Second image check: 6 of 6 candidates confirmed (same base, matching shadow and height).
 6 candidate minaret shadows at or above 10 m around 6 mosques (4 likely). Open the review page, mark Yes/No and train: the model learns your imagery.
 1 candidates rated 'unlikely' (walls, kerbs, car rows, building edges) are left out of the results - listed in minaret_scan_heights_unlikely.csv and on the review page.
-Review page: minaret_scan_heights_review.html (6 cards) - open it in a browser, mark Yes/No, press 'Save labels' and put the downloaded CSV in this folder; then use 'Train' to teach the model.
+Review page: minaret_scan_heights_review.html (6 cards) - open it in a browser, mark Yes/No, press 'Save labels' - then TRAIN with the saved CSV (Add file...) to teach the model.
 Done: 5 rows (4 likely (model), 1 possible (model)). Outputs in exe_test\selftest_second
    minaret_scan_heights.csv, minaret_scan_heights_points.shp, minaret_scan_heights_shadow_lines.shp, minaret_scan_heights.kml, minaret_scan_heights_review.jpg
 Second image check: 6 of 6 confirmed OK
 Earlier training data: 32 confirmed / 824 rejected (shadow_training_data.npz)
-  exe_test\selftest_mosque: 5 confirmed, 0 rejected
+  exe_test\selftest_mosque: 5 confirmed, 0 rejected used (minaret_scan_heights_chips.npz)
 Review load: top 11% of candidates hold half of the real objects, top 45% hold 85%.
 Trained on 37 confirmed / 824 rejected examples; cross-validated AUC 0.85 (l2=0.3), 0.84 (l2=0.1), 0.82 (l2=0.03), 0.79 (l2=0.01); using l2=0.3
 Model saved: exe_test\selftest_model.npz  (5 new examples). Automatic modes use it from now on. Share it with colleagues by copying shadow_model.npz next to their ShadowHeightBatch.exe.
 Training + review page: OK
+Earlier training data: 37 confirmed / 824 rejected (shadow_training_data.npz)
+  exe_test\selftest_labels\reviewed\minaret_scan_heights_labels.csv: 3 confirmed, 3 rejected used (minaret_scan_heights_chips.npz)
+Review load: top 10% of candidates hold half of the real objects, top 30% hold 85%.
+Trained on 40 confirmed / 827 rejected examples; cross-validated AUC 0.86 (l2=0.3), 0.86 (l2=0.1), 0.85 (l2=0.03), 0.82 (l2=0.01); using l2=0.3
+Model saved: exe_test\selftest_model_old.npz  (6 new examples). Automatic modes use it from now on. Share it with colleagues by copying shadow_model.npz next to their ShadowHeightBatch.exe.
+Earlier training data: 40 confirmed / 827 rejected (shadow_training_data.npz)
+  C:\Users\RUNNER~1\AppData\Local\Temp\shb_labels_bsoszzg8\my_labels.csv: 3 confirmed, 3 rejected used (labels file)
+Review load: top 9% of candidates hold half of the real objects, top 34% hold 85%.
+Trained on 43 confirmed / 830 rejected examples; cross-validated AUC 0.85 (l2=0.3), 0.85 (l2=0.1), 0.83 (l2=0.03), 0.78 (l2=0.01); using l2=0.3
+Model saved: exe_test\selftest_model_new.npz  (6 new examples). Automatic modes use it from now on. Share it with colleagues by copying shadow_model.npz next to their ShadowHeightBatch.exe.
+my_labels.csv is a labels file from the review page, not a mosque list - learning from it first (next time use TRAIN with it), then searching the built-in mosque list.
+Earlier training data: 43 confirmed / 830 rejected (shadow_training_data.npz)
+  C:\Users\RUNNER~1\AppData\Local\Temp\shb_labels_bsoszzg8\my_labels.csv: 3 confirmed, 3 rejected used (labels file)
+Review load: top 9% of candidates hold half of the real objects, top 34% hold 85%.
+Trained on 43 confirmed / 830 rejected examples; cross-validated AUC 0.85 (l2=0.3), 0.85 (l2=0.1), 0.83 (l2=0.03), 0.78 (l2=0.01); using l2=0.3
+Model saved: exe_test\selftest_model_box.npz  (0 new examples). Automatic modes use it from now on. Share it with colleagues by copying shadow_model.npz next to their ShadowHeightBatch.exe.
+Image 1200 x 1200 px, 0.50 x 0.50 m per pixel
+1 mosques inside the image (built-in OpenStreetMap list)
+Shadow direction detected from 1 image windows: 0 deg
+Tip: enter the shadow direction (sun azimuth from the metadata + 180) for faster, cleaner results.
+Sun elevation used: 50.00 deg  (entered by user (metadata))
+Using learned model (43 confirmed / 830 rejected examples, AUC 0.85)
+STEP Searching around 1 mosques
+0 candidate minaret shadows at or above 10 m around 1 mosques (0 likely). Open the review page, mark Yes/No and train: the model learns your imagery.
+Done: 0 rows (). Outputs in exe_test\selftest_labels\out
+   minaret_scan_heights.csv, minaret_scan_heights_points.shp, minaret_scan_heights_shadow_lines.shp, minaret_scan_heights.kml, minaret_scan_heights_review.jpg
+Labels from anywhere (old / new export, labels in mosques box): OK
 Google Earth view: camera 485 m above ground, heading 25.0 deg, 1400 x 900 px -> 0.400 m per pixel
 6 points read; image 1664 x 1664 px, 0.40 x 0.40 m per pixel
 Shadow direction detected from 6 image windows: 302 deg
@@ -116,7 +143,7 @@ Done: 7 rows (6 ok, 1 no imagery from the service here). Outputs in exe_test\sel
    obstacle_heights.csv, obstacle_heights_points.shp, obstacle_heights_shadow_lines.shp, obstacle_heights.kml, obstacle_heights_review.jpg
 Results: 6 ok, 1 no imagery from the service here
 nDSM heights [20.0, 28.0, 35.0, 18.0, 45.0, 24.0], with imagery: shadow agrees with nDSM at 6 of 6 OK
-PROJ data: C:\Users\RUNNER~1\AppData\Local\Temp\onefile_9316_849778_oNrCGpOvzyc\rasterio\proj_data
+PROJ data: C:\Users\RUNNER~1\AppData\Local\Temp\onefile_5712_088705_Qi6Vw_f5fJY\rasterio\proj_data
 Built-in mosque list: 21003 mosques OK
 SELFTEST PASSED max error 0.3 m
 PROJ conflict test: PASSED
@@ -137,7 +164,7 @@ Using learned model (32 confirmed / 824 rejected examples, AUC 0.80)
 STEP Searching around 1 mosques
 2 candidate minaret shadows at or above 15 m around 1 mosques (1 likely). Open the review page, mark Yes/No and train: the model learns your imagery.
 1 candidates rated 'unlikely' (walls, kerbs, car rows, building edges) are left out of the results - listed in minaret_scan_heights_unlikely.csv and on the review page.
-Review page: minaret_scan_heights_review.html (2 cards) - open it in a browser, mark Yes/No, press 'Save labels' and put the downloaded CSV in this folder; then use 'Train' to teach the model.
+Review page: minaret_scan_heights_review.html (2 cards) - open it in a browser, mark Yes/No, press 'Save labels' - then TRAIN with the saved CSV (Add file...) to teach the model.
 Done: 1 rows (1 likely (model)). Outputs in svc_out
    minaret_scan_heights.csv, minaret_scan_heights_points.shp, minaret_scan_heights_shadow_lines.shp, minaret_scan_heights.kml, minaret_scan_heights_review.jpg
 The area file svc_point.kml holds a point / very small shape (1 coordinate(s)) - using a 600 x 600 m square around it. Use a polygon or 2 corner points for a larger area.
@@ -157,7 +184,7 @@ Using learned model (32 confirmed / 824 rejected examples, AUC 0.80)
 STEP Searching around 1 mosques
 2 candidate minaret shadows at or above 15 m around 1 mosques (1 likely). Open the review page, mark Yes/No and train: the model learns your imagery.
 1 candidates rated 'unlikely' (walls, kerbs, car rows, building edges) are left out of the results - listed in minaret_scan_heights_unlikely.csv and on the review page.
-Review page: minaret_scan_heights_review.html (2 cards) - open it in a browser, mark Yes/No, press 'Save labels' and put the downloaded CSV in this folder; then use 'Train' to teach the model.
+Review page: minaret_scan_heights_review.html (2 cards) - open it in a browser, mark Yes/No, press 'Save labels' - then TRAIN with the saved CSV (Add file...) to teach the model.
 Done: 1 rows (1 likely (model)). Outputs in svc_out2
    minaret_scan_heights.csv, minaret_scan_heights_points.shp, minaret_scan_heights_shadow_lines.shp, minaret_scan_heights.kml, minaret_scan_heights_review.jpg
 Area: lat 24.72350 to 24.72620, lon 46.84250 to 46.84550
@@ -178,7 +205,7 @@ Using learned model (32 confirmed / 824 rejected examples, AUC 0.80)
 STEP Searching around 1 mosques
 2 candidate minaret shadows at or above 15 m around 1 mosques (1 likely). Open the review page, mark Yes/No and train: the model learns your imagery.
 1 candidates rated 'unlikely' (walls, kerbs, car rows, building edges) are left out of the results - listed in minaret_scan_heights_unlikely.csv and on the review page.
-Review page: minaret_scan_heights_review.html (2 cards) - open it in a browser, mark Yes/No, press 'Save labels' and put the downloaded CSV in this folder; then use 'Train' to teach the model.
+Review page: minaret_scan_heights_review.html (2 cards) - open it in a browser, mark Yes/No, press 'Save labels' - then TRAIN with the saved CSV (Add file...) to teach the model.
 Done: 1 rows (1 likely (model)). Outputs in svc_out3
    minaret_scan_heights.csv, minaret_scan_heights_points.shp, minaret_scan_heights_shadow_lines.shp, minaret_scan_heights.kml, minaret_scan_heights_review.jpg
 GUI OKGUI OK
