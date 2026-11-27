@@ -14,7 +14,7 @@ jobs:
         with: { python-version: '3.11' }
       - run: pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu && pip install timm onnx onnxscript
       - working-directory: tools/cnn
-        run: python export.py | tee out/log.txt
+        run: mkdir -p out && python export.py 2>&1 | tee out/log.txt
       - run: |
           mkdir -p results_cnn && cp tools/cnn/out/* results_cnn/
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
