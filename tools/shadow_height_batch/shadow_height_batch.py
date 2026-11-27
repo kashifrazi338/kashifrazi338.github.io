@@ -21,6 +21,7 @@ import re
 import sys
 import threading
 import time
+import io
 import traceback
 import zipfile
 
@@ -70,7 +71,7 @@ import shapefile
 from PIL import Image, ImageDraw, ImageFont
 
 APP = "Shadow Height Batch"
-VERSION = "3.9"
+VERSION = "3.9.1"
 D2R, R2D = math.pi / 180.0, 180.0 / math.pi
 FT = 3.28084
 # automatic modes: minaret / mast shadows are 1.4-2.5 m wide; gaps between buildings and kerb lines are thinner
@@ -653,7 +654,7 @@ def write_outputs(rows, img, opt, shaz, el, el_src, log):
         try:
             n_html = write_review_html(all_rows, img, base, os.path.basename(base))
             log(f"Review page: {os.path.basename(base)}_review.html ({n_html} cards) - open it in a browser, mark Yes/No, press 'Save labels'"
-                + (" and put the downloaded CSV in this folder; then use 'Train' to teach the model." if chips else "."))
+                + (" - then TRAIN with the saved CSV (Add file...) to teach the model." if chips else "."))
         except Exception as ex:
             log("Review page could not be written: " + str(ex))
     from collections import Counter
@@ -1326,30 +1327,64 @@ def model_class(model, score):
     return "unlikely"
 
 
-def read_labels(folder):
-    """Labels Y/N per candidate name from a review-page export (*_labels.csv) or the 'confirm' column of the results CSV/DBF."""
+def _read_table(path):
+    """Rows of a CSV saved by the review page, Excel (comma / semicolon / tab, UTF-8 / UTF-16 / ANSI) or a text editor."""
+    raw = open(path, "rb").read()
+    for enc in ("utf-8-sig", "utf-16", "cp1252", "cp1256", "latin-1"):
+        try:
+            text = raw.decode(enc)
+            if "\x00" in text:
+                continue
+            break
+        except Exception:
+            continue
+    first = text.splitlines()[0] if text.strip() else ""
+    delim = max((",", ";", "\t"), key=lambda d: first.count(d))
+    rd = csv.DictReader(io.StringIO(text), delimiter=delim)
+    return [{(k or "").strip().lower(): (v or "").strip() for k, v in r.items()} for r in rd], [(f or "").strip().lower() for f in (rd.fieldnames or [])]
+
+
+def _norm_label(v):
+    v = str(v or "").strip().lower()
+    if v in ("y", "yes", "1", "true", "ok", "correct", "minaret", "tower", "pylon", "pole", "correct "):
+        return 1
+    if v in ("n", "no", "0", "false", "wrong", "x", "not", "incorrect"):
+        return 0
+    return None
+
+
+def is_labels_file(path):
+    """A review-page export / labelled results table: has 'name' and 'label' (or 'confirm') columns."""
+    try:
+        _, flds = _read_table(path)
+        return "name" in flds and ("label" in flds or "confirm" in flds)
+    except Exception:
+        return False
+
+
+def read_labels(folder, vecs=None):
+    """Labels Y/N per candidate name from review-page exports (*_labels.csv) or the 'confirm' column of the results CSV/DBF.
+    folder may also be one CSV file. Vectors embedded in the export (column 'vec') are put into vecs (name -> vector)."""
+    import base64
     lab = {}
-    def norm(v):
-        v = str(v or "").strip().lower()
-        if v in ("y", "yes", "1", "true", "ok", "correct", "minaret", "tower", "pylon", "pole"):
-            return 1
-        if v in ("n", "no", "0", "false", "wrong", "x", "not"):
-            return 0
-        return None
-    for fn in sorted(os.listdir(folder)):
-        f = os.path.join(folder, fn)
+    files = [folder] if os.path.isfile(folder) else [os.path.join(folder, fn) for fn in sorted(os.listdir(folder))]
+    for f in files:
+        fn = os.path.basename(f)
         if fn.lower().endswith(".csv"):
             try:
-                with open(f, encoding="utf-8-sig") as fh:
-                    rd = csv.DictReader(fh)
-                    flds = {k.lower(): k for k in (rd.fieldnames or [])}
-                    key = flds.get("label") or flds.get("confirm")
-                    if not key or "name" not in flds:
-                        continue
-                    for r in rd:
-                        v = norm(r.get(key))
-                        if v is not None:
-                            lab[r[flds["name"]]] = v
+                rows_, flds = _read_table(f)
+                key = "label" if "label" in flds else "confirm" if "confirm" in flds else None
+                if not key or "name" not in flds:
+                    continue
+                for r in rows_:
+                    v = _norm_label(r.get(key))
+                    if v is not None and r.get("name"):
+                        lab[r["name"]] = v
+                        if vecs is not None and r.get("vec"):
+                            try:
+                                vecs[r["name"]] = np.frombuffer(base64.b64decode(r["vec"]), np.float16).astype(np.float32)
+                            except Exception:
+                                pass
             except Exception:
                 pass
         elif fn.lower().endswith("_points.dbf"):
@@ -1359,12 +1394,43 @@ def read_labels(folder):
                 if "CONFIRM" in names and "NAME" in names:
                     for rec in rd.records():
                         d = dict(zip(names, rec))
-                        v = norm(d.get("CONFIRM"))
+                        v = _norm_label(d.get("CONFIRM"))
                         if v is not None:
                             lab[str(d["NAME"]).strip()] = v
             except Exception:
                 pass
     return lab
+
+
+def _find_chips(start, names):
+    """The *_chips.npz written with these candidates: in the folder, else up to two folders up and their sub-folders."""
+    seen = set(); cands = []
+    base = start if os.path.isdir(start) else os.path.dirname(start)
+    roots = [base, os.path.dirname(base), os.path.dirname(os.path.dirname(base))]
+    for rt in roots:
+        if not rt or not os.path.isdir(rt):
+            continue
+        for dp, dn, fns in os.walk(rt):
+            if dp[len(rt):].count(os.sep) > 2:
+                dn[:] = []; continue
+            for fn in fns:
+                if fn.endswith("_chips.npz"):
+                    f = os.path.join(dp, fn)
+                    if f not in seen:
+                        seen.add(f); cands.append(f)
+    # names repeat between runs (MNR-0001 ...): most names in common, then the run made last before the labels were saved
+    want = set(names); t_lab = os.path.getmtime(start) if os.path.isfile(start) else time.time()
+    scored = []
+    for f in cands:
+        try:
+            nn = set(str(x) for x in np.load(f, allow_pickle=False)["names"])
+        except Exception:
+            continue
+        k = len(nn & want)
+        if k:
+            dtm = t_lab - os.path.getmtime(f)
+            scored.append((k, dtm >= 0, -abs(dtm), f))
+    return [max(scored)[3]] if scored else []
 
 
 def run_train(folders, log=print, model_out=None):
@@ -1384,23 +1450,42 @@ def run_train(folders, log=print, model_out=None):
         log(f"Earlier training data: {int(np.sum(y))} confirmed / {len(y) - int(np.sum(y))} rejected ({os.path.basename(src)})")
     index = {k: i for i, k in enumerate(keys)}
     added = 0
+    dim = len(X[0]) if len(X) else None
     for folder in folders:
-        npzs = [f for f in os.listdir(folder) if f.endswith("_chips.npz")]
-        if not npzs:
-            log(f"  {folder}: no *_chips.npz (run an automatic mode first) - skipped"); continue
-        lab = read_labels(folder)
+        if not os.path.exists(folder):
+            log(f"  {folder}: not found - skipped"); continue
+        emb = {}
+        lab = read_labels(folder, emb)
         if not lab:
-            log(f"  {folder}: no labels found (review page export *_labels.csv, or fill the 'confirm' column with Y/N) - skipped"); continue
-        for f in npzs:
-            z = np.load(os.path.join(folder, f), allow_pickle=False)
-            for nm, vec in zip(z["names"], z["vecs"]):
-                if nm in lab:
-                    k = f"{os.path.abspath(folder)}|{f}|{nm}"
-                    if k in index:
-                        X[index[k]] = vec; y[index[k]] = lab[nm]
-                    else:
-                        index[k] = len(keys); keys.append(k); X.append(vec); y.append(lab[nm]); added += 1
-        log(f"  {folder}: {sum(lab.values())} confirmed, {len(lab) - sum(lab.values())} rejected")
+            log(f"  {folder}: no labels found - it needs the CSV saved with 'Save labels' on the review page (columns name,label), "
+                "or the results CSV with the 'confirm' column filled with Y/N - skipped"); continue
+        vecs = {nm: v for nm, v in emb.items() if dim is None or len(v) == dim}
+        src_ = "labels file" if vecs else ""
+        missing = [nm for nm in lab if nm not in vecs]
+        if missing:                                   # older review pages: vectors are in the run's *_chips.npz
+            fdir = folder if os.path.isdir(folder) else os.path.dirname(folder)
+            npzs = [os.path.join(fdir, f) for f in os.listdir(fdir) if f.endswith("_chips.npz")] or _find_chips(folder, missing)
+            for f in npzs:
+                z = np.load(f, allow_pickle=False)
+                for nm, vec in zip(z["names"], z["vecs"]):
+                    nm = str(nm)
+                    if nm in lab and nm not in vecs:
+                        vecs[nm] = vec
+            if npzs:
+                src_ = (src_ + " + " if src_ else "") + ", ".join(os.path.basename(f) for f in npzs)
+        if not vecs:
+            log(f"  {folder}: {len(lab)} labels read, but the candidates' shadow pictures (<name>_chips.npz) were not found. Put the "
+                "labels CSV into the output folder of the run that made the review page (where <name>_chips.npz is) - skipped"); continue
+        for nm, vec in vecs.items():
+            k = f"{os.path.abspath(folder)}|{nm}"
+            if k in index:
+                X[index[k]] = vec; y[index[k]] = lab[nm]
+            else:
+                index[k] = len(keys); keys.append(k); X.append(vec); y.append(lab[nm]); added += 1
+        dim = dim or len(next(iter(vecs.values())))
+        nl = [lab[nm] for nm in vecs]
+        log(f"  {folder}: {sum(nl)} confirmed, {len(nl) - sum(nl)} rejected used ({src_})"
+            + (f"; {len(lab) - len(vecs)} labels had no matching candidate" if len(lab) > len(vecs) else ""))
     y = np.array(y, np.float32)
     if y.sum() < 5 or (len(y) - y.sum()) < 5:
         raise ValueError("Need at least 5 confirmed and 5 rejected examples to train.")
@@ -1442,8 +1527,10 @@ def write_review_html(rows, img, base, title):
                 x0_, x1_ = cols_.min() * 3, (cols_.max() + 1) * 3; y0_, y1_ = rws.min() * 3 - 8, (rws.max() + 1) * 3 + 8
                 d2.line([x0_, y0_, x1_, y0_], fill=(255, 0, 255), width=2); d2.line([x0_, y1_, x1_, y1_], fill=(255, 0, 255), width=2)
             b2 = io.BytesIO(); ci.save(b2, "JPEG", quality=80); imgs.append(base64.b64encode(b2.getvalue()).decode())
+        vec_ = p.get("vec")
         cards.append(dict(name=str(r["name"]), h=r.get("height_m"), st=r.get("status", ""), sc=r.get("model_score", ""),
-                          lat=r.get("lat"), lon=r.get("lon"), imgs=imgs))
+                          lat=r.get("lat"), lon=r.get("lon"), imgs=imgs,
+                          v=base64.b64encode(np.asarray(vec_, np.float16).tobytes()).decode() if vec_ is not None else ""))
     import json as _json
     page = """<!doctype html><html><head><meta charset="utf-8"><title>Review - %(title)s</title><style>
 body{font-family:Segoe UI,Arial,sans-serif;background:#1d1f22;color:#eee;margin:0}
@@ -1477,7 +1564,8 @@ function mark(){document.querySelectorAll(".card").forEach(e=>e.classList.remove
 function lab(i,v){if(v)L[C[i].name]=v;else delete L[C[i].name];store();sel=Math.min(C.length-1,i+1);draw();mark()}
 function count(){const y=Object.values(L).filter(v=>v=="Y").length,n=Object.values(L).filter(v=>v=="N").length;
 document.getElementById("cnt").textContent=`${C.length} candidates | yes ${y} | no ${n} | open ${C.length-y-n}`}
-function save(){let t="name,label\\n";for(const k in L)t+=k+","+L[k]+"\\n";const a=document.createElement("a");
+function save(){const M={};C.forEach(c=>M[c.name]=c);let t="name,label,height_m,lat,lon,vec\\n";
+for(const k in L){const c=M[k]||{};t+=k+","+L[k]+","+(c.h==null?"":c.h)+","+(c.lat==null?"":c.lat)+","+(c.lon==null?"":c.lon)+","+(c.v||"")+"\\n"};const a=document.createElement("a");
 a.href=URL.createObjectURL(new Blob([t],{type:"text/csv"}));a.download="%(key)s_labels.csv";a.click()}
 document.addEventListener("keydown",e=>{const k=e.key.toLowerCase();if(k=="y")lab(sel,"Y");else if(k=="n")lab(sel,"N");else if(k=="u")lab(sel,"");
 else if(k=="arrowright"||k=="arrowdown"){sel=Math.min(C.length-1,sel+1);mark();e.preventDefault()}else if(k=="arrowleft"||k=="arrowup"){sel=Math.max(0,sel-1);mark();e.preventDefault()}});
@@ -1561,11 +1649,16 @@ class SecondImage:
         import urllib.parse as up
         sp = up.urlsplit(self.spec)
         q = [(k, v) for k, v in up.parse_qsl(sp.query, keep_blank_values=True)]
-        keep = [(k, v) for k, v in q if k.lower() not in ("service", "request", "version", "srs", "crs", "bbox", "width", "height", "format", "styles")]
+        keep = [(k, v) for k, v in q if k.lower() not in ("service", "request", "version", "srs", "crs", "bbox", "width", "height", "format",
+                                                          "styles", "layer", "layers")]
         base = up.urlunsplit((sp.scheme, sp.netloc, sp.path, up.urlencode(keep), ""))
-        layers = next((v for k, v in q if k.lower() == "layers"), None)
+        layers = next((v for k, v in q if k.lower() in ("layers", "layer") and v), None)
+        if not layers:                                # tolerate typos like ...VERSION=1.3.0/LAYER=name
+            m_ = re.search(r"(?i)[?&/;]layers?=([^&/?;]+)", self.spec)
+            layers = up.unquote(m_.group(1)) if m_ else None
         fmt = next((v for k, v in q if k.lower() == "format"), None)
-        if not layers:
+        given = layers
+        try:
             cap = self._get(base + ("&" if "?" in base else "?") + "SERVICE=WMS&REQUEST=GetCapabilities&VERSION=1.1.1").decode("utf-8", "replace")
             import xml.etree.ElementTree as ET
             try:
@@ -1577,16 +1670,22 @@ class SecondImage:
             nm = lambda e: next((c.text.strip() for c in e if tag(c) == "Name" and c.text), None)
             names = [nm(e) for e in lays if nm(e)]
             leaf = [nm(e) for e in lays if nm(e) and not any(tag(c) == "Layer" for c in e)]
-            if not names:
-                raise ValueError("The WMS capabilities list no named layer - add LAYERS=<name> to the URL.")
-            layers = (leaf or names)[0]
+            if not layers:
+                if not names:
+                    raise ValueError("The WMS capabilities list no named layer - add LAYERS=<name> to the URL.")
+                layers = (leaf or names)[0]
+            elif names and layers not in names and self.log:
+                self.log(f"WMS: layer '{layers}' is not in the capabilities (layers offered: {', '.join(names[:12])})")
             srs_ = set(re.findall(r"<(?:SRS|CRS)>\s*([^<\s]+)\s*</(?:SRS|CRS)>", cap.upper()))
             if srs_ and "EPSG:4326" not in srs_ and ({"EPSG:3857", "EPSG:900913", "EPSG:102100"} & srs_):
                 self._wms_srs = "EPSG:3857"
             fm = re.findall(r"<Format>(image/[^<]+)</Format>", cap)
             fmt = fmt or next((f for f in ("image/jpeg", "image/png") if f in fm), "image/png")
-            if self.log:
+            if self.log and not given:
                 self.log(f"WMS layer: {layers} (layers offered: {', '.join(names[:12])}{' ...' if len(names) > 12 else ''}) - add LAYERS=<name> to the URL to choose another")
+        except Exception:
+            if not layers:
+                raise
         lk = [k for k, v in keep if k.lower() == "layers"]
         if lk:
             keep = [(k, v) for k, v in keep if k.lower() != "layers"]
@@ -2629,6 +2728,9 @@ def run_structures(opt, log=print, progress=lambda f: None, stop=lambda: False):
         + ", ".join(f"{v} {k}" for k, v in Counter(x["type"] for x, _, _ in inside).most_common()))
     if not inside:
         log("No pylons / towers / masts / water towers are mapped in OpenStreetMap here.")
+        os.makedirs(opt["out_dir"], exist_ok=True)
+        with open(os.path.join(opt["out_dir"], opt.get("out_name", "structure_heights") + ".csv"), "w", newline="", encoding="utf-8-sig") as f:
+            f.write("name,type,status,height_m\n")
         return []
     shaz = opt.get("shadow_az")
     la_c = float(np.mean([x["lat"] for x, _, _ in inside])); lo_c = float(np.mean([x["lon"] for x, _, _ in inside]))
@@ -2743,8 +2845,22 @@ def streak_row(s, img, el, el_src, dn, de, status):
                 input_lat="", input_lon="", known_height_m="")
 
 
+def _labels_in_sites_box(opt, log):
+    """A review-page labels CSV put in the 'Mosques file' box: learn from it, then search the built-in mosque list."""
+    f = opt.get("mosques")
+    if f and f.lower().endswith(".csv") and is_labels_file(f):
+        log(f"{os.path.basename(f)} is a labels file from the review page, not a mosque list - learning from it first "
+            "(next time use TRAIN with it), then searching the built-in mosque list.")
+        try:
+            run_train([f], log=log, model_out=opt.get("model"))
+        except Exception as ex:
+            log(f"  could not learn from it: {ex}")
+        opt["mosques"] = None
+
+
 def run_mosques(opt, log=print, progress=lambda f: None, stop=lambda: False):
     """Automatic minaret search: look for tall thin shadows around every mosque in the image (built-in list or your own)."""
+    _labels_in_sites_box(opt, log)
     img = Img(opt["image"])
     log(f"Image {img.ds.width} x {img.ds.height} px, {img.mx:.2f} x {img.my:.2f} m per pixel")
     dn, de = opt.get("offset_n", 0.0) or 0.0, opt.get("offset_e", 0.0) or 0.0
@@ -2950,11 +3066,45 @@ def selftest(folder):
             f.write("name,label\n" + "".join(f"{n},Y\n" for n in names))
         mp = run_train([fo], log=print, model_out=os.path.join(folder, "selftest_model.npz"))
         mm = load_model(mp)
-        good = mm is not None and int(mm["n_pos"]) >= 6 and os.path.exists(os.path.join(folder, "selftest_mosque", "minaret_scan_heights_review.html"))
+        n0_ = int(np.sum(np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "shadow_training_data.npz"))["y"])) \
+            if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "shadow_training_data.npz")) else 0
+        good = mm is not None and int(mm["n_pos"]) >= n0_ + 5 and os.path.exists(os.path.join(folder, "selftest_mosque", "minaret_scan_heights_review.html"))
         print("Training + review page:", "OK" if good else "FAILED")
         ok = ok and good
     except Exception as ex:
         print("Training test FAILED:", ex); traceback.print_exc(); ok = False
+    # labels saved anywhere: old export (name,label only; semicolons / BOM / CRLF as Excel writes it), new export with vectors,
+    # and a labels file put into the mosques box by mistake
+    try:
+        import base64, tempfile
+        fo = os.path.join(folder, "selftest_mosque")
+        z = np.load(os.path.join(fo, "minaret_scan_heights_chips.npz"))
+        names = [str(n) for n in z["names"]]
+        d_old = os.path.join(folder, "selftest_labels", "reviewed"); os.makedirs(d_old, exist_ok=True)
+        f_old = os.path.join(d_old, "minaret_scan_heights_labels.csv")
+        with open(f_old, "w", newline="", encoding="utf-8-sig") as f:
+            f.write("name;label\r\n" + "".join(f"{n};{'Y' if i % 2 == 0 else 'N'}\r\n" for i, n in enumerate(names)))
+        m1 = load_model(run_train([f_old], log=print, model_out=os.path.join(folder, "selftest_model_old.npz")))
+        d_new = tempfile.mkdtemp(prefix="shb_labels_")
+        f_new = os.path.join(d_new, "my_labels.csv")
+        with open(f_new, "w", newline="") as f:
+            f.write("name,label,height_m,lat,lon,vec\n" + "".join(
+                f"{n},{'Y' if i % 2 else 'N'},20,24.7,46.8,{base64.b64encode(np.asarray(v, np.float16).tobytes()).decode()}\n"
+                for i, (n, v) in enumerate(zip(names, z["vecs"]))))
+        m2 = load_model(run_train([f_new], log=print, model_out=os.path.join(folder, "selftest_model_new.npz")))
+        msg = ""
+        try:
+            run_mosques(dict(image=tif, out_dir=os.path.join(folder, "selftest_labels", "out"), max_shadow_m=80, sun_elev=el, min_height=10,
+                             mosques=f_new, model=os.path.join(folder, "selftest_model_box.npz")), log=print)
+        except ValueError as ex:
+            msg = str(ex)
+        good = m1 is not None and m2 is not None and int(m1["n_pos"]) >= n0_ + 3 and int(m2["n_pos"]) >= n0_ + 3 \
+            and "No points could be read" not in msg and os.path.exists(os.path.join(folder, "selftest_model_box.npz"))
+        html_ok = '"v": "' in open(os.path.join(fo, "minaret_scan_heights_review.html"), encoding="utf-8").read()
+        print("Labels from anywhere (old / new export, labels in mosques box):", "OK" if good and html_ok else f"FAILED {msg} html_vec={html_ok}")
+        ok = ok and good and html_ok
+    except Exception as ex:
+        print("Labels test FAILED:", ex); traceback.print_exc(); ok = False
     # Google Earth: screenshot + view KML, GroundOverlay KML, and shadow lines (paths) without any image
     try:
         with rasterio.open(tif) as src_:
@@ -3120,7 +3270,7 @@ def gui():
     kinds_v = {k: tk.BooleanVar(value=True) for k in ("pylon", "tower", "water", "minaret")}
     for k, lab in (("pylon", "power pylons"), ("tower", "towers / masts / telecom"), ("water", "water towers / tanks"), ("minaret", "minarets (mosques)")):
         ttk.Checkbutton(kf, text=lab, variable=kinds_v[k]).pack(side="left", padx=4)
-    ttk.Radiobutton(jf, text="TRAIN: learn from reviewed results (folders where you saved labels from the review page)",
+    ttk.Radiobutton(jf, text="TRAIN: learn from reviewed results (labels CSV saved from the review page, or results folders)",
                     variable=job, value="train").grid(row=3, column=0, sticky="w")
     tf = ttk.Frame(jf); tf.grid(row=4, column=0, sticky="we")
     ttk.Label(tf, text="Results folder(s) to learn from:").pack(side="left")
@@ -3130,6 +3280,10 @@ def gui():
         if d:
             v["train"].set((v["train"].get() + ";" if v["train"].get().strip() else "") + d)
     ttk.Button(tf, text="Add folder...", command=add_train).pack(side="left")
+    def add_train_file():
+        for f_ in filedialog.askopenfilenames(filetypes=[("Labels CSV (review page)", "*.csv"), ("All", "*.*")]):
+            v["train"].set((v["train"].get() + ";" if v["train"].get().strip() else "") + f_)
+    ttk.Button(tf, text="Add file...", command=add_train_file).pack(side="left", padx=4)
 
     def row(r, label, var, browse=None, width=60):
         ttk.Label(frm, text=label).grid(row=r, column=0, sticky="w", pady=3)
@@ -3184,6 +3338,13 @@ def gui():
         m = str(m)
         if m.startswith("STEP "):                     # stage name for the status line
             pstate["stage"] = m[5:].strip(); m = ">> " + m[5:].strip()
+        if pstate.get("out"):                         # full log next to the results (send it when reporting a problem)
+            try:
+                os.makedirs(pstate["out"], exist_ok=True)
+                with open(os.path.join(pstate["out"], "ShadowHeightBatch_log.txt"), "a", encoding="utf-8") as lf:
+                    lf.write(m + "\n")
+            except Exception:
+                pass
         root.after(0, lambda: (txt.insert("end", m + "\n"), txt.see("end")))
 
     def num(k, default=None):
@@ -3196,13 +3357,15 @@ def gui():
             if j == "train":
                 folders = [x.strip() for x in v["train"].get().split(";") if x.strip()]
                 if not folders:
-                    raise ValueError("Add at least one results folder that contains *_labels.csv from the review page.")
+                    raise ValueError("Add the labels CSV saved from the review page (Add file...), or a results folder that contains it.")
                 outm = run_train(folders, log=log)
                 root.after(0, lambda: messagebox.showinfo(APP, "Model trained and saved:\n" + outm))
                 return
             pts_ = v["points"].get().strip()
             lines_mode = j == "points" and has_lines(pts_)
             out = v["out"].get() or os.path.join(os.path.dirname(v["image"].get().strip() or pts_ or os.getcwd()), "shadow_height_output")
+            pstate["out"] = out
+            log(f"--- {APP} {VERSION}  {dt.datetime.now():%Y-%m-%d %H:%M}  mode: {j}")
             o = dict(image=v["image"].get(), points=v["points"].get().strip() or None, out_dir=out,
                      search_m=num("search", 25), max_shadow_m=num("maxsh", 80), min_height=num("minh"), shadow_az=num("az"),
                      offset_n=num("dn", 0), offset_e=num("de", 0), tz=num("tz", 3), use_known=mode.get() == "known",
@@ -3304,15 +3467,26 @@ def gui():
                 run_mosques(o, log=log, progress=prog, stop=stop)
             else:
                 run_scan(o, log=log, progress=prog, stop=stop)
-            root.after(0, lambda: messagebox.showinfo(APP, "Finished. Open the review page (HTML) or sheet (JPG) in the output folder:\n" + out))
+            made = _outputs_made()
+            root.after(0, lambda: messagebox.showinfo(APP, "Finished. Results in:\n" + out + "\n\n" + made))
         except Exception as e:
             log("ERROR: " + str(e)); log(traceback.format_exc())
-            root.after(0, lambda: messagebox.showerror(APP, str(e)))
+            made = _outputs_made()
+            log("Results written before the error: " + (made.replace("\n", ", ") if made else "none"))
+            root.after(0, lambda: messagebox.showerror(APP, str(e) + ("\n\nResults written before the error:\n" + made if made else "")
+                                                       + f"\n\nFull log: {os.path.join(pstate['out'], 'ShadowHeightBatch_log.txt') if pstate.get('out') else ''}"))
         finally:
             root.after(0, lambda: (run_btn.configure(state="normal"), stop_btn.configure(state="disabled"),
                                status.set(f"finished in {_fmt(time.time() - pstate['run0'])}")))
 
-    pstate = {"t0": 0.0, "f": 0.0, "stage": "", "run0": 0.0}
+    pstate = {"t0": 0.0, "f": 0.0, "stage": "", "run0": 0.0, "out": None}
+
+    def _outputs_made():
+        d = pstate.get("out")
+        if not d or not os.path.isdir(d):
+            return ""
+        fs = sorted(f for f in os.listdir(d) if f.endswith((".csv", ".shp", ".kml", ".html")) and os.path.getmtime(os.path.join(d, f)) >= pstate["run0"] - 2)
+        return "\n".join(fs)
 
     def _fmt(sec):
         sec = int(max(0, sec))
@@ -3332,7 +3506,7 @@ def gui():
 
     def start():
         txt.delete("1.0", "end"); run_btn.configure(state="disabled"); stop_btn.configure(state="normal"); stop_flag["stop"] = False
-        pstate.update(t0=0.0, f=0.0, stage="", run0=time.time()); status.set("starting ...")
+        pstate.update(t0=0.0, f=0.0, stage="", run0=time.time(), out=None); status.set("starting ...")
         threading.Thread(target=work, daemon=True).start()
     run_btn = ttk.Button(bf, text="Run", command=start); run_btn.pack(side="left", padx=6)
     stop_btn = ttk.Button(bf, text="Stop", state="disabled", command=lambda: (stop_flag.update(stop=True), status.set("stopping after the current step ..."))); stop_btn.pack(side="left", padx=6)

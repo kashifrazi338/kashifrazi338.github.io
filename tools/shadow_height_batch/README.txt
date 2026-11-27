@@ -62,6 +62,18 @@ In dense blocks, narrow gaps between buildings still look like minaret shadows, 
 About 200-300 labelled examples from your own imagery should improve it clearly.
 Shadows that fall into a dark courtyard or onto another building's shadow cannot be seen - those minarets are missed.
 
+NEW IN 3.9.1 - REVIEW LABELS AND TRAINING MADE SIMPLE
+- After reviewing: press 'Save labels' on the review page, choose TRAIN, press "Add file..." and pick the saved CSV
+  (it can stay in Downloads - it now carries the shadow pictures' data itself). Run. Then run the automatic mode again.
+- Older label files (name,label only) still work: the program finds the run's <name>_chips.npz in the same folder or
+  nearby folders and says which one it used. Label files opened and saved in Excel (semicolons) are read too.
+- If a labels CSV is put into the "Mosques file" box by mistake, the program learns from it and then uses the built-in
+  mosque list (before, the run stopped with "No points could be read").
+- If one step fails, the results of the steps already finished are kept and listed in the error message.
+- Every run writes ShadowHeightBatch_log.txt into the output folder - send it when reporting a problem.
+- WMS: the layer can be written LAYERS=name or LAYER=name, also in a link like ...GetCapabilities&VERSION=1.3.0/LAYER=name.
+  The program reads the capabilities and uses the layer's coordinate system (EPSG:4326 or Web Mercator).
+
 NEW IN 3.9 - ONLY THE OBJECTS YOU WANT: PYLONS, TOWERS, MASTS, WATER TOWERS, MINARETS
 - New mode "AUTOMATIC: pylons, towers, masts, water towers (built-in OpenStreetMap list) + minarets". It does not hunt
   for every dark line any more: it takes the known locations of these objects from a built-in OpenStreetMap list for
