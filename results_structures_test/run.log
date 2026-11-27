@@ -2,19 +2,13 @@ Area: lat 24.64285 to 24.70263, lon 46.64213 to 46.72888
 Large area (58 km2): about 12195 tiles to download at level 19 - this can take a while.
 STEP Downloading imagery (58.1 km2)
 Downloading 58.07 km2 from the service (arcgis) at 0.3 m: 29252 x 22059 px ...
-  6% downloaded (40 of 638 blocks, 962 tiles) - about 8 min left
-  13% downloaded (84 of 638 blocks, 1850 tiles) - about 7 min left
-  20% downloaded (130 of 638 blocks, 2728 tiles) - about 6 min left
-  28% downloaded (176 of 638 blocks, 3606 tiles) - about 6 min left
-  34% downloaded (220 of 638 blocks, 4495 tiles) - about 5 min left
-  42% downloaded (268 of 638 blocks, 5367 tiles) - about 5 min left
-  49% downloaded (313 of 638 blocks, 6254 tiles) - about 4 min left
-  56% downloaded (357 of 638 blocks, 7149 tiles) - about 4 min left
-  63% downloaded (402 of 638 blocks, 8053 tiles) - about 3 min left
-  70% downloaded (448 of 638 blocks, 8931 tiles) - about 3 min left
-  78% downloaded (495 of 638 blocks, 9819 tiles) - about 2 min left
-  85% downloaded (541 of 638 blocks, 10712 tiles) - about 2 min left
-  92% downloaded (588 of 638 blocks, 11610 tiles) - about 1 min left
+  12% downloaded (78 of 638 blocks, 1715 tiles) - about 4 min left
+  24% downloaded (155 of 638 blocks, 3228 tiles) - about 4 min left
+  37% downloaded (234 of 638 blocks, 4739 tiles) - about 3 min left
+  50% downloaded (320 of 638 blocks, 6375 tiles) - about 3 min left
+  63% downloaded (401 of 638 blocks, 8028 tiles) - about 2 min left
+  76% downloaded (486 of 638 blocks, 9663 tiles) - about 1 min left
+  90% downloaded (573 of 638 blocks, 11314 tiles) - about 1 min left
   100% downloaded (637 of 638 blocks, 12315 tiles) - about 1 min left
 Saved service_image.tif (100% covered).
 Acquisition(s) in this area: 20250923 WV02, 20251208 GE01
@@ -35,13 +29,12 @@ Image 29252 x 22059 px, 0.30 x 0.30 m per pixel
 Shadow direction detected from 30 image windows: 335 deg
 Tip: enter the shadow direction (sun azimuth from the metadata + 180) for faster, cleaner results.
 Sun elevation used: 62.88 deg  (from date 2025-09-23 and shadow direction (sun at 11:01 local))
-Using learned model (32 confirmed / 824 rejected examples, AUC 0.80)
+Using learned model (32 confirmed / 824 rejected examples, AUC 0.79)
 STEP Searching around 119 mosques
   50 of 119 mosques searched, 129 candidate shadows
-  97 of 119 mosques searched - about 1 min left
   100 of 119 mosques searched, 230 candidate shadows
-223 candidate minaret shadows at or above 15 m around 119 mosques (26 likely). Open the review page, mark Yes/No and train: the model learns your imagery.
-178 candidates rated 'unlikely' (walls, kerbs, car rows, building edges) are left out of the results - listed in minaret_scan_heights_unlikely.csv and on the review page.
-Review page: minaret_scan_heights_review.html (223 cards) - open it in a browser, mark Yes/No, press 'Save labels' and put the downloaded CSV in this folder; then use 'Train' to teach the model.
-Done: 45 rows (26 likely (model), 19 possible (model)). Outputs in out
+223 candidate minaret shadows at or above 15 m around 119 mosques (11 likely). Open the review page, mark Yes/No and train: the model learns your imagery.
+203 candidates rated 'unlikely' (walls, kerbs, car rows, building edges) are left out of the results - listed in minaret_scan_heights_unlikely.csv and on the review page.
+Review page: minaret_scan_heights_review.html (223 cards) - open it in a browser, mark Yes/No, press 'Save labels' - then TRAIN with the saved CSV (Add file...) to teach the model.
+Done: 20 rows (11 likely (model), 9 possible (model)). Outputs in out
    minaret_scan_heights.csv, minaret_scan_heights_points.shp, minaret_scan_heights_shadow_lines.shp, minaret_scan_heights.kml, minaret_scan_heights_review.jpg
