@@ -1,0 +1,21 @@
+name: cnn-export
+on:
+  push:
+    branches: [gba-obstacles]
+    paths: ['tools/cnn/export.py', '.github/workflows/cnn-export.yml']
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu && pip install timm onnx onnxscript
+      - working-directory: tools/cnn
+        run: python export.py | tee out/log.txt
+      - run: |
+          mkdir -p results_cnn && cp tools/cnn/out/* results_cnn/
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add results_cnn && git commit -m "CNN feature models [skip ci]" && (git push || (git pull --rebase && git push))
