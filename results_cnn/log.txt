@@ -1,0 +1,6 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+/home/runner/work/kashifrazi338.github.io/kashifrazi338.github.io/tools/cnn/export.py:8: DeprecationWarning: You are using the legacy TorchScript-based ONNX export. Starting in PyTorch 2.9, the new torch.export-based ONNX exporter has become the default. Learn more about the new export logic: https://docs.pytorch.org/docs/stable/onnx_export.html. For exporting control flow: https://pytorch.org/tutorials/beginner/onnx/export_control_flow_model_to_onnx_tutorial.html
+  torch.onnx.export(m, x, f, input_names=["img"], output_names=["feat"], dynamic_axes={"img": {0: "n", 2: "h", 3: "w"}, "feat": {0: "n"}}, opset_version=17, dynamo=False)
+resnet18.a1_in1k 44.0 MB (0.485, 0.456, 0.406) (0.229, 0.224, 0.225) torch.Size([1, 512])
+mobilenetv3_large_100.ra_in1k 16.0 MB (0.485, 0.456, 0.406) (0.229, 0.224, 0.225) torch.Size([1, 1280])
+convnext_atto.d2_in1k 13.0 MB (0.485, 0.456, 0.406) (0.229, 0.224, 0.225) torch.Size([1, 320])
