@@ -62,6 +62,26 @@ In dense blocks, narrow gaps between buildings still look like minaret shadows, 
 About 200-300 labelled examples from your own imagery should improve it clearly.
 Shadows that fall into a dark courtyard or onto another building's shadow cannot be seen - those minarets are missed.
 
+NEW IN 3.9.2 - WHY TRAINING DID NOT REMOVE THE ERRORS, AND WHAT CHANGED
+Findings (measured on all reviewed examples so far):
+- The model had only 32 confirmed examples; 771 of its 824 'rejected' examples had never been reviewed by anyone.
+- 'likely' / 'possible' were set from the confirmed examples only, so about the top third of ALL candidates was shown -
+  that is why most results were wrong even after training.
+- Your own reviews were outnumbered about 1:20 by the built-in examples, so a training run changed little.
+- Most false alarms are narrow shadow strips along a building wall or gaps between buildings: in the 51 reviewed Riyadh
+  candidates such a strip had a bright roof beside it for its whole length in 11 of 27 false ones, but only 3 of 24 real ones.
+- Pretrained deep-learning image features (ResNet18 / MobileNetV3 / ConvNeXt) were tested on the same examples and were
+  only marginally better (AUC 0.70-0.73 vs 0.67) - not worth a much bigger program yet.
+Changes:
+- Your newest reviews count 3x, never-reviewed built-in examples 0.3x.
+- 'likely' = top 10% of candidate scores, 'possible' = next 10%, the rest hidden (before: top ~33% shown).
+- Shadows that run along a building wall are demoted (likely -> possible, possible -> hidden).
+- Minaret mode: one result per mosque; a second only when it is also 'likely' (before: up to 3).
+- TRAIN writes training_report.html and opens it: how many of your confirmed / rejected candidates each class keeps,
+  and pictures of the reviewed candidates the model still gets wrong (missed objects, false alarms).
+- Fewer errors means some real objects are hidden too: tick "also show candidates rated 'unlikely'" to see everything.
+  The real cure is more reviews: 100+ Yes and 100+ No from your own imagery.
+
 NEW IN 3.9.1 - REVIEW LABELS AND TRAINING MADE SIMPLE
 - After reviewing: press 'Save labels' on the review page, choose TRAIN, press "Add file..." and pick the saved CSV
   (it can stay in Downloads - it now carries the shadow pictures' data itself). Run. Then run the automatic mode again.

@@ -71,7 +71,7 @@ import shapefile
 from PIL import Image, ImageDraw, ImageFont
 
 APP = "Shadow Height Batch"
-VERSION = "3.9.1"
+VERSION = "3.9.2"
 D2R, R2D = math.pi / 180.0, 180.0 / math.pi
 FT = 3.28084
 # automatic modes: minaret / mast shadows are 1.4-2.5 m wide; gaps between buildings and kerb lines are thinner
@@ -1219,13 +1219,17 @@ def chip_vector(ch, length, width, contrast, dist):
     return np.concatenate([thumb, np.concatenate(hog), sc]).astype(np.float32)
 
 
-def train_classifier(X, y, l2=None, iters=600, log=print):
-    """L2-regularised logistic regression (numpy, Adam). Returns model dict. Positives are up-weighted to balance."""
+def train_classifier(X, y, l2=None, iters=600, log=print, weights=None):
+    """L2-regularised logistic regression (numpy, Adam). Returns model dict. Positives are up-weighted to balance.
+    weights: trust per example (your newest reviews count more, never-reviewed starter examples less).
+    'likely' = top 10% of candidate scores, 'possible' = next 10%, the rest hidden; the log reports how many of your confirmed
+    and rejected examples each class keeps (cross-validated)."""
     X = np.asarray(X, np.float32); y = np.asarray(y, np.float32)
     mu = X.mean(0); sd = X.std(0) + 1e-3
     Z = (X - mu) / sd
-    wpos = (len(y) - y.sum()) / max(1.0, y.sum())
-    sw = np.where(y > 0, wpos, 1.0).astype(np.float32); sw /= sw.mean()
+    tw = np.ones(len(y), np.float32) if weights is None else np.asarray(weights, np.float32)
+    wpos = (tw * (1 - y)).sum() / max(1e-6, (tw * y).sum())
+    sw = (np.where(y > 0, wpos, 1.0) * tw).astype(np.float32); sw /= sw.mean()
 
     def fit(Zt, yt, swt, lam):
         w = np.zeros(Zt.shape[1], np.float32); b = 0.0
@@ -1264,16 +1268,28 @@ def train_classifier(X, y, l2=None, iters=600, log=print):
         tr, te = folds != f, folds == f
         w, b = fit(Z[tr], y[tr], sw[tr], lam)
         sc[te] = Z[te] @ w + b
-    ps = sc[y > 0]
-    t50 = float(np.percentile(ps, 50)) if len(ps) else 0.0      # half of the real objects score above this
-    t85 = float(np.percentile(ps, 15)) if len(ps) else -1.0     # 85 % score above this
-    share = lambda t: float((sc >= t).mean())
-    log(f"Review load: top {100 * share(t50):.0f}% of candidates hold half of the real objects, top {100 * share(t85):.0f}% hold 85%.")
+    # thresholds from out-of-fold scores. The examples are mostly candidates as the search produces them, so their score
+    # spread stands for a real run: 'likely' = the top 10% of candidates, 'possible' = the next 10%; the rest is hidden.
+    t_l = float(np.percentile(sc, 90)); t_p = float(np.percentile(sc, 80))
+    r_l = float((sc[y > 0] >= t_l).mean()) if y.sum() else 0.0
+    r_p = float((sc[y > 0] >= t_p).mean()) if y.sum() else 0.0
+    rev_n = (tw >= 1) & (y == 0)
+    f_l = float((sc[rev_n] >= t_l).mean()) if rev_n.any() else 0.0
+    f_p = float((sc[rev_n] >= t_p).mean()) if rev_n.any() else 0.0
+    p_l = float(((sc >= t_l) & (y > 0)).sum() / max(1, (sc >= t_l).sum()))
+    p_p = float(((sc >= t_p) & (y > 0)).sum() / max(1, (sc >= t_p).sum()))
+    log(f"Expected (cross-validated): 'likely' keeps {100 * r_l:.0f}% of the real objects you confirmed and {100 * f_l:.0f}% of the candidates "
+        f"you rejected; 'possible' adds up to {100 * r_p:.0f}% / {100 * f_p:.0f}%; everything else is hidden as 'unlikely'.")
+    if r_l < 0.6 or f_l > 0.15:
+        log("  The model still confuses real objects with look-alikes (mostly shadow strips along building walls). Reviewing more "
+            "candidates - 100+ Yes and 100+ No from your own imagery - is what improves it. See the training report.")
     w, b = fit(Z, y, sw, lam)
     log(f"Trained on {int(y.sum())} confirmed / {int(len(y) - y.sum())} rejected examples; cross-validated AUC "
         + ", ".join(f"{cv[k]:.2f} (l2={k})" for k in cv) + f"; using l2={lam}")
     return dict(w=w, b=np.float32(b), mu=mu, sd=sd, n_pos=int(y.sum()), n_neg=int(len(y) - y.sum()), cv_auc=np.float32(cv[lam]),
-                t_likely=np.float32(t50), t_possible=np.float32(t85))
+                t_likely=np.float32(t_l), t_possible=np.float32(t_p), p_likely=np.float32(p_l), r_likely=np.float32(r_l),
+                p_possible=np.float32(p_p), r_possible=np.float32(r_p), f_likely=np.float32(f_l), f_possible=np.float32(f_p),
+                cv_scores=sc.astype(np.float32))
 
 
 def _model_dirs():
@@ -1451,6 +1467,7 @@ def run_train(folders, log=print, model_out=None):
     index = {k: i for i, k in enumerate(keys)}
     added = 0
     dim = len(X[0]) if len(X) else None
+    new_keys = set(); chips_ = {}; meta_ = {}
     for folder in folders:
         if not os.path.exists(folder):
             log(f"  {folder}: not found - skipped"); continue
@@ -1467,10 +1484,13 @@ def run_train(folders, log=print, model_out=None):
             npzs = [os.path.join(fdir, f) for f in os.listdir(fdir) if f.endswith("_chips.npz")] or _find_chips(folder, missing)
             for f in npzs:
                 z = np.load(f, allow_pickle=False)
-                for nm, vec in zip(z["names"], z["vecs"]):
+                zc = z["chips"] if "chips" in z.files else None
+                for j_, (nm, vec) in enumerate(zip(z["names"], z["vecs"])):
                     nm = str(nm)
                     if nm in lab and nm not in vecs:
                         vecs[nm] = vec
+                        if zc is not None:
+                            chips_[f"{os.path.abspath(folder)}|{nm}"] = zc[j_]
             if npzs:
                 src_ = (src_ + " + " if src_ else "") + ", ".join(os.path.basename(f) for f in npzs)
         if not vecs:
@@ -1478,6 +1498,7 @@ def run_train(folders, log=print, model_out=None):
                 "labels CSV into the output folder of the run that made the review page (where <name>_chips.npz is) - skipped"); continue
         for nm, vec in vecs.items():
             k = f"{os.path.abspath(folder)}|{nm}"
+            new_keys.add(k); meta_[k] = (os.path.basename(folder.rstrip("/\\")), nm)
             if k in index:
                 X[index[k]] = vec; y[index[k]] = lab[nm]
             else:
@@ -1489,13 +1510,69 @@ def run_train(folders, log=print, model_out=None):
     y = np.array(y, np.float32)
     if y.sum() < 5 or (len(y) - y.sum()) < 5:
         raise ValueError("Need at least 5 confirmed and 5 rejected examples to train.")
-    model = train_classifier(np.array(X, np.float32), y, log=log)
+    # trust: the reviews just added count 3x (your imagery, your eye), starter examples nobody reviewed count 0.3x
+    wts = np.array([3.0 if k in new_keys else (0.3 if (str(k).startswith("starter") and yy == 0) else 1.0) for k, yy in zip(keys, y)], np.float32)
+    model = train_classifier(np.array(X, np.float32), y, log=log, weights=wts)
     out = model_out or os.path.join(md, "shadow_model.npz")
     np.savez_compressed(out, **model)
+    try:
+        rep_ = write_training_report(model, np.array(X, np.float32), y, keys, new_keys, chips_, meta_, os.path.join(md, "training_report.html"))
+        log(f"Training report: {rep_} - shows what the model still gets wrong among your reviews (open it in a browser).")
+    except Exception as ex:
+        log(f"  (training report not written: {ex})")
     np.savez_compressed(data_f, keys=np.array(keys), X=np.array(X, np.float32), y=y)
     log(f"Model saved: {out}  ({added} new examples). Automatic modes use it from now on. "
         f"Share it with colleagues by copying shadow_model.npz next to their ShadowHeightBatch.exe.")
     return out
+
+
+def write_training_report(model, X, y, keys, new_keys, chips, meta, path):
+    """HTML page: expected quality and the reviewed candidates the model still disagrees with (cross-validated)."""
+    import base64, html as _html
+    sc = np.asarray(model["cv_scores"]); tl, tp_ = float(model["t_likely"]), float(model["t_possible"])
+    idx = [i for i, k in enumerate(keys) if k in new_keys] or [i for i, k in enumerate(keys) if not str(k).startswith("starter")]
+
+    def pic(i):
+        ch = chips.get(keys[i])
+        if ch is not None:
+            im = Image.fromarray(np.asarray(ch)[:, :, :3].astype(np.uint8))
+        else:                                           # no picture saved: the grey thumbnail inside the feature vector
+            t = np.asarray(X[i][:(CHIP_W // 2) * (CHIP_H // 2)]).reshape(CHIP_H // 2, CHIP_W // 2)
+            im = Image.fromarray(np.clip(128 + 45 * t, 0, 255).astype(np.uint8))
+        im = im.resize((CHIP_W * 3, CHIP_H * 3), Image.LANCZOS); b = io.BytesIO(); im.save(b, "JPEG", quality=80)
+        return base64.b64encode(b.getvalue()).decode()
+
+    def cls(v):
+        return "likely" if v >= tl else "possible" if v >= tp_ else "hidden"
+    groups = [("Confirmed by you, but the model would HIDE them (missed objects)", [i for i in idx if y[i] > 0 and sc[i] < tp_]),
+              ("Rejected by you, but the model would still show them as LIKELY (false alarms)", [i for i in idx if y[i] == 0 and sc[i] >= tl]),
+              ("Rejected by you, shown as POSSIBLE", [i for i in idx if y[i] == 0 and tp_ <= sc[i] < tl]),
+              ("Agrees with you", [i for i in idx if (y[i] > 0 and sc[i] >= tp_) or (y[i] == 0 and sc[i] < tp_)])]
+    n_y = int(sum(y[i] for i in idx)); n_n = len(idx) - n_y
+    hit = sum(1 for i in idx if (y[i] > 0) == (sc[i] >= tp_))
+    h = [f"""<!doctype html><html><head><meta charset="utf-8"><title>Training report</title><style>
+body{{font-family:Segoe UI,Arial,sans-serif;background:#1d1f22;color:#eee;margin:16px}} h2{{margin-top:28px}}
+.c{{display:inline-block;margin:6px;background:#2b2e33;padding:6px;border-radius:6px;font-size:12px;vertical-align:top}}
+.c img{{display:block}} .y{{color:#6f6}} .n{{color:#f77}} table td{{padding:2px 10px}}</style></head><body>
+<h1>Training report - {dt.datetime.now():%Y-%m-%d %H:%M}</h1>
+<table><tr><td>Examples in the model</td><td>{int(y.sum())} confirmed / {int(len(y) - y.sum())} rejected</td></tr>
+<tr><td>Your reviews in this training</td><td>{n_y} confirmed / {n_n} rejected</td></tr>
+<tr><td>Cross-validated AUC (0.5 = guessing, 1 = perfect)</td><td>{float(model['cv_auc']):.2f}</td></tr>
+<tr><td>'likely' keeps</td><td>{100 * float(model['r_likely']):.0f}% of the objects you confirmed, {100 * float(model['f_likely']):.0f}% of the candidates you rejected</td></tr>
+<tr><td>'likely' + 'possible' keep</td><td>{100 * float(model['r_possible']):.0f}% of confirmed, {100 * float(model['f_possible']):.0f}% of rejected</td></tr>
+<tr><td>Model agrees with your reviews</td><td>{hit} of {len(idx)} ({100 * hit / max(1, len(idx)):.0f}%) - each judged by a model that did not see it</td></tr></table>
+<p>Pictures: the shadow runs left to right; the object stands at its left end (magenta marks where saved pictures exist).
+The groups below show where the model still differs from you. Typical false alarms are dark strips along a building wall
+and gaps between buildings - review more of those (No) and more real objects (Yes); 100+ of each makes a clear difference.</p>"""]
+    for title, ids in groups:
+        h.append(f"<h2>{_html.escape(title)}: {len(ids)}</h2>")
+        for i in sorted(ids, key=lambda i: -sc[i])[:300]:
+            fo, nm = meta.get(keys[i], ("", str(keys[i]).split("|")[-1]))
+            h.append(f'<div class="c"><img src="data:image/jpeg;base64,{pic(i)}"><span class="{"y" if y[i] > 0 else "n"}">'
+                     f'{_html.escape(nm)} - you: {"YES" if y[i] > 0 else "NO"}</span><br>model: {cls(sc[i])} ({sc[i]:.2f}) {_html.escape(fo)}</div>')
+    h.append("</body></html>")
+    open(path, "w", encoding="utf-8").write("".join(h))
+    return path
 
 
 def write_review_html(rows, img, base, title):
@@ -2459,6 +2536,33 @@ def scan_tile(L, img, shaz, spread, step, min_len_m, max_m, core):
     return out
 
 
+def wall_contact(img, s, skip_m=4.0):
+    """Share of the shadow's length (after the first skip_m) that runs right beside a bright roof edge, 1-3.5 m to either side.
+    A minaret / pole shadow lies over ground with no roof alongside; the narrow shadow strip along a building wall has a roof
+    beside it all the way. 0 = free-standing shadow, 1 = runs along a roof edge for its whole length."""
+    (x0, y0), (x1, y1) = s["start"], s["end"]
+    L = math.hypot(x1 - x0, y1 - y0)
+    if L * img.pm < skip_m + 2:
+        return 0.0
+    ux, uy = (x1 - x0) / L, (y1 - y0) / L; px_, py_ = -uy, ux
+    half = int(L / 2 + 40 / img.pm)
+    a, c0, r0 = img.read((x0 + x1) / 2, (y0 + y1) / 2, half)
+    if a is None:
+        return 0.0
+    g = a[:3].mean(0).astype(np.float32)
+    thr = float(np.percentile(g, 70))
+    hw = s.get("width_m", 2.0) / 2 / img.pm
+    ts = np.arange(skip_m / img.pm, L, max(1.0, 0.5 / img.pm))
+    offs = np.arange(1.0 / img.pm, 3.6 / img.pm, max(1.0, 0.5 / img.pm)) + hw
+    res = []
+    for sign in (1, -1):
+        xs = (x0 - c0) + ux * ts[:, None] + sign * px_ * offs[None, :]
+        ys = (y0 - r0) + uy * ts[:, None] + sign * py_ * offs[None, :]
+        v = cv2.remap(g, xs.astype(np.float32), ys.astype(np.float32), cv2.INTER_LINEAR, borderValue=0)
+        res.append(float((v.mean(1) > thr).mean()))
+    return max(res)
+
+
 def dedupe_streaks(cands, pm):
     """Same object seen at several angles / in overlapping tiles -> keep the longest."""
     cands.sort(key=lambda s: -s["length_m"])
@@ -2602,6 +2706,9 @@ def run_scan(opt, log=print, progress=lambda f: None, stop=lambda: False):
         if abs(wrap180(s["az"] - med_az)) > 10 or s["width_m"] < AUTO_OK_WIDTH:
             st = "unlikely (rule) / " + ("direction differs from the sun's shadow direction" if abs(wrap180(s["az"] - med_az)) > 10
                                          else "thin dark line - gap between buildings")
+        elif wall_contact(img, s) >= 0.8:
+            st = ("possible (model) / runs along a building wall" if st.startswith("likely")
+                  else "unlikely (rule) / runs along a building wall")
         r = dict(status=st, height_m=round(h, 1), height_low_m=round(lo_, 1), height_high_m=round(hi_, 1), height_ft=round(h * FT, 1),
                  shadow_m=round(s["length_m"], 2), shadow_az=round(s["az"], 1), sun_elev=round(el, 2), lat=round(bl, 7), lon=round(bo, 7),
                  dms=f"{dms(bo, 'E', 'W')} {dms(bl, 'N', 'S')}", tip_lat=round(tl, 7), tip_lon=round(to, 7), sun_source=el_src,
@@ -2951,6 +3058,11 @@ def run_mosques(opt, log=print, progress=lambda f: None, stop=lambda: False):
             continue
         if model is not None:
             st = model_class(model, s.get("mscore", -99.0)) + " (model)"
+            wc = wall_contact(img, s)
+            s["wall"] = wc
+            if wc >= 0.8:                            # shadow strip along a roof edge: what most false alarms look like
+                st = {"likely (model)": "possible (model) - runs along a building wall",
+                      "possible (model)": "unlikely - runs along a building wall"}.get(st, st)
         else:
             st = "likely - verify" if s.get("rank", 1) == 1 else "possible - 2nd shadow at this mosque"
             if s["width_m"] < AUTO_OK_WIDTH:
@@ -2962,6 +3074,21 @@ def run_mosques(opt, log=print, progress=lambda f: None, stop=lambda: False):
                   mosque=s.get("mosque"), dist=round(s["start_dist_m"], 1),
                   model_score=round(s["mscore"], 2) if "mscore" in s else "")
         rows.append((rr, dict(inside=True, col=s["start"][0], row=s["start"][1], streak=s, chip=s.get("chip"), vec=s.get("vec"))))
+    if model is not None and not opt.get("show_all_per_mosque"):
+        # one result per mosque; a second one only when it is 'likely' too (most mosques show one minaret shadow)
+        by_m = {}
+        for r, p in rows:
+            by_m.setdefault(r.get("mosque"), []).append((r, p))
+        for lst in by_m.values():
+            lst.sort(key=lambda t: -(t[1]["streak"].get("mscore", -99.0)))
+            shown = 0
+            for r, p in lst:
+                if r["status"].startswith("unlikely"):
+                    continue
+                if shown >= 2 or (shown == 1 and not r["status"].startswith("likely")):
+                    r["status"] = "unlikely - weaker extra candidate at the same mosque"
+                else:
+                    shown += 1
     if opt.get("second"):
         second_view_check(rows, img, opt, el, log=log, progress=progress, stop=stop)
     rows.sort(key=rank_key)
@@ -3061,7 +3188,8 @@ def selftest(folder):
     # training: label the 6 towers found by the mosque search as confirmed, learn together with the starter examples
     try:
         fo = os.path.join(folder, "selftest_mosque")
-        names = [r["name"] for r in csv.DictReader(open(os.path.join(fo, "minaret_scan_heights.csv"), encoding="utf-8-sig"))]
+        names = [r["name"] for fn_ in ("minaret_scan_heights.csv", "minaret_scan_heights_unlikely.csv") if os.path.exists(os.path.join(fo, fn_))
+                 for r in csv.DictReader(open(os.path.join(fo, fn_), encoding="utf-8-sig"))]
         with open(os.path.join(fo, "minaret_scan_heights_labels.csv"), "w", newline="") as f:
             f.write("name,label\n" + "".join(f"{n},Y\n" for n in names))
         mp = run_train([fo], log=print, model_out=os.path.join(folder, "selftest_model.npz"))
@@ -3359,7 +3487,14 @@ def gui():
                 if not folders:
                     raise ValueError("Add the labels CSV saved from the review page (Add file...), or a results folder that contains it.")
                 outm = run_train(folders, log=log)
-                root.after(0, lambda: messagebox.showinfo(APP, "Model trained and saved:\n" + outm))
+                rp_ = os.path.join(os.path.dirname(outm), "training_report.html")
+                if os.path.exists(rp_):
+                    try:
+                        os.startfile(rp_)                 # Windows: open the report in the browser
+                    except Exception:
+                        pass
+                root.after(0, lambda: messagebox.showinfo(APP, "Model trained and saved:\n" + outm + "\n\nTraining report (what the model still "
+                                                          "gets wrong among your reviews):\n" + rp_))
                 return
             pts_ = v["points"].get().strip()
             lines_mode = j == "points" and has_lines(pts_)
