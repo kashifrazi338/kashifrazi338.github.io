@@ -71,7 +71,7 @@ import shapefile
 from PIL import Image, ImageDraw, ImageFont
 
 APP = "Shadow Height Batch"
-VERSION = "3.9.2"
+VERSION = "3.9.3"
 D2R, R2D = math.pi / 180.0, 180.0 / math.pi
 FT = 3.28084
 # automatic modes: minaret / mast shadows are 1.4-2.5 m wide; gaps between buildings and kerb lines are thinner
@@ -390,8 +390,10 @@ def detect_shadow_azimuth(img, pix_points, log):
 
 
 # ======================================================================= thin-shadow streak search
-def find_streak(img, col, row, shaz, search_m, max_m, spread=25, step=2, dist_weight=2.0, collect=False, min_len=4.0):
+def find_streak(img, col, row, shaz, search_m, max_m, spread=25, step=2, dist_weight=2.0, collect=False, min_len=4.0, bridge_m=0.0):
     """Longest thin dark streak along ~shaz starting within search_m of the point.
+    bridge_m: join pieces of one shadow separated by up to bridge_m of other shadow (a minaret shadow crossing a building's
+    shadow is invisible there) - only through dark pixels, never across bright ground.
     Returns dict(length_m, width_m, az, start=(col,row), end=(col,row)) or None."""
     half = int((search_m + max_m + 10) / img.pm)
     a, c0, r0 = img.read(col, row, half)
@@ -406,6 +408,10 @@ def find_streak(img, col, row, shaz, search_m, max_m, spread=25, step=2, dist_we
         k = max(2, int(round(3.0 / img.pm)))
         contrast = np.minimum(np.roll(Lr, k, 0), np.roll(Lr, -k, 0)) - Lr
         dark = ((Lr < 95) & (contrast > 18)).astype(np.uint8)
+        if bridge_m > 0:
+            g_ = max(1, int(bridge_m / img.pm))
+            closed = cv2.morphologyEx(dark, cv2.MORPH_CLOSE, np.ones((1, g_), np.uint8))
+            dark = np.where((closed > 0) & (dark == 0) & ~(Lr < 95), 0, closed).astype(np.uint8)
         n, lab, st, _ = cv2.connectedComponentsWithStats(dark, connectivity=8)
         inv = cv2.invertAffineTransform(M)
         for i in range(1, n):
@@ -2001,8 +2007,8 @@ def download_service_image(opt, log=print, progress=lambda f: None, stop=lambda:
     if dates:
         log("Acquisition(s) in this area: " + ", ".join(sorted(dates)))
         if len(dates) > 1:
-            log("WARNING: the area mixes several acquisitions with different sun angles - heights are only right for the "
-                "acquisition matching the sun you set. Use smaller areas, one acquisition each.")
+            log("The area mixes several acquisitions with different sun angles - the automatic modes give every place the sun "
+                "of its own acquisition (leave sun elevation and shadow direction blank for this).")
     return out, sorted(dates)
 
 
@@ -2645,6 +2651,11 @@ def run_scan(opt, log=print, progress=lambda f: None, stop=lambda: False):
     pad = int((opt["max_shadow_m"] + 15) / img.pm)
     tiles = [(c, r) for r in range(R0, R1, T) for c in range(C0, C1, T)]
     cands = []
+    acq = AcquisitionSun(opt, img, (el, shaz, el_src), log)
+    tile_ll = [img.to_latlon(min(C1, c + T // 2), min(R1, r + T // 2)) for c, r in tiles]
+    if acq.active:
+        log("Several acquisitions in this area - each part gets the sun of its own acquisition:")
+        acq.prepare([(la_, lo_, min(C1, c + T // 2), min(R1, r + T // 2)) for (la_, lo_), (c, r) in zip(tile_ll, tiles)])
     log(f"STEP Scanning for thin shadows ({len(tiles)} tiles)")
     t0 = time.time(); t_log = t0
     for ti, (c, r) in enumerate(tiles):
@@ -2666,8 +2677,11 @@ def run_scan(opt, log=print, progress=lambda f: None, stop=lambda: False):
             continue                                        # empty / no-data tile
         L[L <= 0] = 255                                     # no-data never looks like shadow
         core = (c - cc0, r - rr0, min(C1, c + T) - cc0, min(R1, r + T) - rr0)
-        for s in scan_tile(L, img, shaz, opt.get("spread", 20), opt.get("step", 4), min_len, opt["max_shadow_m"], core):
+        el_t, shaz_t, src_t = acq.at(*tile_ll[ti])
+        ml_t = max(5.0, 0.9 * min_h / math.tan(el_t * D2R))
+        for s in scan_tile(L, img, shaz_t, opt.get("spread", 20), opt.get("step", 4), ml_t, opt["max_shadow_m"], core):
             s["start"] = (s["start"][0] + cc0, s["start"][1] + rr0); s["end"] = (s["end"][0] + cc0, s["end"][1] + rr0)
+            s["el"], s["el_src"], s["shaz"] = el_t, src_t, shaz_t
             cands.append(s)
     progress(1.0)
     found = dedupe_streaks(cands, img.pm)
@@ -2679,13 +2693,17 @@ def run_scan(opt, log=print, progress=lambda f: None, stop=lambda: False):
     rows = []
     azs = [s["az"] for s in found]
     med_az = float(np.median(azs)) if azs else shaz
+    acq.close()
     for s in found:
-        h = s["length_m"] * tan
+        el_s = s.get("el", el)
+        if acq.active:
+            med_az = s.get("shaz", med_az)               # each acquisition has its own shadow direction
+        h = s["length_m"] * math.tan(el_s * D2R)
         if h < min_h:
             continue
         bl, bo = img.to_latlon(*s["start"]); tl, to = img.to_latlon(*s["end"])
         bl += dn / 110700; bo += de / (111320 * math.cos(bl * D2R)); tl += dn / 110700; to += de / (111320 * math.cos(tl * D2R))
-        lo_ = max(0.0, (s["length_m"] - 1) * math.tan((el - 2) * D2R)); hi_ = (s["length_m"] + 1) * math.tan((el + 2) * D2R)
+        lo_ = max(0.0, (s["length_m"] - 1) * math.tan((el_s - 2) * D2R)); hi_ = (s["length_m"] + 1) * math.tan((el_s + 2) * D2R)
         st = "ok"
         if h > 60:
             st = "check: very tall - verify on review sheet"
@@ -2710,8 +2728,8 @@ def run_scan(opt, log=print, progress=lambda f: None, stop=lambda: False):
             st = ("possible (model) / runs along a building wall" if st.startswith("likely")
                   else "unlikely (rule) / runs along a building wall")
         r = dict(status=st, height_m=round(h, 1), height_low_m=round(lo_, 1), height_high_m=round(hi_, 1), height_ft=round(h * FT, 1),
-                 shadow_m=round(s["length_m"], 2), shadow_az=round(s["az"], 1), sun_elev=round(el, 2), lat=round(bl, 7), lon=round(bo, 7),
-                 dms=f"{dms(bo, 'E', 'W')} {dms(bl, 'N', 'S')}", tip_lat=round(tl, 7), tip_lon=round(to, 7), sun_source=el_src,
+                 shadow_m=round(s["length_m"], 2), shadow_az=round(s["az"], 1), sun_elev=round(el_s, 2), lat=round(bl, 7), lon=round(bo, 7),
+                 dms=f"{dms(bo, 'E', 'W')} {dms(bl, 'N', 'S')}", tip_lat=round(tl, 7), tip_lon=round(to, 7), sun_source=s.get("el_src", el_src),
                  input_lat="", input_lon="", known_height_m="", width_m=round(s["width_m"], 2),
                  model_score=round(ms, 2) if ms is not None else "")
         p = dict(inside=True, col=s["start"][0], row=s["start"][1], streak=s, chip=ch, vec=vec)
@@ -2811,6 +2829,62 @@ def read_structures(path=None, kinds=None):
     return out
 
 
+class AcquisitionSun:
+    """Sun per acquisition for an image downloaded from a service that mixes acquisitions (e.g. WV02 September + GE01
+    December): elevation can differ by 20+ deg, so one sun for the whole area makes heights wrong by 2x. The date at each
+    place comes from the service; the shadow direction of each acquisition is measured from windows inside it."""
+
+    def __init__(self, opt, img, default, log=print):
+        self.opt, self.img, self.default, self.log = opt, img, default, log
+        self.src = None; self.cache = {}; self.by_date = {}
+        if opt.get("_service_url") and len(opt.get("_dates") or []) > 1 and opt.get("sun_elev") is None and opt.get("shadow_az") is None:
+            try:
+                self.src = SecondImage(opt["_service_url"], opt.get("out_dir"), log=lambda *a: None)
+            except Exception:
+                self.src = None
+
+    @property
+    def active(self):
+        return self.src is not None
+
+    def date_at(self, la, lo):
+        key = (round(la, 3), round(lo, 3))           # ~100 m: acquisition seams run through towns
+        if key not in self.cache:
+            try:
+                self.cache[key] = self.src.date(la, lo) or ""
+            except Exception:
+                self.cache[key] = ""
+        return self.cache[key]
+
+    def prepare(self, sites):
+        """sites: list of (lat, lon, col, row). Detects the shadow direction of every acquisition."""
+        if not self.active:
+            return
+        groups = {}
+        for la, lo, c, r in sites:
+            groups.setdefault(self.date_at(la, lo), []).append((la, lo, c, r))
+        for d_, g in groups.items():
+            m_ = re.match(r"(\d{4})(\d{2})(\d{2})", d_ or "")
+            if not m_:
+                continue
+            pick = g[:: max(1, len(g) // 25)][:25]
+            az_ = detect_shadow_azimuth(self.img, [(int(c), int(r)) for _, _, c, r in pick], lambda *a: None)
+            la_ = float(np.mean([x[0] for x in g])); lo_ = float(np.mean([x[1] for x in g]))
+            day = dt.date(int(m_.group(1)), int(m_.group(2)), int(m_.group(3)))
+            e_, sa, tl, _ = sun_for_acquisition(day, round(lo_ / 15.0), la_, lo_, az_ if az_ is not None else self.default[1])
+            self.by_date[d_] = (e_, sa, f"acquisition {d_} ~{tl}, sun {e_:.1f} deg, shadow dir {sa:.0f}")
+            self.log(f"  acquisition {d_}: {len(g)} sites, sun elevation {e_:.1f} deg, shadow direction {sa:.0f} deg (satellite pass ~{tl})")
+
+    def at(self, la, lo):
+        if not self.active:
+            return self.default
+        return self.by_date.get(self.date_at(la, lo), self.default)
+
+    def close(self):
+        if self.src is not None:
+            self.src.close()
+
+
 def run_structures(opt, log=print, progress=lambda f: None, stop=lambda: False):
     """Heights of known tall structures - power pylons, masts / towers, water towers and tanks, minarets, chimneys - taken from
     OpenStreetMap (built-in list) or your own file; each one measured from its shadow with the method for its type.
@@ -2851,28 +2925,11 @@ def run_structures(opt, log=print, progress=lambda f: None, stop=lambda: False):
             raise ValueError("Could not detect the shadow direction; enter it manually.")
     el, el_src = sun_for_scan(opt, img, shaz, dn, de, la_c, lo_c, log)
     # several acquisitions in a service image: every structure gets the sun of its own acquisition
-    per_site = None
-    if opt.get("_service_url") and len(opt.get("_dates") or []) > 1 and opt.get("sun_elev") is None:
-        try:
-            per_site = SecondImage(opt["_service_url"], opt.get("out_dir"), log=lambda *a: None)
-            log("Several acquisitions in this area - each structure gets the sun of its own acquisition date.")
-        except Exception:
-            per_site = None
-    sun_cache = {}
-
-    def sun_at(la, lo):
-        if per_site is None:
-            return el, shaz, el_src
-        key = (round(la, 2), round(lo, 2))
-        if key not in sun_cache:
-            d_ = per_site.date(la, lo); m_ = re.match(r"(\d{4})(\d{2})(\d{2})", d_ or "")
-            if m_:
-                day = dt.date(int(m_.group(1)), int(m_.group(2)), int(m_.group(3)))
-                e_, sa, tl, _ = sun_for_acquisition(day, round(lo / 15.0), la, lo, shaz)
-                sun_cache[key] = (e_, sa, f"acquisition {d_} ~{tl}, sun {e_:.1f} deg, shadow dir {sa:.0f}")
-            else:
-                sun_cache[key] = (el, shaz, el_src)
-        return sun_cache[key]
+    acq = AcquisitionSun(opt, img, (el, shaz, el_src), log)
+    if acq.active:
+        log("Several acquisitions in this area - each structure gets the sun of its own acquisition:")
+        acq.prepare([(x["lat"], x["lon"], c, r) for x, c, r in inside])
+    sun_at = acq.at
     log(f"Sun elevation used: {el:.2f} deg  ({el_src})")
     min_h = opt.get("min_height") or 0.0
     rows = []; below = 0; none_ = 0
@@ -2918,8 +2975,7 @@ def run_structures(opt, log=print, progress=lambda f: None, stop=lambda: False):
         row.update(type=x["type"], osm_height_m=x["osm_h"] or "", method=method, input_lat=round(x["lat"], 7), input_lon=round(x["lon"], 7))
         rows.append((row, dict(inside=True, col=c, row=r, streak=st)))
     progress(1.0)
-    if per_site is not None:
-        per_site.close()
+    acq.close()
     order = {k: i for i, k in enumerate(("pylon", "communication tower", "tower", "mast", "water tower", "water tank", "minaret"))}
     rows.sort(key=lambda t_: (order.get(t_[0]["type"], 9), -t_[0]["height_m"]))
     cnt = Counter()
@@ -3000,6 +3056,11 @@ def run_mosques(opt, log=print, progress=lambda f: None, stop=lambda: False):
         log("Tip: enter the shadow direction (sun azimuth from the metadata + 180) for faster, cleaner results.")
     el, el_src = sun_for_scan(opt, img, shaz, dn, de, la_c, lo_c, log)
     log(f"Sun elevation used: {el:.2f} deg  ({el_src})")
+    acq = AcquisitionSun(opt, img, (el, shaz, el_src), log)
+    if acq.active:
+        log("Several acquisitions in this area - each mosque gets the sun of its own acquisition:")
+        acq.prepare([(la, lo, c, r) for la, lo, rad, c, r in inside])
+        spread = opt.get("spread", 20)               # direction measured per acquisition: a narrower fan
     tan = math.tan(el * D2R)
     min_h = opt.get("min_height") or 0.0
     min_len = max(4.0, 0.9 * min_h / tan)
@@ -3021,12 +3082,15 @@ def run_mosques(opt, log=print, progress=lambda f: None, stop=lambda: False):
             t_log = time.time()
             log(f"  {i} of {len(inside)} mosques searched - about {int((t_log - t0) / i * (len(inside) - i) / 60) + 1} min left")
         search = min(90.0, rad + 12.0)
-        cs = find_streak(img, c, r, shaz, search, opt["max_shadow_m"], spread=spread, collect=True, min_len=min_len)
+        el_m, shaz_m, src_m = acq.at(la, lo)
+        tan_m = math.tan(el_m * D2R)
+        cs = find_streak(img, c, r, shaz_m, search, opt["max_shadow_m"] / max(0.3, tan_m / tan) if acq.active else opt["max_shadow_m"],
+                         spread=spread, step=opt.get("az_step", 2), collect=True, min_len=max(4.0, 0.75 * min_h / tan_m), bridge_m=opt.get("bridge_m", 0.0))
         # thin streaks (< 1.3 m) are mostly gaps between buildings, kerbs or fences, not minarets
         cs = [x for x in cs if x["width_m"] >= AUTO_MIN_WIDTH]
         for x in cs:
             x["score"] = x["length_m"] - 0.3 * x["start_dist_m"]
-            x["mosque"] = i; x["site"] = (la, lo)
+            x["mosque"] = i; x["site"] = (la, lo); x["el"] = el_m; x["el_src"] = src_m
         cs = dedupe_streaks(cs, img.pm)
         cs.sort(key=lambda x: -x["score"])
         if model is not None:                       # learned ranking: look at the 6 longest, keep the best by model score
@@ -3051,10 +3115,11 @@ def run_mosques(opt, log=print, progress=lambda f: None, stop=lambda: False):
             if s["chip"] is not None:
                 s["vec"] = chip_vector(s["chip"], s["length_m"], s["width_m"], s["contrast"], s["start_dist_m"])
     found = dedupe_streaks(cands, img.pm)
+    acq.close()
     rows = []
     for s in found:
-        h = s["length_m"] * tan
-        if h < min_h:
+        h = s["length_m"] * math.tan(s.get("el", el) * D2R)
+        if h < 0.8 * min_h:                         # the thin top of a minaret often fades: shadows read a little short
             continue
         if model is not None:
             st = model_class(model, s.get("mscore", -99.0)) + " (model)"
@@ -3069,7 +3134,7 @@ def run_mosques(opt, log=print, progress=lambda f: None, stop=lambda: False):
                 st = "possible - thin, may be a gap between buildings"
         if h > max_h:
             st = "unlikely - longer than a minaret: wall or kerb shadow?"
-        rr = streak_row(s, img, el, el_src, dn, de, st)
+        rr = streak_row(s, img, s.get("el", el), s.get("el_src", el_src), dn, de, st)
         rr.update(width_m=round(s["width_m"], 2), mosque_lat=round(s["site"][0], 6), mosque_lon=round(s["site"][1], 6),
                   mosque=s.get("mosque"), dist=round(s["start_dist_m"], 1),
                   model_score=round(s["mscore"], 2) if "mscore" in s else "")

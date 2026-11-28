@@ -62,6 +62,16 @@ In dense blocks, narrow gaps between buildings still look like minaret shadows, 
 About 200-300 labelled examples from your own imagery should improve it clearly.
 Shadows that fall into a dark courtyard or onto another building's shadow cannot be seen - those minarets are missed.
 
+NEW IN 3.9.3 - AREAS WITH TWO ACQUISITIONS (wrong heights, "many small shadows")
+- Found with your LimitArea4 review: World Imagery there is two acquisitions - WV02 of 23 Sep 2025 (sun ~63 deg) and
+  GE01 of 8 Dec 2025 (sun ~40 deg). 16 of the 20 minaret results lie in the December part, but all were measured with
+  the September sun: their heights were about 2.4x too high, and short shadows (walls, kerbs, small objects 6-7 m long)
+  passed as 15 m+ objects - the "many small shadows" you saw (MNR-0006, MNR-0011 ...).
+- Now every mosque / structure / scan tile gets the sun of its own acquisition date (from the service), and the
+  shadow direction is measured separately for each acquisition. The log lists each acquisition with its sun.
+- Minimum height uses 80% slack (the thin top of a minaret often fades, so shadows read a little short).
+- Heights from earlier runs in mixed areas are wrong for the second acquisition - please re-run them.
+
 NEW IN 3.9.2 - WHY TRAINING DID NOT REMOVE THE ERRORS, AND WHAT CHANGED
 Findings (measured on all reviewed examples so far):
 - The model had only 32 confirmed examples; 771 of its 824 'rejected' examples had never been reviewed by anyone.
