@@ -62,6 +62,14 @@ In dense blocks, narrow gaps between buildings still look like minaret shadows, 
 About 200-300 labelled examples from your own imagery should improve it clearly.
 Shadows that fall into a dark courtyard or onto another building's shadow cannot be seen - those minarets are missed.
 
+NEW IN 3.9.4 - MINARET SHADOWS THAT START INSIDE THE MOSQUE'S SHADOW
+- From your MNR-0006 mark: the minaret's shadow begins inside the mosque's own shadow, so shadow and mosque shadow were
+  one dark blob and the blob was thrown away as "too wide". Now the straight minaret band is cut out of such a blob,
+  and its start is followed back through the dark part to the base. Your marked minaret is now found (16 m).
+- Of several readings of one shadow at slightly different angles, the one nearest the sun's direction is kept.
+- Note: in the December (GE01) part of LimitArea4 the sun was low (38 deg); minarets there measure about 10-16 m.
+  With "Report heights above" = 20 they are all left out - use 10 to see them.
+
 NEW IN 3.9.3 - AREAS WITH TWO ACQUISITIONS (wrong heights, "many small shadows")
 - Found with your LimitArea4 review: World Imagery there is two acquisitions - WV02 of 23 Sep 2025 (sun ~63 deg) and
   GE01 of 8 Dec 2025 (sun ~40 deg). 16 of the 20 minaret results lie in the December part, but all were measured with

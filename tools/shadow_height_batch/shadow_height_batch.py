@@ -71,7 +71,7 @@ import shapefile
 from PIL import Image, ImageDraw, ImageFont
 
 APP = "Shadow Height Batch"
-VERSION = "3.9.3"
+VERSION = "3.9.4"
 D2R, R2D = math.pi / 180.0, 180.0 / math.pi
 FT = 3.28084
 # automatic modes: minaret / mast shadows are 1.4-2.5 m wide; gaps between buildings and kerb lines are thinner
@@ -390,7 +390,8 @@ def detect_shadow_azimuth(img, pix_points, log):
 
 
 # ======================================================================= thin-shadow streak search
-def find_streak(img, col, row, shaz, search_m, max_m, spread=25, step=2, dist_weight=2.0, collect=False, min_len=4.0, bridge_m=0.0):
+def find_streak(img, col, row, shaz, search_m, max_m, spread=25, step=2, dist_weight=2.0, collect=False, min_len=4.0, bridge_m=0.0,
+                detach=False):
     """Longest thin dark streak along ~shaz starting within search_m of the point.
     bridge_m: join pieces of one shadow separated by up to bridge_m of other shadow (a minaret shadow crossing a building's
     shadow is invisible there) - only through dark pixels, never across bright ground.
@@ -416,12 +417,40 @@ def find_streak(img, col, row, shaz, search_m, max_m, spread=25, step=2, dist_we
         inv = cv2.invertAffineTransform(M)
         for i in range(1, n):
             bx, by, bw, bh, area = st[i]
-            if area < 6 or (bw - 1) * img.pm < min_len or (bh - 1) * img.pm > max(3.5, 0.15 * (bw - 1) * img.pm):
+            tall = (bh - 1) * img.pm > max(3.5, 0.15 * (bw - 1) * img.pm)
+            if area < 6 or (bw - 1) * img.pm < min_len or (tall and not detach):
                 continue                                  # cheap reject from the bounding box (same tests as below)
             ys, xs = np.nonzero(lab[by:by + bh, bx:bx + bw] == i)
             ys = ys + by; xs = xs + bx
             if len(xs) < 6:
                 continue
+            if tall:
+                # detach: a minaret shadow touching another shadow (its base inside the building's shadow, or a crossing
+                # line) forms one blob with it. Keep the strongest straight band along the shadow direction and its
+                # longest unbroken stretch.
+                hb = max(2, int(1.6 / img.pm))
+                cnt = np.bincount(ys - by, minlength=bh).astype(np.float32)
+                cnt = np.convolve(cnt, np.ones(2 * hb + 1), "same")
+                yc = by + int(np.argmax(cnt))
+                keep = np.abs(ys - yc) <= hb
+                ys, xs = ys[keep], xs[keep]
+                if len(xs) < 6:
+                    continue
+                cols = np.unique(xs)
+                brk = np.nonzero(np.diff(cols) > 3)[0]
+                segs = np.split(cols, brk + 1)
+                seg = max(segs, key=len)
+                keep = (xs >= seg[0]) & (xs <= seg[-1])
+                ys, xs = ys[keep], xs[keep]
+                if len(xs) < 6:
+                    continue
+                # the cut-off base part lies inside the other shadow: extend the start back through dark pixels (<= 12 m)
+                yr = int(np.median(ys[xs <= xs.min() + 2])); xb = xs.min()
+                ext = 0
+                while ext < int(12.0 / img.pm) and xb - ext - 1 >= 0 and Lr[yr, xb - ext - 1] < 95:
+                    ext += 1
+                if ext:
+                    xs = np.concatenate([xs, np.arange(xb - ext, xb)]); ys = np.concatenate([ys, np.full(ext, yr)])
             length = (xs.max() - xs.min()) * img.pm
             width = len(xs) / max(1, xs.max() - xs.min() + 1) * img.pm
             if length < min_len or width > 3.5 or length > max_m:
@@ -2569,9 +2598,13 @@ def wall_contact(img, s, skip_m=4.0):
     return max(res)
 
 
-def dedupe_streaks(cands, pm):
-    """Same object seen at several angles / in overlapping tiles -> keep the longest."""
-    cands.sort(key=lambda s: -s["length_m"])
+def dedupe_streaks(cands, pm, shaz=None):
+    """Same object seen at several angles / in overlapping tiles -> keep the longest (with shaz: of nearly equal lengths,
+    the one closest to the sun's shadow direction - a short wide shadow reads equally long over a wide fan of angles)."""
+    if shaz is None:
+        cands.sort(key=lambda s: -s["length_m"])
+    else:
+        cands.sort(key=lambda s: -(s["length_m"] - 0.05 * abs(wrap180(s["az"] - shaz))))
     keep = []
     for s in cands:
         sx, sy = s["start"]
@@ -3085,13 +3118,14 @@ def run_mosques(opt, log=print, progress=lambda f: None, stop=lambda: False):
         el_m, shaz_m, src_m = acq.at(la, lo)
         tan_m = math.tan(el_m * D2R)
         cs = find_streak(img, c, r, shaz_m, search, opt["max_shadow_m"] / max(0.3, tan_m / tan) if acq.active else opt["max_shadow_m"],
-                         spread=spread, step=opt.get("az_step", 2), collect=True, min_len=max(4.0, 0.75 * min_h / tan_m), bridge_m=opt.get("bridge_m", 0.0))
+                         spread=spread, step=opt.get("az_step", 2), collect=True, min_len=max(4.0, 0.75 * min_h / tan_m), bridge_m=opt.get("bridge_m", 0.0),
+                         detach=opt.get("detach", True))
         # thin streaks (< 1.3 m) are mostly gaps between buildings, kerbs or fences, not minarets
         cs = [x for x in cs if x["width_m"] >= AUTO_MIN_WIDTH]
         for x in cs:
             x["score"] = x["length_m"] - 0.3 * x["start_dist_m"]
             x["mosque"] = i; x["site"] = (la, lo); x["el"] = el_m; x["el_src"] = src_m
-        cs = dedupe_streaks(cs, img.pm)
+        cs = dedupe_streaks(cs, img.pm, shaz_m)
         cs.sort(key=lambda x: -x["score"])
         if model is not None:                       # learned ranking: look at the 6 longest, keep the best by model score
             cs = cs[:6]
@@ -3367,6 +3401,34 @@ def selftest(folder):
         ok = ok and good
     except Exception as ex:
         print("Google Earth test FAILED:", ex); traceback.print_exc(); ok = False
+    # minaret whose shadow starts inside the mosque's own shadow (one dark blob with it): found and measured from the base
+    try:
+        W2 = 600
+        im2 = np.clip(np.full((3, W2, W2), 175, np.uint8) + np.random.default_rng(2).normal(0, 6, (3, W2, W2)), 0, 255).astype(np.uint8)
+        sh2, el2, h2 = 330.0, 40.0, 22.0
+        dx, dy = math.sin(sh2 * D2R), -math.cos(sh2 * D2R)
+        c2, r2 = 300, 330
+        poly = np.array([[c2 - 40, r2 + 10], [c2 + 30, r2 + 10], [c2 + 30 + dx * 20, r2 + 10 + dy * 20], [c2 - 40 + dx * 20, r2 + 10 + dy * 20]], np.int32)
+        L2 = h2 / math.tan(el2 * D2R) / 0.5
+        for b_ in range(3):
+            cv2.fillPoly(im2[b_], [poly], 40)                                   # the mosque's wide shadow
+            cv2.rectangle(im2[b_], (c2 - 40, r2 + 11), (c2 + 30, r2 + 60), 235, -1)   # the mosque roof; minaret at its edge
+            cv2.line(im2[b_], (c2, r2 + 10), (int(round(c2 + dx * (L2 - 3))), int(round(r2 + 10 + dy * (L2 - 3)))), 40, 6)
+        t2 = os.path.join(folder, "selftest_attached.tif")
+        with rasterio.open(t2, "w", driver="GTiff", width=W2, height=W2, count=3, dtype="uint8", crs="EPSG:32638",
+                           transform=from_origin(x0, y0, 0.5, 0.5)) as d:
+            d.write(im2)
+        mlo, mla = warp_transform("EPSG:32638", "EPSG:4326", [x0 + (c2 - 5) * 0.5], [y0 - (r2 + 35) * 0.5])
+        mcsv = os.path.join(folder, "selftest_attached_mosque.csv")
+        open(mcsv, "w").write(f"name,lat,lon\nM,{mla[0]},{mlo[0]}\n")
+        rws = run_mosques(dict(image=t2, mosques=mcsv, out_dir=os.path.join(folder, "selftest_attached"), max_shadow_m=80, sun_elev=el2,
+                               shadow_az=sh2, min_height=10, use_model=False), log=lambda *a: None)
+        hh = max([r["height_m"] for r in rws] or [0])
+        good = abs(hh - h2) <= 3.0
+        print(f"Minaret shadow starting inside the mosque's shadow: {hh} m (true {h2} m)", "OK" if good else "FAILED")
+        ok = ok and good
+    except Exception as ex:
+        print("Attached-shadow test FAILED:", ex); traceback.print_exc(); ok = False
     # known structures (OpenStreetMap-style list): only the listed objects are measured
     try:
         import gzip
