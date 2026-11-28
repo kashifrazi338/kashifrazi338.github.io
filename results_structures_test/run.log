@@ -2,39 +2,53 @@ Area: lat 24.64285 to 24.70263, lon 46.64213 to 46.72888
 Large area (58 km2): about 12195 tiles to download at level 19 - this can take a while.
 STEP Downloading imagery (58.1 km2)
 Downloading 58.07 km2 from the service (arcgis) at 0.3 m: 29252 x 22059 px ...
-  12% downloaded (78 of 638 blocks, 1715 tiles) - about 4 min left
-  24% downloaded (155 of 638 blocks, 3228 tiles) - about 4 min left
-  37% downloaded (234 of 638 blocks, 4739 tiles) - about 3 min left
-  50% downloaded (320 of 638 blocks, 6375 tiles) - about 3 min left
-  63% downloaded (401 of 638 blocks, 8028 tiles) - about 2 min left
-  76% downloaded (486 of 638 blocks, 9663 tiles) - about 1 min left
-  90% downloaded (573 of 638 blocks, 11314 tiles) - about 1 min left
+  6% downloaded (40 of 638 blocks, 962 tiles) - about 8 min left
+  13% downloaded (83 of 638 blocks, 1830 tiles) - about 7 min left
+  20% downloaded (128 of 638 blocks, 2683 tiles) - about 7 min left
+  27% downloaded (172 of 638 blocks, 3528 tiles) - about 6 min left
+  33% downloaded (213 of 638 blocks, 4371 tiles) - about 6 min left
+  41% downloaded (259 of 638 blocks, 5179 tiles) - about 5 min left
+  47% downloaded (301 of 638 blocks, 6042 tiles) - about 4 min left
+  54% downloaded (343 of 638 blocks, 6885 tiles) - about 4 min left
+  61% downloaded (388 of 638 blocks, 7743 tiles) - about 3 min left
+  68% downloaded (432 of 638 blocks, 8592 tiles) - about 3 min left
+  74% downloaded (474 of 638 blocks, 9451 tiles) - about 2 min left
+  82% downloaded (522 of 638 blocks, 10287 tiles) - about 2 min left
+  89% downloaded (565 of 638 blocks, 11174 tiles) - about 1 min left
+  95% downloaded (607 of 638 blocks, 12030 tiles) - about 1 min left
   100% downloaded (637 of 638 blocks, 12315 tiles) - about 1 min left
 Saved service_image.tif (100% covered).
 Acquisition(s) in this area: 20250923 WV02, 20251208 GE01
-WARNING: the area mixes several acquisitions with different sun angles - heights are only right for the acquisition matching the sun you set. Use smaller areas, one acquisition each.
+The area mixes several acquisitions with different sun angles - the automatic modes give every place the sun of its own acquisition (leave sun elevation and shadow direction blank for this).
 Sun from the service's acquisition date 2025-09-23 (time solved from the shadow direction).
 Image 29252 x 22059 px, 0.30 x 0.30 m per pixel
 41 known structures inside the image (OpenStreetMap): 20 tower, 7 pylon, 6 mast, 5 communication tower, 3 water tower
 Shadow direction detected from 25 image windows: 338 deg
-Several acquisitions in this area - each structure gets the sun of its own acquisition date.
+Several acquisitions in this area - each structure gets the sun of its own acquisition:
+  acquisition 20251208 GE01: 31 sites, sun elevation 38.4 deg, shadow direction 335 deg (satellite pass ~10:21)
+  acquisition 20250923 WV02: 10 sites, sun elevation 64.8 deg, shadow direction 351 deg (satellite pass ~11:30)
 Sun elevation used: 63.43 deg  (from date 2025-09-23 and shadow direction (sun at 11:07 local))
 STEP Measuring 41 structures
-18 structures measured at or above 15 m (9 tower, 3 pylon, 3 communication tower, 2 mast, 1 water tower); 23 below 15 m
-Review page: structure_heights_review.html (18 cards) - open it in a browser, mark Yes/No, press 'Save labels'.
-Done: 18 rows (18 ok). Outputs in out
+19 structures measured at or above 15 m (9 tower, 4 pylon, 3 communication tower, 2 mast, 1 water tower); 22 below 15 m
+Review page: structure_heights_review.html (19 cards) - open it in a browser, mark Yes/No, press 'Save labels'.
+Done: 19 rows (19 ok). Outputs in out
    structure_heights.csv, structure_heights_points.shp, structure_heights_shadow_lines.shp, structure_heights.kml, structure_heights_review.jpg
 Image 29252 x 22059 px, 0.30 x 0.30 m per pixel
 119 mosques inside the image (built-in OpenStreetMap list)
 Shadow direction detected from 30 image windows: 335 deg
 Tip: enter the shadow direction (sun azimuth from the metadata + 180) for faster, cleaner results.
 Sun elevation used: 62.88 deg  (from date 2025-09-23 and shadow direction (sun at 11:01 local))
+Several acquisitions in this area - each mosque gets the sun of its own acquisition:
+  acquisition 20250923 WV02: 14 sites, sun elevation 64.8 deg, shadow direction 351 deg (satellite pass ~11:30)
+  acquisition 20251208 GE01: 105 sites, sun elevation 38.1 deg, shadow direction 334 deg (satellite pass ~10:18)
 Using learned model (32 confirmed / 824 rejected examples, AUC 0.79)
 STEP Searching around 119 mosques
-  50 of 119 mosques searched, 129 candidate shadows
-  100 of 119 mosques searched, 230 candidate shadows
-223 candidate minaret shadows at or above 15 m around 119 mosques (11 likely). Open the review page, mark Yes/No and train: the model learns your imagery.
-203 candidates rated 'unlikely' (walls, kerbs, car rows, building edges) are left out of the results - listed in minaret_scan_heights_unlikely.csv and on the review page.
-Review page: minaret_scan_heights_review.html (223 cards) - open it in a browser, mark Yes/No, press 'Save labels' - then TRAIN with the saved CSV (Add file...) to teach the model.
-Done: 20 rows (11 likely (model), 9 possible (model)). Outputs in out
+  46 of 119 mosques searched - about 1 min left
+  50 of 119 mosques searched, 52 candidate shadows
+  98 of 119 mosques searched - about 1 min left
+  100 of 119 mosques searched, 69 candidate shadows
+68 candidate minaret shadows at or above 15 m around 119 mosques (3 likely). Open the review page, mark Yes/No and train: the model learns your imagery.
+60 candidates rated 'unlikely' (walls, kerbs, car rows, building edges) are left out of the results - listed in minaret_scan_heights_unlikely.csv and on the review page.
+Review page: minaret_scan_heights_review.html (68 cards) - open it in a browser, mark Yes/No, press 'Save labels' - then TRAIN with the saved CSV (Add file...) to teach the model.
+Done: 8 rows (5 possible (model), 3 likely (model)). Outputs in out
    minaret_scan_heights.csv, minaret_scan_heights_points.shp, minaret_scan_heights_shadow_lines.shp, minaret_scan_heights.kml, minaret_scan_heights_review.jpg
