@@ -363,8 +363,24 @@ def detect_shadow_azimuth(img, pix_points, log):
     R0 = 30
     acc = np.zeros((2 * R0 + 1, 2 * R0 + 1))
     used = 0
-    for (c, r) in pix_points[:: max(1, len(pix_points) // 25)]:
-        a, _, _ = img.read(c, r, 400)
+    pts_ = [(int(c), int(r)) for (c, r) in pix_points[:: max(1, len(pix_points) // 25)]]
+    key_ = tuple(pts_)
+    cache_ = getattr(img, "_az_cache", None)
+    if cache_ is None:
+        try:
+            img._az_cache = cache_ = {}
+        except Exception:
+            cache_ = {}
+    if key_ in cache_:
+        if cache_[key_] is not None:
+            log(f"Shadow direction (measured before): {cache_[key_]:.0f} deg")
+        return cache_[key_]
+    hw_ = max(150, int(110 / img.pm))                     # ~110 m around each point is plenty of roofs and shadows
+    if hasattr(img, "prefetch_point"):
+        for c, r in pts_:
+            img.prefetch_point(c, r, hw_)
+    for (c, r) in pts_:
+        a, _, _ = img.read(c, r, hw_)
         if a is None:
             continue
         L = a.mean(0)
@@ -376,6 +392,7 @@ def detect_shadow_azimuth(img, pix_points, log):
         acc += C / (np.abs(C).max() + 1e-9)
         used += 1
     if used == 0:
+        cache_[key_] = None
         return None
     best = None
     for az in np.arange(0, 360, 1.0):
@@ -388,6 +405,7 @@ def detect_shadow_azimuth(img, pix_points, log):
         if best is None or v > best[0]:
             best = (v, az)
     log(f"Shadow direction detected from {used} image windows: {best[1]:.0f} deg")
+    cache_[key_] = best[1]
     return best[1]
 
 
@@ -417,11 +435,19 @@ def find_streak(img, col, row, shaz, search_m, max_m, spread=25, step=2, dist_we
             dark = np.where((closed > 0) & (dark == 0) & ~(Lr < 95), 0, closed).astype(np.uint8)
         n, lab, st, _ = cv2.connectedComponentsWithStats(dark, connectivity=8)
         inv = cv2.invertAffineTransform(M)
-        for i in range(1, n):
+        # cheap vectorised rejects from the bounding boxes (same tests as below) - thousands of specks per angle
+        sx, sy, sw, sh, sa = (st[1:, j].astype(np.float64) for j in range(5))
+        tall_v = (sh - 1) * img.pm > np.maximum(3.5, 0.15 * (sw - 1) * img.pm)
+        okv = (sa >= 6) & ((sw - 1) * img.pm >= min_len)
+        if not detach:
+            okv &= ~tall_v
+        ext_px = (12.0 / img.pm) * tall_v                 # a detached start can move back up to 12 m
+        dxl = np.maximum(0.0, np.maximum((sx - ext_px) - half, half - (sx + sw)))
+        dyl = np.maximum(0.0, np.maximum(sy - half, half - (sy + sh)))
+        okv &= np.hypot(dxl, dyl) * img.pm <= search_m + 0.5
+        for i in (np.nonzero(okv)[0] + 1):
             bx, by, bw, bh, area = st[i]
-            tall = (bh - 1) * img.pm > max(3.5, 0.15 * (bw - 1) * img.pm)
-            if area < 6 or (bw - 1) * img.pm < min_len or (tall and not detach):
-                continue                                  # cheap reject from the bounding box (same tests as below)
+            tall = bool(tall_v[i - 1])
             ys, xs = np.nonzero(lab[by:by + bh, bx:bx + bw] == i)
             ys = ys + by; xs = xs + bx
             if len(xs) < 6:
@@ -1903,7 +1929,7 @@ class SecondImage:
             # 'Map data not yet available' / blank tiles: almost uniform light grey or empty
             if tile is None:
                 return True
-            g = tile.mean(2)
+            g = tile[::4, ::4].mean(2)
             return float((np.abs(g - np.median(g)) < 6).mean()) > 0.85
 
         for Z in range(self.zoom, max(14, self.zoom - 4) - 1, -1):
@@ -1993,7 +2019,7 @@ class _ServiceDS:
         self.crs = rasterio.crs.CRS.from_epsg(4326); self.res = (T.a, -T.e); self.count = 3; self.dtypes = ("uint8",) * 3
         self.bounds = rasterio.coords.BoundingBox(T.c, T.f + H * T.e, T.c + W * T.a, T.f)
         self._blocks = OrderedDict(); self._lock = threading.Lock(); self.max_blocks = max_blocks
-        self._pool = ThreadPoolExecutor(max_workers=4)
+        self._pool = ThreadPoolExecutor(max_workers=6)
         self.n_fetched = 0
 
     def index(self, x, y):
@@ -3045,7 +3071,14 @@ class AcquisitionSun:
 
     def __init__(self, opt, img, default, log=print):
         self.opt, self.img, self.default, self.log = opt, img, default, log
-        self.src = None; self.cache = {}; self.by_date = {}
+        self.src = None; self.by_date = {}
+        self.cache = getattr(img, "_acq_dates", None)
+        if self.cache is None:
+            self.cache = {}
+            try:
+                img._acq_dates = self.cache                   # dates looked up once per image, shared by the steps
+            except Exception:
+                pass
         if opt.get("_service_url") and len(opt.get("_dates") or []) > 1 and opt.get("sun_elev") is None and opt.get("shadow_az") is None:
             try:
                 self.src = SecondImage(opt["_service_url"], opt.get("out_dir"), log=lambda *a: None)
@@ -3077,7 +3110,17 @@ class AcquisitionSun:
         groups = {}
         for la, lo, c, r in sites:
             groups.setdefault(self.date_at(la, lo), []).append((la, lo, c, r))
+        shared = getattr(self.img, "_acq_sun", None)
+        if shared is None:
+            try:
+                self.img._acq_sun = shared = {}
+            except Exception:
+                shared = {}
         for d_, g in groups.items():
+            if d_ in shared:                          # measured in an earlier step on the same image
+                self.by_date[d_] = shared[d_]
+                self.log(f"  acquisition {d_}: {len(g)} sites, sun elevation {shared[d_][0]:.1f} deg, shadow direction {shared[d_][1]:.0f} deg")
+                continue
             m_ = re.match(r"(\d{4})(\d{2})(\d{2})", d_ or "")
             if not m_:
                 continue
@@ -3086,7 +3129,7 @@ class AcquisitionSun:
             la_ = float(np.mean([x[0] for x in g])); lo_ = float(np.mean([x[1] for x in g]))
             day = dt.date(int(m_.group(1)), int(m_.group(2)), int(m_.group(3)))
             e_, sa, tl, _ = sun_for_acquisition(day, round(lo_ / 15.0), la_, lo_, az_ if az_ is not None else self.default[1])
-            self.by_date[d_] = (e_, sa, f"acquisition {d_} ~{tl}, sun {e_:.1f} deg, shadow dir {sa:.0f}")
+            self.by_date[d_] = shared[d_] = (e_, sa, f"acquisition {d_} ~{tl}, sun {e_:.1f} deg, shadow dir {sa:.0f}")
             self.log(f"  acquisition {d_}: {len(g)} sites, sun elevation {e_:.1f} deg, shadow direction {sa:.0f} deg (satellite pass ~{tl})")
 
     def at(self, la, lo):
