@@ -24,37 +24,39 @@ Several acquisitions in this area - each mosque gets the sun of its own acquisit
   acquisition 20251208 GE01: 105 sites, sun elevation 38.1 deg, shadow direction 334 deg
 Using learned model (32 confirmed / 824 rejected examples, AUC 0.79)
 STEP Searching around 119 mosques
-  16 of 119 mosques searched - about 4 min left
-  35 of 119 mosques searched - about 3 min left
-  50 of 119 mosques searched, 123 candidate shadows
-  54 of 119 mosques searched - about 2 min left
-  73 of 119 mosques searched - about 2 min left
-  94 of 119 mosques searched - about 1 min left
-  100 of 119 mosques searched, 211 candidate shadows
-  118 of 119 mosques searched - about 1 min left
-220 candidate minaret shadows at or above 10 m around 119 mosques (15 likely). Open the review page, mark Yes/No and train: the model learns your imagery.
-189 candidates rated 'unlikely' (walls, kerbs, car rows, building edges) are left out of the results - listed in minaret_scan_heights_unlikely.csv and on the review page.
-Review page: minaret_scan_heights_review.html (220 cards) - open it in a browser, mark Yes/No, press 'Save labels' - then TRAIN with the saved CSV (Add file...) to teach the model.
+  11 of 119 mosques searched - about 6 min left
+  22 of 119 mosques searched - about 5 min left
+  37 of 119 mosques searched - about 4 min left
+  50 of 119 mosques searched, 148 candidate shadows
+  50 of 119 mosques searched - about 3 min left
+  63 of 119 mosques searched - about 3 min left
+  79 of 119 mosques searched - about 2 min left
+  96 of 119 mosques searched - about 1 min left
+  100 of 119 mosques searched, 246 candidate shadows
+Pick page: minaret_scan_heights_pick_review.html - one card per mosque with its best shadows numbered 1-4: press the number of the real minaret (0 = none), Save picks, then TRAIN with the saved file. The picks become the confirmed results.
+251 candidate minaret shadows at or above 10 m around 119 mosques (15 likely). Open the review page, mark Yes/No and train: the model learns your imagery.
+220 candidates rated 'unlikely' (walls, kerbs, car rows, building edges) are left out of the results - listed in minaret_scan_heights_unlikely.csv and on the review page.
+Review page: minaret_scan_heights_review.html (251 cards) - open it in a browser, mark Yes/No, press 'Save labels' - then TRAIN with the saved CSV (Add file...) to teach the model.
 Done: 31 rows (16 possible (model), 15 likely (model)). Outputs in out
    minaret_scan_heights.csv, minaret_scan_heights_points.shp, minaret_scan_heights_shadow_lines.shp, minaret_scan_heights.kml, minaret_scan_heights_review.jpg
 	Command being timed: "python shadow_height_batch.py --structures-auto --image https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer --area area.csv --out out --min-height 10"
-	User time (seconds): 339.14
-	System time (seconds): 34.89
-	Percent of CPU this job got: 149%
-	Elapsed (wall clock) time (h:mm:ss or m:ss): 4:09.84
+	User time (seconds): 316.48
+	System time (seconds): 21.36
+	Percent of CPU this job got: 107%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 5:15.50
 	Average shared text size (kbytes): 0
 	Average unshared data size (kbytes): 0
 	Average stack size (kbytes): 0
 	Average total size (kbytes): 0
-	Maximum resident set size (kbytes): 987436
+	Maximum resident set size (kbytes): 1025688
 	Average resident set size (kbytes): 0
 	Major (requiring I/O) page faults: 8
-	Minor (reclaiming a frame) page faults: 793933
-	Voluntary context switches: 671189
-	Involuntary context switches: 903625
+	Minor (reclaiming a frame) page faults: 802813
+	Voluntary context switches: 711747
+	Involuntary context switches: 1362061
 	Swaps: 0
-	File system inputs: 3240
-	File system outputs: 21904
+	File system inputs: 2952
+	File system outputs: 40784
 	Socket messages sent: 0
 	Socket messages received: 0
 	Signals delivered: 0
