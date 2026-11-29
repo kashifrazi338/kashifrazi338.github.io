@@ -78,7 +78,7 @@ Trained on 41 confirmed / 827 rejected examples; cross-validated AUC 0.87 (l2=0.
 Training report: exe_test\training_report.html - shows what the model still gets wrong among your reviews (open it in a browser).
 Model saved: exe_test\selftest_model_old.npz  (6 new examples). Automatic modes use it from now on. Share it with colleagues by copying shadow_model.npz next to their ShadowHeightBatch.exe.
 Earlier training data: 41 confirmed / 827 rejected (shadow_training_data.npz)
-  C:\Users\RUNNER~1\AppData\Local\Temp\shb_labels_oib8ocb0\my_labels.csv: 3 confirmed, 3 rejected used (labels file)
+  C:\Users\RUNNER~1\AppData\Local\Temp\shb_labels_i4e_xos5\my_labels.csv: 3 confirmed, 3 rejected used (labels file)
 Expected (cross-validated): 'likely' keeps 50% of the real objects you confirmed and 22% of the candidates you rejected; 'possible' adds up to 68% / 39%; everything else is hidden as 'unlikely'.
   The model still confuses real objects with look-alikes (mostly shadow strips along building walls). Reviewing more candidates - 100+ Yes and 100+ No from your own imagery - is what improves it. See the training report.
 Trained on 44 confirmed / 830 rejected examples; cross-validated AUC 0.84 (l2=0.3), 0.83 (l2=0.1), 0.78 (l2=0.03), 0.72 (l2=0.01); using l2=0.3
@@ -86,7 +86,7 @@ Training report: exe_test\training_report.html - shows what the model still gets
 Model saved: exe_test\selftest_model_new.npz  (6 new examples). Automatic modes use it from now on. Share it with colleagues by copying shadow_model.npz next to their ShadowHeightBatch.exe.
 my_labels.csv is a labels file from the review page, not a mosque list - learning from it first (next time use TRAIN with it), then searching the built-in mosque list.
 Earlier training data: 44 confirmed / 830 rejected (shadow_training_data.npz)
-  C:\Users\RUNNER~1\AppData\Local\Temp\shb_labels_oib8ocb0\my_labels.csv: 3 confirmed, 3 rejected used (labels file)
+  C:\Users\RUNNER~1\AppData\Local\Temp\shb_labels_i4e_xos5\my_labels.csv: 3 confirmed, 3 rejected used (labels file)
 Expected (cross-validated): 'likely' keeps 50% of the real objects you confirmed and 22% of the candidates you rejected; 'possible' adds up to 68% / 39%; everything else is hidden as 'unlikely'.
   The model still confuses real objects with look-alikes (mostly shadow strips along building walls). Reviewing more candidates - 100+ Yes and 100+ No from your own imagery - is what improves it. See the training report.
 Trained on 44 confirmed / 830 rejected examples; cross-validated AUC 0.84 (l2=0.3), 0.83 (l2=0.1), 0.78 (l2=0.03), 0.72 (l2=0.01); using l2=0.3
