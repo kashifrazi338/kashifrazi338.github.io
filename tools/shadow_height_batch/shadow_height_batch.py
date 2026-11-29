@@ -1983,9 +1983,28 @@ def _arcgis_token_for(url):
     return tok
 
 
+def _urllib_get(url, timeout=20):
+    """Fallback without the 'requests' package: urllib (proxy from Windows settings; HTTP Basic sign-in only)."""
+    import urllib.request, urllib.error, base64 as _b64
+    tok = SERVICE_AUTH["token"]
+    u = url + (("&" if "?" in url else "?") + "token=" + tok if tok and "token=" not in url else "")
+    h = {"User-Agent": f"{APP} {VERSION}"}
+    if SERVICE_AUTH["user"]:
+        h["Authorization"] = "Basic " + _b64.b64encode(f"{SERVICE_AUTH['user']}:{SERVICE_AUTH['password'] or ''}".encode()).decode()
+    try:
+        return urllib.request.urlopen(urllib.request.Request(u, headers=h), timeout=timeout).read()
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403):
+            raise PermissionError(f"The service needs a sign-in (HTTP {e.code}, method: {e.headers.get('WWW-Authenticate', 'unknown').split(' ')[0]}).")
+        raise
+
+
 def http_get(url, timeout=20):
     """GET with the service sign-in, Windows proxy settings and the Windows certificate store. Raises with a clear message."""
-    import requests
+    try:
+        import requests  # noqa: F401
+    except ImportError:
+        return _urllib_get(url, timeout)
     s = _session()
     tok = SERVICE_AUTH["token"]
     u = url + (("&" if "?" in url else "?") + "token=" + tok if tok and "token=" not in url else "")

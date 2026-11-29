@@ -73,7 +73,7 @@ jobs:
           (certutil -hashfile pkg/ShadowHeightBatch/ShadowHeightBatch.exe SHA256 | sed -n 2p) > results_tool/ShadowHeightBatch_v3_9_6_exe_sha256.txt
           cp exe_test.log results_tool/; cp gui_run.png results_tool/ || true
           ls -la results_tool/
-          if [ $(stat -c %s results_tool/ShadowHeightBatch_v3_9_6.zip) -gt 95000000 ]; then mv results_tool/ShadowHeightBatch_v3_9_6.zip pkg_big.zip; echo "zip too big for git - artifact only"; fi
+          if [ $(stat -c %s results_tool/ShadowHeightBatch_v3_9_6.zip) -gt 95000000 ]; then (cd results_tool && split -b 90m ShadowHeightBatch_v3_9_6.zip ShadowHeightBatch_v3_9_6.zip.part_ && cp ShadowHeightBatch_v3_9_6.zip ../pkg_big.zip && rm ShadowHeightBatch_v3_9_6.zip); echo "zip split into parts for git"; fi
           git config user.name "github-actions"; git config user.email "actions@github.com"
           git add results_tool
           git commit -m "Shadow height batch tool build ${{ github.run_id }} [skip ci]"
