@@ -62,6 +62,16 @@ In dense blocks, narrow gaps between buildings still look like minaret shadows, 
 About 200-300 labelled examples from your own imagery should improve it clearly.
 Shadows that fall into a dark courtyard or onto another building's shadow cannot be seen - those minarets are missed.
 
+NEW IN 3.9.5 - NO MORE DOWNLOADING THE WHOLE AREA, 2.5x FASTER
+- With an imagery service (World Imagery etc.) nothing is downloaded up front and nothing is saved: the program reads
+  only the places the mode looks at (around each mosque / structure / point; the whole area only in scan mode), keeps
+  them in memory while it works and frees them at the end. No service_image.tif, no point_windows folder.
+  Tick "also save the imagery as a GeoTIFF" only if you want the picture.
+- Faster: imagery for the next sites is fetched while the current one is measured; the streak search is about 5x
+  faster; shadow direction and acquisition dates are measured once and shared between steps.
+  LimitArea4 (58 km2, 41 structures + 119 mosques): 10 min 19 s -> 4 min 10 s, same results.
+- Points mode with a service: windows fetched 4 at a time into a temporary folder that is deleted at the end.
+
 NEW IN 3.9.4 - MINARET SHADOWS THAT START INSIDE THE MOSQUE'S SHADOW
 - From your MNR-0006 mark: the minaret's shadow begins inside the mosque's own shadow, so shadow and mosque shadow were
   one dark blob and the blob was thrown away as "too wide". Now the straight minaret band is cut out of such a blob,

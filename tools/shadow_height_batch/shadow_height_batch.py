@@ -65,13 +65,15 @@ warnings.filterwarnings("ignore", message=".*no geotransform.*")
 import numpy as np
 import cv2
 import rasterio
+import rasterio.crs
+import rasterio.coords
 from rasterio.windows import Window
 from rasterio.warp import transform as warp_transform
 import shapefile
 from PIL import Image, ImageDraw, ImageFont
 
 APP = "Shadow Height Batch"
-VERSION = "3.9.4"
+VERSION = "3.9.5"
 D2R, R2D = math.pi / 180.0, 180.0 / math.pi
 FT = 3.28084
 # automatic modes: minaret / mast shadows are 1.4-2.5 m wide; gaps between buildings and kerb lines are thinner
@@ -361,8 +363,25 @@ def detect_shadow_azimuth(img, pix_points, log):
     R0 = 30
     acc = np.zeros((2 * R0 + 1, 2 * R0 + 1))
     used = 0
-    for (c, r) in pix_points[:: max(1, len(pix_points) // 25)]:
-        a, _, _ = img.read(c, r, 400)
+    pts_ = [(int(c), int(r)) for (c, r) in pix_points[:: max(1, len(pix_points) // 25)]]
+    key_ = tuple(pts_)
+    cache_ = getattr(img, "_az_cache", None)
+    if cache_ is None:
+        try:
+            img._az_cache = cache_ = {}
+        except Exception:
+            cache_ = {}
+    if key_ in cache_:
+        if cache_[key_] is not None:
+            log(f"Shadow direction (measured before): {cache_[key_]:.0f} deg")
+        return cache_[key_]
+    # service imagery is fetched over the network: ~120 m around each point (plenty of roofs) instead of 400 px
+    hw_ = max(250, int(120 / img.pm)) if hasattr(img, "prefetch_point") else 400
+    if hasattr(img, "prefetch_point"):
+        for c, r in pts_:
+            img.prefetch_point(c, r, hw_)
+    for (c, r) in pts_:
+        a, _, _ = img.read(c, r, hw_)
         if a is None:
             continue
         L = a.mean(0)
@@ -374,6 +393,7 @@ def detect_shadow_azimuth(img, pix_points, log):
         acc += C / (np.abs(C).max() + 1e-9)
         used += 1
     if used == 0:
+        cache_[key_] = None
         return None
     best = None
     for az in np.arange(0, 360, 1.0):
@@ -386,6 +406,7 @@ def detect_shadow_azimuth(img, pix_points, log):
         if best is None or v > best[0]:
             best = (v, az)
     log(f"Shadow direction detected from {used} image windows: {best[1]:.0f} deg")
+    cache_[key_] = best[1]
     return best[1]
 
 
@@ -415,11 +436,19 @@ def find_streak(img, col, row, shaz, search_m, max_m, spread=25, step=2, dist_we
             dark = np.where((closed > 0) & (dark == 0) & ~(Lr < 95), 0, closed).astype(np.uint8)
         n, lab, st, _ = cv2.connectedComponentsWithStats(dark, connectivity=8)
         inv = cv2.invertAffineTransform(M)
-        for i in range(1, n):
+        # cheap vectorised rejects from the bounding boxes (same tests as below) - thousands of specks per angle
+        sx, sy, sw, sh, sa = (st[1:, j].astype(np.float64) for j in range(5))
+        tall_v = (sh - 1) * img.pm > np.maximum(3.5, 0.15 * (sw - 1) * img.pm)
+        okv = (sa >= 6) & ((sw - 1) * img.pm >= min_len)
+        if not detach:
+            okv &= ~tall_v
+        ext_px = (12.0 / img.pm) * tall_v                 # a detached start can move back up to 12 m
+        dxl = np.maximum(0.0, np.maximum((sx - ext_px) - half, half - (sx + sw)))
+        dyl = np.maximum(0.0, np.maximum(sy - half, half - (sy + sh)))
+        okv &= np.hypot(dxl, dyl) * img.pm <= search_m + 0.5
+        for i in (np.nonzero(okv)[0] + 1):
             bx, by, bw, bh, area = st[i]
-            tall = (bh - 1) * img.pm > max(3.5, 0.15 * (bw - 1) * img.pm)
-            if area < 6 or (bw - 1) * img.pm < min_len or (tall and not detach):
-                continue                                  # cheap reject from the bounding box (same tests as below)
+            tall = bool(tall_v[i - 1])
             ys, xs = np.nonzero(lab[by:by + bh, bx:bx + bw] == i)
             ys = ys + by; xs = xs + bx
             if len(xs) < 6:
@@ -476,7 +505,7 @@ def find_streak(img, col, row, shaz, search_m, max_m, spread=25, step=2, dist_we
 
 # ======================================================================= main batch
 def run_batch(opt, log=print, progress=lambda f: None):
-    img = Img(opt["image"])
+    img = open_image(opt["image"])
     pts = read_points(opt["points"])
     log(f"{len(pts)} points read; image {img.ds.width} x {img.ds.height} px, {img.mx:.2f} x {img.my:.2f} m per pixel")
     dn, de = opt.get("offset_n", 0.0) or 0.0, opt.get("offset_e", 0.0) or 0.0
@@ -953,31 +982,49 @@ def run_points_service(opt, log=print, progress=lambda f: None, stop=lambda: Fal
             rows.append((row, dict(inside=False, streak=None)))
         return _points_service_outputs(rows, [], opt, log)
     src = SecondImage(opt["image"], opt.get("out_dir"), zoom=opt.get("service_zoom", 19), token=opt.get("service_token") or opt.get("second_token"), log=log)
-    keep_dir = os.path.join(opt["out_dir"], "point_windows"); os.makedirs(keep_dir, exist_ok=True)
+    # image windows around the points: fetched 4 at a time, kept in a temporary folder that is deleted at the end
+    # ("keep imagery" keeps them in point_windows)
+    import tempfile, shutil
+    keep_dir = os.path.join(opt["out_dir"], "point_windows") if opt.get("keep_image") else tempfile.mkdtemp(prefix=".shb_win_", dir=opt["out_dir"])
+    os.makedirs(keep_dir, exist_ok=True)
     half_m = max(60.0, opt.get("search_m", 25) + max(opt.get("max_shadow_m", 80), 100) + 20)
-    wins = []
+    wins = [None] * len(pts)
     log("STEP Downloading image windows around the points")
+    from concurrent.futures import ThreadPoolExecutor
+
+    def _get(i):
+        p = pts[i]; wp = None; err = None
+        try:
+            wp = src.window(p["lat"], p["lon"], half_m)
+        except Exception as ex:
+            err = ex
+        zoom = getattr(src, "last_zoom", None) if wp else None
+        if wp:
+            dst = os.path.join(keep_dir, f"{i:05d}_{re.sub(r'[^A-Za-z0-9_-]', '_', str(p['name']))[:40]}.tif")
+            os.replace(wp, dst); wp = dst
+        return i, wp, zoom, (src.date(p["lat"], p["lon"]) if wp else ""), err
     try:
-        for i, p in enumerate(pts):
-            if stop():
-                raise ValueError("Stopped by user.")
-            progress(0.5 * i / len(pts))
-            wp = None
-            try:
-                wp = src.window(p["lat"], p["lon"], half_m)
-            except Exception as ex:
-                if i == 0:
-                    log("  fetch failed: " + str(ex))
-            if wp:
-                dst = os.path.join(keep_dir, f"{re.sub(r'[^A-Za-z0-9_-]', '_', str(p['name']))}.tif")
-                os.replace(wp, dst); wp = dst
-            p["_zoom"] = getattr(src, "last_zoom", None) if wp else None
-            wins.append((p, wp, src.date(p["lat"], p["lon"]) if wp else ""))
-            if (i + 1) % 25 == 0 or i + 1 == len(pts):
-                log(f"  {i + 1} of {len(pts)} windows downloaded")
+        done_n = 0
+        with ThreadPoolExecutor(max_workers=4) as ex_:
+            futs = [ex_.submit(_get, i) for i in range(len(pts))]
+            for f in futs:
+                if stop():
+                    for g in futs:
+                        g.cancel()
+                    raise ValueError("Stopped by user.")
+                i, wp, zoom, d_, err = f.result()
+                if err is not None and done_n == 0:
+                    log("  fetch failed: " + str(err))
+                pts[i]["_zoom"] = zoom
+                wins[i] = (pts[i], wp, d_)
+                done_n += 1
+                progress(0.5 * done_n / len(pts))
+                if done_n % 25 == 0 or done_n == len(pts):
+                    log(f"  {done_n} of {len(pts)} windows downloaded")
     finally:
         src.close()
     groups = {}
+    opened_ = []
     for p, wp, d in wins:
         if wp:
             groups.setdefault((d, round(p["lat"] / 0.1), round(p["lon"] / 0.1)), []).append((p, wp, d))
@@ -989,6 +1036,7 @@ def run_points_service(opt, log=print, progress=lambda f: None, stop=lambda: Fal
         if stop():
             raise ValueError("Stopped by user.")
         imgs = [(p, Img(wp), wp) for p, wp, _ in items]
+        opened_.extend(im for _, im, _ in imgs)
         shaz = opt.get("shadow_az")
         if shaz is None:                                  # shadow direction from up to 5 windows of this acquisition
             azs = [detect_shadow_azimuth(im, [(im.ds.width // 2, im.ds.height // 2)], lambda *a: None) for _, im, _ in imgs[:5]]
@@ -1079,6 +1127,13 @@ def run_points_service(opt, log=print, progress=lambda f: None, stop=lambda: Fal
             if p.get("_ndsm"):
                 r_.update(status="ok - nDSM only (no imagery)", height_m=round(p["_ndsm"]["h"], 1), ndsm_height_m=round(p["_ndsm"]["h"], 1))
             rows.append((r_, dict(inside=False, streak=None)))
+    for im in opened_:
+        try:
+            im.ds.close()
+        except Exception:
+            pass
+    if not opt.get("keep_image"):
+        shutil.rmtree(keep_dir, ignore_errors=True)
     return _points_service_outputs(rows, tiles, opt, log)
 
 
@@ -1868,12 +1923,14 @@ class SecondImage:
         my = lambda la: self.R * math.log(math.tan(math.pi / 4 + math.radians(la) / 2))
         if not hasattr(self, "_cache"):
             self._cache = {}
+        if not hasattr(self, "_lock"):
+            self._lock = threading.Lock()
 
         def placeholder(tile):
             # 'Map data not yet available' / blank tiles: almost uniform light grey or empty
             if tile is None:
                 return True
-            g = tile.mean(2)
+            g = tile[::4, ::4].mean(2)
             return float((np.abs(g - np.median(g)) < 6).mean()) > 0.85
 
         for Z in range(self.zoom, max(14, self.zoom - 4) - 1, -1):
@@ -1894,21 +1951,27 @@ class SecondImage:
                     return key, np.array(Image.open(io.BytesIO(self._get(u))).convert("RGB"))[:256, :256]
                 except Exception:
                     return key, None
-            need = [(Z, tx, ty) for ty in range(ty0, ty1 + 1) for tx in range(tx0, tx1 + 1) if (Z, tx, ty) not in self._cache]
+            keys_ = [(Z, tx, ty) for ty in range(ty0, ty1 + 1) for tx in range(tx0, tx1 + 1)]
+            with self._lock:
+                got = {k_: self._cache[k_] for k_ in keys_ if k_ in self._cache}
+            need = [k_ for k_ in keys_ if k_ not in got]
             if need:                                          # tiles in parallel (8 at a time)
                 from concurrent.futures import ThreadPoolExecutor
                 with ThreadPoolExecutor(max_workers=min(8, len(need))) as ex_:
-                    for key, tile_ in ex_.map(_one, need):
+                    res_ = list(ex_.map(_one, need))
+                with self._lock:
+                    for key, tile_ in res_:
+                        got[key] = tile_
                         self._cache[key] = tile_
                         self.n_tiles = getattr(self, "n_tiles", 0) + 1
                         if tile_ is None:
                             self.n_failed = getattr(self, "n_failed", 0) + 1
-                while len(self._cache) > 3000:
-                    self._cache.pop(next(iter(self._cache)))
+                    while len(self._cache) > 900:              # ~180 MB of decoded tiles at most
+                        self._cache.pop(next(iter(self._cache)))
             for ty in range(ty0, ty1 + 1):
                 for tx in range(tx0, tx1 + 1):
                     key = (Z, tx, ty)
-                    tile = self._cache.get(key)
+                    tile = got.get(key)
                     n_all += 1
                     if placeholder(tile):
                         n_ph += 1
@@ -1935,8 +1998,7 @@ class SecondImage:
         out = self.fetch_grid(T, n, n)
         if out.max() <= 0:
             return None
-        self.n += 1
-        p = os.path.join(self.dir, f"w{self.n}.tif")
+        p = os.path.join(self.dir, f"w{threading.get_ident()}_{time.time_ns()}.tif")    # unique also when fetched in parallel
         with rasterio.open(p, "w", driver="GTiff", width=n, height=n, count=3, dtype="uint8", crs="EPSG:4326", transform=T) as d:
             d.write(np.clip(out, 0, 255).astype(np.uint8))
         return p
@@ -1944,6 +2006,113 @@ class SecondImage:
     def close(self):
         import shutil
         shutil.rmtree(self.dir, ignore_errors=True)
+
+
+class _ServiceDS:
+    """Looks like a rasterio dataset over an imagery service (EPSG:4326 grid, ~0.3 m) but nothing is downloaded up front:
+    256 x 256 px blocks are fetched when first read (in parallel, ahead of use) and kept in memory only - no disk use."""
+    B = 256
+
+    def __init__(self, src, T, W, H, max_blocks=600):
+        from collections import OrderedDict
+        from concurrent.futures import ThreadPoolExecutor
+        self.src, self.transform, self.width, self.height = src, T, W, H
+        self.crs = rasterio.crs.CRS.from_epsg(4326); self.res = (T.a, -T.e); self.count = 3; self.dtypes = ("uint8",) * 3
+        self.bounds = rasterio.coords.BoundingBox(T.c, T.f + H * T.e, T.c + W * T.a, T.f)
+        self._blocks = OrderedDict(); self._lock = threading.Lock(); self.max_blocks = max_blocks
+        self._pool = ThreadPoolExecutor(max_workers=6)
+        self.n_fetched = 0
+
+    def index(self, x, y):
+        return int(math.floor((y - self.transform.f) / self.transform.e)), int(math.floor((x - self.transform.c) / self.transform.a))
+
+    def xy(self, row, col):
+        return self.transform.c + (col + 0.5) * self.transform.a, self.transform.f + (row + 0.5) * self.transform.e
+
+    def _fetch(self, bi, bj):
+        T = self.transform; B = self.B
+        Tb = rasterio.Affine(T.a, 0, T.c + bj * B * T.a, 0, T.e, T.f + bi * B * T.e)
+        a = self.src.fetch_grid(Tb, B, B)
+        self.n_fetched += 1
+        return np.clip(a, 0, 255).astype(np.uint8)
+
+    def _future(self, bi, bj):
+        key = (bi, bj)
+        with self._lock:
+            f = self._blocks.get(key)
+            if f is None:
+                f = self._pool.submit(self._fetch, bi, bj); self._blocks[key] = f
+            else:
+                self._blocks.move_to_end(key)
+            while len(self._blocks) > self.max_blocks:
+                k0 = next(iter(self._blocks))
+                if not self._blocks[k0].done():
+                    break
+                self._blocks.pop(k0)
+        return f
+
+    def _range(self, c0, r0, c1, r1):
+        B = self.B
+        return [(bi, bj) for bi in range(max(0, r0) // B, (min(self.height, r1) - 1) // B + 1)
+                for bj in range(max(0, c0) // B, (min(self.width, c1) - 1) // B + 1)]
+
+    def prefetch(self, c0, r0, c1, r1):
+        """Start fetching the blocks of this pixel box in the background."""
+        for bi, bj in self._range(int(c0), int(r0), int(c1), int(r1)):
+            self._future(bi, bj)
+
+    def read(self, bands=(1, 2, 3), window=None, out_shape=None, **kw):
+        if window is None:
+            window = Window(0, 0, self.width, self.height)
+        c0, r0 = int(window.col_off), int(window.row_off); w, h = int(window.width), int(window.height)
+        out = np.zeros((3, h, w), np.uint8)
+        B = self.B
+        for bi, bj in self._range(c0, r0, c0 + w, r0 + h):
+            blk = self._future(bi, bj).result()
+            br0, bc0 = bi * B, bj * B
+            y0, y1 = max(r0, br0), min(r0 + h, br0 + B); x0, x1 = max(c0, bc0), min(c0 + w, bc0 + B)
+            if y1 > y0 and x1 > x0:
+                out[:, y0 - r0:y1 - r0, x0 - c0:x1 - c0] = blk[:, y0 - br0:y1 - br0, x0 - bc0:x1 - bc0]
+        bl = [bands] if isinstance(bands, int) else list(bands)
+        out = out[[b - 1 for b in bl]]
+        if out_shape is not None:
+            out = np.stack([cv2.resize(o, (out_shape[-1], out_shape[-2]), interpolation=cv2.INTER_AREA) for o in out])
+        return out[0] if isinstance(bands, int) else out
+
+    def close(self):
+        self._pool.shutdown(wait=False, cancel_futures=True)
+        self._blocks.clear()
+
+
+class ServiceImg(Img):
+    """Img over an imagery service, read on demand (see _ServiceDS)."""
+
+    def __init__(self, src, la0, lo0, la1, lo1, res_m=0.3, spec=""):
+        k = 111320.0 * math.cos(math.radians((la0 + la1) / 2))
+        W, H = int((lo1 - lo0) * k / res_m) + 1, int((la1 - la0) * 110700.0 / res_m) + 1
+        from rasterio.transform import from_origin
+        T = from_origin(lo0, la1, (lo1 - lo0) / W, (la1 - la0) / H)
+        self.ds = _ServiceDS(src, T, W, H)
+        self.crs = self.ds.crs; self.geographic = True
+        latc = (la0 + la1) / 2
+        self.mx = abs(T.a) * 111320 * math.cos(latc * D2R); self.my = abs(T.e) * 110574
+        self.pm = (self.mx + self.my) / 2; self.bands = (1, 2, 3)
+        self.spec = spec; self.src = src
+
+    def prefetch_point(self, col, row, half):
+        self.ds.prefetch(col - half, row - half, col + half, row + half)
+
+    def close(self):
+        self.ds.close()
+        try:
+            self.src.close()
+        except Exception:
+            pass
+
+
+def open_image(x):
+    """Img for a file path, or the on-demand service image itself."""
+    return x if isinstance(x, Img) else Img(x)
 
 
 def is_service(x):
@@ -1972,6 +2141,32 @@ def extent_for_service(opt):
         opt.get("_log", print)(f"The area file {os.path.basename(src)} holds a point / very small shape ({len(lls)} coordinate(s)) - "
                                f"using a {2 * hw:.0f} x {2 * hh:.0f} m square around it. Use a polygon or 2 corner points for a larger area.")
     return la0, lo0, la1, lo1
+
+
+def open_service_image(opt, log=print):
+    """The processing area of a WMS / WMTS / ArcGIS MapServer as an on-demand image: only the places the chosen mode looks at
+    are fetched (around each mosque / structure / point; the whole area only in scan mode), kept in memory, never saved."""
+    spec = opt["image"].strip()
+    la0, lo0, la1, lo1 = extent_for_service(dict(opt, _log=log))
+    k = 111320.0 * math.cos(math.radians((la0 + la1) / 2))
+    km2 = (lo1 - lo0) * k * (la1 - la0) * 110700.0 / 1e6
+    log(f"Area: lat {la0:.5f} to {la1:.5f}, lon {lo0:.5f} to {lo1:.5f} ({km2:.1f} km2) - imagery is read from the service only where "
+        "needed, in memory (nothing is saved to disk)")
+    src = SecondImage(spec, opt["out_dir"], zoom=opt.get("service_zoom", 19), token=opt.get("service_token") or opt.get("second_token"), log=log)
+    pts_ = [(la1 - fy * (la1 - la0), lo0 + fx * (lo1 - lo0)) for fy in (0.1, 0.3, 0.5, 0.7, 0.9) for fx in (0.1, 0.3, 0.5, 0.7, 0.9)]
+    from concurrent.futures import ThreadPoolExecutor
+    try:
+        with ThreadPoolExecutor(max_workers=8) as ex_:
+            ds_ = list(ex_.map(lambda p: src.date(*p), pts_))
+    except Exception:
+        ds_ = []
+    dates = sorted(set(d for d in ds_ if d))
+    if dates:
+        log("Acquisition(s) in this area: " + ", ".join(dates))
+        if len(dates) > 1:
+            log("The area mixes several acquisitions with different sun angles - the automatic modes give every place the sun "
+                "of its own acquisition (leave sun elevation and shadow direction blank for this).")
+    return ServiceImg(src, la0, lo0, la1, lo1, opt.get("service_res_m", 0.3), spec), dates
 
 
 def download_service_image(opt, log=print, progress=lambda f: None, stop=lambda: False):
@@ -2258,6 +2453,8 @@ def _bbox_for(opt, buf_m=250.0):
 
 def prepare_image(opt, log=print, progress=lambda f: None, stop=lambda: False):
     """If the image is a service URL, download the area and fill the date from the service metadata when the sun is to come from the date."""
+    if isinstance(opt.get("image"), Img):
+        return opt                                    # already prepared (on-demand service image)
     img_ = (opt.get("image") or "").strip().strip('"')
     if img_ and not is_service(img_):
         ext = os.path.splitext(img_)[1].lower()
@@ -2289,7 +2486,10 @@ def prepare_image(opt, log=print, progress=lambda f: None, stop=lambda: False):
     if not is_service(img_):
         return opt
     opt = dict(opt)
-    path, dates = download_service_image(opt, log, progress, stop)
+    if opt.get("keep_image"):
+        path, dates = download_service_image(opt, log, progress, stop)
+    else:
+        path, dates = open_service_image(opt, log)
     opt["image"] = path
     opt["_service_url"] = img_; opt["_dates"] = dates
     opt["area"] = None                      # the downloaded image is exactly the area
@@ -2656,7 +2856,7 @@ def sun_for_scan(opt, img, shaz, dn, de, la_c, lo_c, log):
 
 def run_scan(opt, log=print, progress=lambda f: None, stop=lambda: False):
     """Scan the whole image (or an area) for thin shadows of minarets, towers, masts, poles."""
-    img = Img(opt["image"])
+    img = open_image(opt["image"])
     log(f"Image {img.ds.width} x {img.ds.height} px, {img.mx:.2f} x {img.my:.2f} m per pixel")
     dn, de = opt.get("offset_n", 0.0) or 0.0, opt.get("offset_e", 0.0) or 0.0
     if opt.get("area"):
@@ -2698,6 +2898,9 @@ def run_scan(opt, log=print, progress=lambda f: None, stop=lambda: False):
         if stop():
             raise ValueError("Stopped by user.")
         progress(ti / max(1, len(tiles)))
+        if hasattr(img.ds, "prefetch"):               # the next tiles' imagery downloads while this one is scanned
+            for c2, r2 in tiles[ti:ti + 4]:
+                img.ds.prefetch(c2 - pad, r2 - pad, min(C1, c2 + T) + pad, min(R1, r2 + T) + pad)
         cc0, rr0 = max(0, c - pad), max(0, r - pad)
         cc1, rr1 = min(img.ds.width, min(C1, c + T) + pad), min(img.ds.height, min(R1, r + T) + pad)
         a = img.ds.read(img.bands, window=Window(cc0, rr0, cc1 - cc0, rr1 - rr0)).astype(np.float32)
@@ -2869,7 +3072,14 @@ class AcquisitionSun:
 
     def __init__(self, opt, img, default, log=print):
         self.opt, self.img, self.default, self.log = opt, img, default, log
-        self.src = None; self.cache = {}; self.by_date = {}
+        self.src = None; self.by_date = {}
+        self.cache = getattr(img, "_acq_dates", None)
+        if self.cache is None:
+            self.cache = {}
+            try:
+                img._acq_dates = self.cache                   # dates looked up once per image, shared by the steps
+            except Exception:
+                pass
         if opt.get("_service_url") and len(opt.get("_dates") or []) > 1 and opt.get("sun_elev") is None and opt.get("shadow_az") is None:
             try:
                 self.src = SecondImage(opt["_service_url"], opt.get("out_dir"), log=lambda *a: None)
@@ -2893,10 +3103,25 @@ class AcquisitionSun:
         """sites: list of (lat, lon, col, row). Detects the shadow direction of every acquisition."""
         if not self.active:
             return
+        from concurrent.futures import ThreadPoolExecutor
+        todo = list({(round(la, 3), round(lo, 3)) for la, lo, c, r in sites} - set(self.cache))
+        with ThreadPoolExecutor(max_workers=8) as ex_:                 # acquisition dates in parallel
+            for key, d_ in zip(todo, ex_.map(lambda k: self.src.date(*k), todo)):
+                self.cache[key] = d_ or ""
         groups = {}
         for la, lo, c, r in sites:
             groups.setdefault(self.date_at(la, lo), []).append((la, lo, c, r))
+        shared = getattr(self.img, "_acq_sun", None)
+        if shared is None:
+            try:
+                self.img._acq_sun = shared = {}
+            except Exception:
+                shared = {}
         for d_, g in groups.items():
+            if d_ in shared:                          # measured in an earlier step on the same image
+                self.by_date[d_] = shared[d_]
+                self.log(f"  acquisition {d_}: {len(g)} sites, sun elevation {shared[d_][0]:.1f} deg, shadow direction {shared[d_][1]:.0f} deg")
+                continue
             m_ = re.match(r"(\d{4})(\d{2})(\d{2})", d_ or "")
             if not m_:
                 continue
@@ -2905,7 +3130,7 @@ class AcquisitionSun:
             la_ = float(np.mean([x[0] for x in g])); lo_ = float(np.mean([x[1] for x in g]))
             day = dt.date(int(m_.group(1)), int(m_.group(2)), int(m_.group(3)))
             e_, sa, tl, _ = sun_for_acquisition(day, round(lo_ / 15.0), la_, lo_, az_ if az_ is not None else self.default[1])
-            self.by_date[d_] = (e_, sa, f"acquisition {d_} ~{tl}, sun {e_:.1f} deg, shadow dir {sa:.0f}")
+            self.by_date[d_] = shared[d_] = (e_, sa, f"acquisition {d_} ~{tl}, sun {e_:.1f} deg, shadow dir {sa:.0f}")
             self.log(f"  acquisition {d_}: {len(g)} sites, sun elevation {e_:.1f} deg, shadow direction {sa:.0f} deg (satellite pass ~{tl})")
 
     def at(self, la, lo):
@@ -2922,7 +3147,7 @@ def run_structures(opt, log=print, progress=lambda f: None, stop=lambda: False):
     """Heights of known tall structures - power pylons, masts / towers, water towers and tanks, minarets, chimneys - taken from
     OpenStreetMap (built-in list) or your own file; each one measured from its shadow with the method for its type.
     Nothing else (buildings, trees, walls, cars) is reported."""
-    img = Img(opt["image"])
+    img = open_image(opt["image"])
     log(f"Image {img.ds.width} x {img.ds.height} px, {img.mx:.2f} x {img.my:.2f} m per pixel")
     dn, de = opt.get("offset_n", 0.0) or 0.0, opt.get("offset_e", 0.0) or 0.0
     if opt.get("area"):
@@ -2972,6 +3197,9 @@ def run_structures(opt, log=print, progress=lambda f: None, stop=lambda: False):
         if stop():
             raise ValueError("Stopped by user.")
         progress(i / len(inside))
+        if hasattr(img, "prefetch_point"):
+            for x2, c2, r2 in inside[i:i + 6]:
+                img.prefetch_point(c2, r2, int((max(10.0, min(30.0, x2["radius"] + 8.0)) + 130) / img.pm))
         if i and time.time() - t_log > 30:
             t_log = time.time()
             log(f"  {i} of {len(inside)} structures measured - about {int((t_log - t0) / i * (len(inside) - i) / 60) + 1} min left")
@@ -3057,7 +3285,7 @@ def _labels_in_sites_box(opt, log):
 def run_mosques(opt, log=print, progress=lambda f: None, stop=lambda: False):
     """Automatic minaret search: look for tall thin shadows around every mosque in the image (built-in list or your own)."""
     _labels_in_sites_box(opt, log)
-    img = Img(opt["image"])
+    img = open_image(opt["image"])
     log(f"Image {img.ds.width} x {img.ds.height} px, {img.mx:.2f} x {img.my:.2f} m per pixel")
     dn, de = opt.get("offset_n", 0.0) or 0.0, opt.get("offset_e", 0.0) or 0.0
     src = opt.get("mosques") or builtin_mosques()
@@ -3111,6 +3339,9 @@ def run_mosques(opt, log=print, progress=lambda f: None, stop=lambda: False):
         if stop():
             raise ValueError("Stopped by user.")
         progress(i / len(inside))
+        if hasattr(img, "prefetch_point"):            # fetch the next mosques' imagery while this one is measured
+            for la2, lo2, rad2, c2, r2 in inside[i:i + 6]:
+                img.prefetch_point(c2, r2, int((min(90.0, rad2 + 12.0) + opt["max_shadow_m"] + 10) / img.pm))
         if i and time.time() - t_log > 30:
             t_log = time.time()
             log(f"  {i} of {len(inside)} mosques searched - about {int((t_log - t0) / i * (len(inside) - i) / 60) + 1} min left")
@@ -3401,6 +3632,44 @@ def selftest(folder):
         ok = ok and good
     except Exception as ex:
         print("Google Earth test FAILED:", ex); traceback.print_exc(); ok = False
+    # imagery service read on demand (no download of the whole area, nothing saved): a fake tile service made from the test image
+    try:
+        from rasterio.warp import reproject as _rp, Resampling as _Rs
+        _ds = rasterio.open(tif); _O = math.pi * 6378137.0
+        def _tile(z, x, y):
+            ts = 2 * _O / 2 ** z; Tt = from_origin(x * ts - _O, _O - y * ts, ts / 256, ts / 256)
+            o_ = np.zeros((3, 256, 256), np.uint8)
+            for b_ in range(3):
+                _rp(rasterio.band(_ds, b_ + 1), o_[b_], dst_transform=Tt, dst_crs="EPSG:3857", resampling=_Rs.bilinear)
+            if o_.max() == 0:
+                o_[:] = 200
+            bb = io.BytesIO(); Image.fromarray(np.moveaxis(o_, 0, -1)).save(bb, "JPEG", quality=92); return bb.getvalue()
+        _orig_get = SecondImage._get
+        def _fake_get(self_, u):
+            if "identify" in u:
+                return b'{"results":[{"attributes":{"SRC_DATE2":"20250923","NICE_DESC":"WV02"}}]}'
+            z_, y_, x_ = [int(v) for v in u.split("/tile/")[1].split("/")[:3]]
+            return _tile(z_, x_, y_)
+        SecondImage._get = _fake_get
+        try:
+            sdir2 = os.path.join(folder, "selftest_service"); os.makedirs(sdir2, exist_ok=True)
+            b_ = _ds.bounds
+            alo, ala = warp_transform("EPSG:32638", "EPSG:4326", [b_.left, b_.right], [b_.bottom, b_.top])
+            acsv = os.path.join(sdir2, "area.csv"); open(acsv, "w").write(f"name,lat,lon\nA,{ala[0]},{alo[0]}\nB,{ala[1]},{alo[1]}\n")
+            o_ = prepare_image(dict(image="https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer", area=acsv,
+                                    out_dir=sdir2, mosques=os.path.join(folder, "selftest_mosques.csv"), max_shadow_m=80, min_height=10,
+                                    sun_elev=el, shadow_az=shaz, use_model=False), log=lambda *a: None)
+            rws = run_mosques(o_, log=lambda *a: None)
+            o_["image"].close()
+            hs_ = sorted(round(float(r["height_m"]), 1) for r in rws)
+            good = isinstance(o_["image"], ServiceImg) and len(rws) >= 5 and not os.path.exists(os.path.join(sdir2, "service_image.tif")) \
+                and not [f for f in os.listdir(sdir2) if f.startswith(("shb", ".shb"))]
+            print(f"Imagery service read on demand (no download, no temporary files): {len(rws)} of 6 found, heights {hs_}", "OK" if good else "FAILED")
+            ok = ok and good
+        finally:
+            SecondImage._get = _orig_get
+    except Exception as ex:
+        print("On-demand service test FAILED:", ex); traceback.print_exc(); ok = False
     # minaret whose shadow starts inside the mosque's own shadow (one dark blob with it): found and measured from the base
     try:
         W2 = 600
@@ -3498,6 +3767,7 @@ def gui():
     v = {k: tk.StringVar() for k in ("image", "points", "mosques", "area", "out", "elev", "date", "time", "tz", "az", "search", "maxsh", "minh", "dn", "de", "train",
                                      "second", "token", "elev2", "az2", "geview", "gegsd", "ndsm", "ndsmr")}
     show_unl = tk.BooleanVar(value=False)
+    keep_img = tk.BooleanVar(value=False)
     v["tz"].set("3"); v["search"].set("25"); v["maxsh"].set("80"); v["minh"].set("15"); v["dn"].set("0"); v["de"].set("0"); v["ndsmr"].set("15")
     mode = tk.StringVar(value="known")
     job = tk.StringVar(value="points")
@@ -3584,6 +3854,8 @@ def gui():
         ttk.Label(of, text=lab).grid(row=i // 2, column=(i % 2) * 2, sticky="w", padx=4, pady=2)
         ttk.Entry(of, textvariable=v[k], width=10).grid(row=i // 2, column=(i % 2) * 2 + 1, sticky="w", pady=2)
     ttk.Checkbutton(of, text="Automatic modes: also show candidates rated 'unlikely' (normally walls, kerbs, car rows)", variable=show_unl).grid(row=3, column=0, columnspan=4, sticky="w")
+    ttk.Checkbutton(of, text="Imagery service: also save the imagery as a GeoTIFF in the output folder (slower, uses disk; normally it is only read where needed, in memory)",
+                    variable=keep_img).grid(row=4, column=0, columnspan=4, sticky="w")
     pb = ttk.Progressbar(bot, mode="determinate", maximum=100); pb.pack(side="top", fill="x", pady=(6, 0))
     bf = ttk.Frame(bot); bf.pack(side="top", fill="x", pady=4)
     txt = tk.Text(bot, height=9, wrap="word"); txt.pack(side="top", fill="both", expand=True)
@@ -3634,7 +3906,8 @@ def gui():
                      mosques=v["mosques"].get().strip() or None, area=v["area"].get().strip() or None,
                      second=v["second"].get().strip() or None, second_token=v["token"].get().strip() or None,
                      second_elev=num("elev2"), second_az=num("az2"), ge_view=v["geview"].get().strip() or None, ge_gsd=num("gegsd"),
-                     show_unlikely=show_unl.get(), ndsm=v["ndsm"].get().strip() or None, ndsm_radius=num("ndsmr", 15))
+                     show_unlikely=show_unl.get(), ndsm=v["ndsm"].get().strip() or None, ndsm_radius=num("ndsmr", 15),
+                     keep_image=keep_img.get())
             if j == "points" and o["ndsm"] and not lines_mode and (not o["image"] or is_service(o["image"])):
                 if not o["points"]:
                     raise ValueError("Choose the points file.")
@@ -3738,6 +4011,11 @@ def gui():
             root.after(0, lambda: messagebox.showerror(APP, str(e) + ("\n\nResults written before the error:\n" + made if made else "")
                                                        + f"\n\nFull log: {os.path.join(pstate['out'], 'ShadowHeightBatch_log.txt') if pstate.get('out') else ''}"))
         finally:
+            try:                                      # free the in-memory service imagery
+                if isinstance(o.get("image"), ServiceImg):
+                    o["image"].close()
+            except Exception:
+                pass
             root.after(0, lambda: (run_btn.configure(state="normal"), stop_btn.configure(state="disabled"),
                                status.set(f"finished in {_fmt(time.time() - pstate['run0'])}")))
 
@@ -3823,6 +4101,7 @@ def main():
     ap.add_argument("--ndsm", help="points mode: nDSM raster (DSM - DTM); height = highest cell near each point, shadow = cross-check (image optional)")
     ap.add_argument("--ndsm-radius", type=float, default=15.0, help="nDSM search radius around each point, m (default 15)")
     ap.add_argument("--show-unlikely", action="store_true", help="automatic modes: keep 'unlikely' candidates in the results")
+    ap.add_argument("--keep-image", action="store_true", help="imagery service: also save the area as a GeoTIFF (default: read on demand, in memory)")
     ap.add_argument("--second", help="second view: image file, ArcGIS .../MapServer URL, XYZ/WMTS URL with {z}/{x}/{y}, or WMS URL")
     ap.add_argument("--second-token"); ap.add_argument("--second-zoom", type=int, default=19)
     ap.add_argument("--second-elev", type=float); ap.add_argument("--second-az", type=float)
@@ -3856,7 +4135,7 @@ def main():
         o["date"] = dt.date.fromisoformat(a.date)
         if a.time:
             hh, mm = a.time.split(":")[:2]; o["time"] = dt.time(int(hh), int(mm))
-    o.update(ge_view=a.ge_view, ge_fov=a.ge_fov, ge_gsd=a.ge_gsd, show_unlikely=a.show_unlikely, ndsm=a.ndsm, ndsm_radius=a.ndsm_radius)
+    o.update(ge_view=a.ge_view, ge_fov=a.ge_fov, ge_gsd=a.ge_gsd, show_unlikely=a.show_unlikely, ndsm=a.ndsm, ndsm_radius=a.ndsm_radius, keep_image=a.keep_image)
     if a.points and a.ndsm and not a.image:
         run_points_service(o)
         return
