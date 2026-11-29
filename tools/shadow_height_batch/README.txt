@@ -62,6 +62,16 @@ In dense blocks, narrow gaps between buildings still look like minaret shadows, 
 About 200-300 labelled examples from your own imagery should improve it clearly.
 Shadows that fall into a dark courtyard or onto another building's shadow cannot be seen - those minarets are missed.
 
+NEW IN 3.9.8 - SERVICES WITHOUT IMAGE DATES (WMS, company tile services)
+- The date is now found automatically where possible:
+  1. a date published with the WMS layer (time dimension, or a date in its title / abstract);
+  2. if the service shows the same picture as Esri World Imagery (company services often re-serve Maxar imagery), the
+     program compares 4 patches with World Imagery and, when they match (correlation >= 0.85 at 3 of 4 places), uses
+     World Imagery's acquisition dates - per place, so mixed acquisitions still get their own sun. The log shows the
+     match values.
+- If no date can be found, the program asks for it (date, optional time) instead of stopping, and keeps it in the
+  'Image date' box for the next run.
+
 NEW IN 3.9.7 - "THE SERVICE GIVES NO ACQUISITION DATE" FIXED
 - 3.9.6 changed the network layer (for signed-in services); on PCs whose Windows proxy is written as https://proxy:port
   or whose TLS inspection differs, every request failed, so no acquisition date (and no imagery) came back. Now the

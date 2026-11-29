@@ -87,7 +87,7 @@ import shapefile
 from PIL import Image, ImageDraw, ImageFont
 
 APP = "Shadow Height Batch"
-VERSION = "3.9.7"
+VERSION = "3.9.8"
 D2R, R2D = math.pi / 180.0, 180.0 / math.pi
 FT = 3.28084
 # automatic modes: minaret / mast shadows are 1.4-2.5 m wide; gaps between buildings and kerb lines are thinner
@@ -2208,6 +2208,19 @@ class SecondImage:
                 layers = (leaf or names)[0]
             elif names and layers not in names and self.log:
                 self.log(f"WMS: layer '{layers}' is not in the capabilities (layers offered: {', '.join(names[:12])})")
+            try:                                          # acquisition date published with the layer (time dimension / title)
+                el_ = next((e for e in lays if nm(e) == layers), None)
+                txt_ = ""
+                if el_ is not None:
+                    for c in el_.iter():
+                        if tag(c) in ("Dimension", "Extent") and (c.get("name") or "").lower() == "time":
+                            txt_ += " " + (c.get("default") or "") + " " + (c.text or "")
+                        elif tag(c) in ("Title", "Abstract", "Name"):
+                            txt_ += " " + (c.text or "")
+                m_ = re.search(r"((?:19|20)\d\d)-?(0[1-9]|1[0-2])-?(0[1-9]|[12]\d|3[01])", txt_)
+                self.wms_date = f"{m_.group(1)}{m_.group(2)}{m_.group(3)}" if m_ else None
+            except Exception:
+                self.wms_date = None
             srs_ = set(re.findall(r"<(?:SRS|CRS)>\s*([^<\s]+)\s*</(?:SRS|CRS)>", cap.upper()))
             if srs_ and "EPSG:4326" not in srs_ and ({"EPSG:3857", "EPSG:900913", "EPSG:102100"} & srs_):
                 self._wms_srs = "EPSG:3857"
@@ -2591,6 +2604,24 @@ def open_service_image(opt, log=print):
     except Exception:
         ds_ = []
     dates = sorted(set(d for d in ds_ if d))
+    date_url = spec
+    if not dates and src.kind == "wms":
+        try:
+            src._wms_getmap()
+            if getattr(src, "wms_date", None):
+                dates = [src.wms_date + " (from the WMS layer)"]
+                log(f"Acquisition date published with the WMS layer: {src.wms_date}")
+        except Exception:
+            pass
+    if not dates and src.kind != "arcgis":
+        # many company services re-serve Maxar / Esri imagery: if this image is the same picture as Esri World Imagery here,
+        # World Imagery's metadata gives its acquisition date
+        try:
+            wd, wurl = _dates_if_same_as_world_imagery(src, pts_, log)
+            if wd:
+                dates, date_url = wd, wurl
+        except Exception as ex:
+            log(f"  (comparison with World Imagery failed: {ex})")
     if not dates:
         log("No acquisition date from the service (" + (getattr(src, "date_error", None) or "no answer") + "). "
             "Enter the image date (or the sun elevation) in 'Sun elevation'.")
@@ -2601,7 +2632,50 @@ def open_service_image(opt, log=print):
         if len(dates) > 1:
             log("The area mixes several acquisitions with different sun angles - the automatic modes give every place the sun "
                 "of its own acquisition (leave sun elevation and shadow direction blank for this).")
-    return ServiceImg(src, la0, lo0, la1, lo1, opt.get("service_res_m", 0.3), spec), dates
+    simg = ServiceImg(src, la0, lo0, la1, lo1, opt.get("service_res_m", 0.3), spec)
+    simg.date_url = date_url
+    return simg, dates
+
+
+WORLD_IMAGERY = "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer"
+
+
+def _dates_if_same_as_world_imagery(src, pts, log):
+    """Compare 4 patches of this service with Esri World Imagery (normalised cross-correlation, small shifts allowed).
+    Same picture at 3 of 4 places -> World Imagery's acquisition dates apply. Returns (dates, url) or ([], None)."""
+    from rasterio.transform import from_origin
+    wi = SecondImage(WORLD_IMAGERY, None, log=lambda *a: None)
+    try:
+        sample = [pts[12], pts[6], pts[8], pts[16], pts[18]]
+        scores = []; tried = 0
+        for la, lo in sample:
+            if len(scores) >= 4 or tried >= 5:
+                break
+            tried += 1
+            res = 0.6; n = 260
+            dlo = res / (111320.0 * math.cos(math.radians(la))); dla = res / 110700.0
+            T = from_origin(lo - n / 2 * dlo, la + n / 2 * dla, dlo, dla)
+            a = src.fetch_grid(T, n, n).mean(0); b = wi.fetch_grid(T, n, n).mean(0)
+            if a.std() < 8 or b.std() < 8:
+                continue                                      # blank / outside one of the services
+            m = 30
+            tpl = a[m:n - m, m:n - m].astype(np.float32)
+            r_ = cv2.matchTemplate(b.astype(np.float32), tpl, cv2.TM_CCOEFF_NORMED)
+            scores.append(float(r_.max()))
+        if not scores:
+            return [], None
+        same = sum(1 for v in scores if v >= 0.85)         # same picture (another acquisition of the place scores lower)
+        log(f"Compared with Esri World Imagery at {len(scores)} places: match " + ", ".join(f"{v:.2f}" for v in scores))
+        if same >= max(2, int(0.75 * len(scores) + 0.5)):
+            ds_ = sorted(set(d for d in (wi.date(la, lo) for la, lo in pts) if d))
+            if ds_:
+                log("Same picture as World Imagery - using its acquisition date(s): " + ", ".join(ds_))
+                return ds_, WORLD_IMAGERY
+        else:
+            log("Not the same picture as World Imagery - its dates cannot be used.")
+        return [], None
+    finally:
+        wi.close()
 
 
 def download_service_image(opt, log=print, progress=lambda f: None, stop=lambda: False):
@@ -2926,7 +3000,7 @@ def prepare_image(opt, log=print, progress=lambda f: None, stop=lambda: False):
     else:
         path, dates = open_service_image(opt, log)
     opt["image"] = path
-    opt["_service_url"] = img_; opt["_dates"] = dates
+    opt["_service_url"] = getattr(path, "date_url", None) or img_; opt["_dates"] = dates
     opt["area"] = None                      # the downloaded image is exactly the area
     if opt.get("sun_elev") is None and opt.get("date") is None and not opt.get("known_ok") and dates:
         m_ = re.match(r"(\d{4})(\d{2})(\d{2})", dates[0])
@@ -4091,6 +4165,9 @@ def selftest(folder):
         def _fake_get(self_, u):
             if "identify" in u:
                 return b'{"results":[{"attributes":{"SRC_DATE2":"20250923","NICE_DESC":"WV02"}}]}'
+            if "/xyz/" in u:                              # the same imagery re-served as XYZ tiles (no dates of its own)
+                z_, x_, y_ = [int(v) for v in re.findall(r"/xyz/(\d+)/(\d+)/(\d+)", u)[0]]
+                return _tile(z_, x_, y_)
             z_, y_, x_ = [int(v) for v in u.split("/tile/")[1].split("/")[:3]]
             return _tile(z_, x_, y_)
         SecondImage._get = _fake_get
@@ -4104,6 +4181,12 @@ def selftest(folder):
                                     sun_elev=el, shadow_az=shaz, use_model=False), log=lambda *a: None)
             rws = run_mosques(o_, log=lambda *a: None)
             o_["image"].close()
+            o2_ = prepare_image(dict(image="https://example.local/xyz/{z}/{x}/{y}.jpg", area=acsv, out_dir=sdir2, max_shadow_m=80),
+                                log=lambda *a: None)
+            o2_["image"].close()
+            date_ok = o2_.get("date") == dt.date(2025, 9, 23)
+            print("Service without dates, same picture as World Imagery -> its date:", o2_.get("date"), "OK" if date_ok else "FAILED")
+            ok = ok and date_ok
             hs_ = sorted(round(float(r["height_m"]), 1) for r in rws)
             good = isinstance(o_["image"], ServiceImg) and len(rws) >= 5 and not os.path.exists(os.path.join(sdir2, "service_image.tif")) \
                 and not [f for f in os.listdir(sdir2) if f.startswith(("shb", ".shb"))]
@@ -4507,6 +4590,23 @@ def gui():
                 root.after(0, lambda: messagebox.showinfo(APP, "Finished. Results in:\n" + out))
                 return
             o = prepare_image(o, log=log, progress=prog, stop=stop)
+            if o.get("sun_elev") is None and o.get("date") is None and not o.get("use_known", True):
+                # ask for the image date now instead of stopping (the answer is kept in the 'Image date' box)
+                ev_, ans_ = threading.Event(), {}
+                def _ask():
+                    from tkinter import simpledialog
+                    ans_["v"] = simpledialog.askstring(APP, "This imagery service does not give the image date.\n\n"
+                                                       "Image date (YYYY-MM-DD), optionally with the time (HH:MM), e.g.\n2025-12-08 10:35",
+                                                       parent=root)
+                    ev_.set()
+                root.after(0, _ask); ev_.wait()
+                m_ = re.match(r"\s*(\d{4}-\d{2}-\d{2})(?:[ T]+(\d{1,2}):(\d{2}))?", ans_.get("v") or "")
+                if m_:
+                    o["date"] = dt.date.fromisoformat(m_.group(1))
+                    if m_.group(2):
+                        o["time"] = dt.time(int(m_.group(2)), int(m_.group(3)))
+                    root.after(0, lambda: (mode.set("date"), v["date"].set(m_.group(1)), v["time"].set(f"{m_.group(2)}:{m_.group(3)}" if m_.group(2) else "")))
+                    log(f"Image date entered: {o['date']}" + (f" {o['time']}" if o.get("time") else " (time solved from the shadow direction)"))
             if o.get("sun_elev") is None and o.get("date") is None and not o.get("use_known", True):
                 raise ValueError("The service gave no acquisition date here (the reason is in the log above). Choose 'Image date' "
                                  "and enter the date of the imagery (YYYY-MM-DD; time optional), or 'Sun elevation from metadata', and run again.")
