@@ -62,6 +62,23 @@ In dense blocks, narrow gaps between buildings still look like minaret shadows, 
 About 200-300 labelled examples from your own imagery should improve it clearly.
 Shadows that fall into a dark courtyard or onto another building's shadow cannot be seen - those minarets are missed.
 
+NEW IN 3.9.6 - PICK PAGE, PROTECTED SERVICES, NO EMPTY SHAPEFILES, FOLDER BUILD
+- Minarets: a new "pick page" (<name>_pick_review.html). One card per mosque shows its best shadows numbered 1-4 in
+  colour; press the number of the real minaret shadow (0 = none). 'Save picks', then TRAIN with the saved
+  <name>_picks.csv: the picked shadows are written as the confirmed results (<name>_picks_confirmed.csv / _points.shp /
+  _shadow_lines.shp / .kml) and the model learns from every pick. About one key press per mosque.
+- Shapefiles are never empty without a reason: when no candidate reaches 'possible', the best candidate of each site is
+  kept as 'low confidence'. Every candidate with its rating is also in <name>_all_candidates_points.shp.
+- Protected WMS / WMTS / ArcGIS services (the ones that open in ArcGIS Pro after you sign in): enter the same user and
+  password, or tick "use my Windows login" (company servers with Windows / Kerberos sign-in - used automatically when the
+  server asks for it), or paste a token. "Test connection" checks the URL and says exactly what is wrong (sign-in,
+  certificate, proxy, layer). Windows proxy settings and the Windows certificate store are used, as in ArcGIS Pro.
+  ArcGIS Server WMS URLs (.../MapServer/WMSServer?...) are now recognised as WMS.
+  Command line: --user NAME --password PW | --windows-auth ; --test-service URL
+- Antivirus: the program now comes as a folder (ShadowHeightBatch\ShadowHeightBatch.exe plus its DLLs) instead of one
+  self-extracting exe - self-extracting packers are what antivirus heuristics flag. Unzip the whole folder and run the
+  exe inside. If your antivirus still complains, ask IT to allow it by its SHA-256 (in ..._exe_sha256.txt).
+
 NEW IN 3.9.5 - NO MORE DOWNLOADING THE WHOLE AREA, 2.5x FASTER
 - With an imagery service (World Imagery etc.) nothing is downloaded up front and nothing is saved: the program reads
   only the places the mode looks at (around each mosque / structure / point; the whole area only in scan mode), keeps
