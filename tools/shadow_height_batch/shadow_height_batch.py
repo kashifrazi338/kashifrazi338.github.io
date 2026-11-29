@@ -58,6 +58,15 @@ def _use_own_geo_data():
 
 
 GEO_DATA_DIR = _use_own_geo_data()
+import ssl as _ssl
+_ORIG_SSLCTX = _ssl.SSLContext
+
+
+def _PLAIN_SSL_CONTEXT():
+    """Python's own TLS (it also reads the Windows certificate store) - what worked up to 3.9.5; used by the fallback."""
+    c = _ORIG_SSLCTX(_ssl.PROTOCOL_TLS_CLIENT)
+    c.load_default_certs()
+    return c
 try:                                              # trust the certificates Windows trusts (company CAs), like ArcGIS Pro
     import truststore
     truststore.inject_into_ssl()
@@ -78,7 +87,7 @@ import shapefile
 from PIL import Image, ImageDraw, ImageFont
 
 APP = "Shadow Height Batch"
-VERSION = "3.9.6"
+VERSION = "3.9.7"
 D2R, R2D = math.pi / 180.0, 180.0 / math.pi
 FT = 3.28084
 # automatic modes: minaret / mast shadows are 1.4-2.5 m wide; gaps between buildings and kerb lines are thinner
@@ -1945,19 +1954,33 @@ def _session():
     key = (SERVICE_AUTH["user"], SERVICE_AUTH["password"], SERVICE_AUTH["windows"])
     if _HTTP["session"] is not None and _HTTP["key"] == key:
         return _HTTP["session"]
-    import requests, urllib.request
+    import requests
     s = requests.Session()
     s.headers["User-Agent"] = f"{APP} {VERSION}"
-    try:
-        s.proxies.update({k: v for k, v in urllib.request.getproxies().items() if k in ("http", "https")})  # Windows proxy settings
-    except Exception:
-        pass
+    s.trust_env = False                               # proxies are given per request from the Windows settings (_proxies_for)
     if SERVICE_AUTH["windows"]:
         s.auth = _windows_auth()
     elif SERVICE_AUTH["user"]:
         s.auth = (SERVICE_AUTH["user"], SERVICE_AUTH["password"] or "")
     _HTTP["session"], _HTTP["key"] = s, key
     return s
+
+
+def _proxies_for(url):
+    """Windows / environment proxy for this URL, as urllib (and ArcGIS Pro) use it: the bypass list is honoured, and a
+    proxy written 'https://host:port' by Windows is a plain HTTP proxy (requests would otherwise try TLS to the proxy)."""
+    import urllib.request, urllib.parse
+    try:
+        host = urllib.parse.urlsplit(url).hostname or ""
+        if host in ("localhost", "127.0.0.1") or urllib.request.proxy_bypass(host):
+            return {}
+        out = {}
+        for k, v in urllib.request.getproxies().items():
+            if k in ("http", "https") and v:
+                out[k] = "http://" + v.split("://", 1)[1] if v.lower().startswith("https://") else (v if "://" in v else "http://" + v)
+        return out
+    except Exception:
+        return {}
 
 
 def _arcgis_token_for(url):
@@ -1972,10 +1995,10 @@ def _arcgis_token_for(url):
         return _HTTP["arcgis_token"][root]
     s = _session(); tok = None
     try:
-        info = s.get(root + "/rest/info?f=json", timeout=20).json()
+        info = s.get(root + "/rest/info?f=json", timeout=20, proxies=_proxies_for(root)).json()
         tsu = (info.get("authInfo") or {}).get("tokenServicesUrl") or root + "/tokens/generateToken"
         r = s.post(tsu, data=dict(username=SERVICE_AUTH["user"], password=SERVICE_AUTH["password"] or "", client="requestip",
-                                  expiration=600, f="json"), timeout=30).json()
+                                  expiration=600, f="json"), timeout=30, proxies=_proxies_for(tsu)).json()
         tok = r.get("token")
     except Exception:
         tok = None
@@ -1992,7 +2015,11 @@ def _urllib_get(url, timeout=20):
     if SERVICE_AUTH["user"]:
         h["Authorization"] = "Basic " + _b64.b64encode(f"{SERVICE_AUTH['user']}:{SERVICE_AUTH['password'] or ''}".encode()).decode()
     try:
-        return urllib.request.urlopen(urllib.request.Request(u, headers=h), timeout=timeout).read()
+        try:
+            ctx = _PLAIN_SSL_CONTEXT()
+        except Exception:
+            ctx = None
+        return urllib.request.urlopen(urllib.request.Request(u, headers=h), timeout=timeout, context=ctx).read()
     except urllib.error.HTTPError as e:
         if e.code in (401, 403):
             raise PermissionError(f"The service needs a sign-in (HTTP {e.code}, method: {e.headers.get('WWW-Authenticate', 'unknown').split(' ')[0]}).")
@@ -2002,31 +2029,48 @@ def _urllib_get(url, timeout=20):
 def http_get(url, timeout=20):
     """GET with the service sign-in, Windows proxy settings and the Windows certificate store. Raises with a clear message."""
     try:
-        import requests  # noqa: F401
+        import requests
     except ImportError:
+        return _urllib_get(url, timeout)
+    if _HTTP.get("urllib_only") and not SERVICE_AUTH["windows"]:
         return _urllib_get(url, timeout)
     s = _session()
     tok = SERVICE_AUTH["token"]
     u = url + (("&" if "?" in url else "?") + "token=" + tok if tok and "token=" not in url else "")
-    r = s.get(u, timeout=timeout)
+    try:
+        r = s.get(u, timeout=timeout, proxies=_proxies_for(u))
+    except (requests.exceptions.SSLError, requests.exceptions.ProxyError, requests.exceptions.ConnectionError) as ex:
+        if SERVICE_AUTH["windows"]:
+            raise
+        data = _urllib_get(url, timeout)              # what worked before 3.9.6: keep using it on this PC
+        _HTTP["urllib_only"] = True
+        _HTTP["urllib_reason"] = f"{type(ex).__name__}: {str(ex)[:160]}"
+        return data
+    r = _retry_auth(r, u, url, tok, timeout)
+    return r.content
+
+
+def _retry_auth(r, u, url, tok, timeout):
+    s = _session()
     if r.status_code in (401, 403) or (r.status_code == 200 and b'"code":499' in r.content[:300].replace(b" ", b"")):
         www = r.headers.get("WWW-Authenticate", "")
         if ("negotiate" in www.lower() or "ntlm" in www.lower()) and not SERVICE_AUTH["windows"] and not SERVICE_AUTH["user"]:
             a_ = _windows_auth()                          # company server asking for the Windows login: use it, like ArcGIS Pro
             if a_ is not None:
                 SERVICE_AUTH["windows"] = True; _HTTP["session"] = None
-                r = _session().get(u, timeout=timeout)
+                r = _session().get(u, timeout=timeout, proxies=_proxies_for(u))
         elif SERVICE_AUTH["user"] and not tok:
             t2 = _arcgis_token_for(url)
             if t2:
-                r = s.get(url + ("&" if "?" in url else "?") + "token=" + t2, timeout=timeout)
+                u2 = url + ("&" if "?" in url else "?") + "token=" + t2
+                r = s.get(u2, timeout=timeout, proxies=_proxies_for(u2))
     if r.status_code in (401, 403) or (r.status_code == 200 and b'"code":499' in r.content[:300].replace(b" ", b"")):
         www = r.headers.get("WWW-Authenticate", "")
         scheme = www.split(" ")[0] if www else ("ArcGIS token" if b"499" in r.content[:300] else "unknown")
         raise PermissionError(f"The service needs a sign-in (HTTP {r.status_code}, method: {scheme}). Enter the user name and password "
                               "you use in ArcGIS Pro, or tick 'Use my Windows login' (company servers), or paste a token.")
     r.raise_for_status()
-    return r.content
+    return r
 
 
 def test_service(url, log=print):
@@ -2182,9 +2226,22 @@ class SecondImage:
                        + "&LAYERS=" + up.quote(layers, safe=",:") + "&FORMAT=" + up.quote(fmt or "image/jpeg", safe="/"))
         return self._wms_u
 
+    def _rest_base(self):
+        """ArcGIS REST MapServer behind this service (also for ArcGIS Server WMS: .../services/X/MapServer/WMSServer)."""
+        if self.kind == "arcgis":
+            return self.base
+        m_ = re.match(r"(https?://.+?)/services/(.+?/MapServer)/WMSServer", self.spec, re.I)
+        if m_:
+            root = m_.group(1)
+            return (root if root.lower().endswith("/rest") else root + "/rest") + "/services/" + m_.group(2)
+        return None
+
     def date(self, lat, lon):
-        """Acquisition date / source of the second image at this place (ArcGIS World Imagery style identify), else ''."""
-        if self.kind != "arcgis":
+        """Acquisition date / source of the image at this place (ArcGIS identify: World Imagery and similar), else ''.
+        The reason of a failure is kept in self.date_error."""
+        base = self._rest_base()
+        if not base:
+            self.date_error = "this service type does not report acquisition dates"
             return ""
         key = (round(lat, 3), round(lon, 3))
         if key in self._meta:
@@ -2192,16 +2249,26 @@ class SecondImage:
         val = ""
         try:
             import json as _j
-            u = (f"{self.base}/identify?geometry={lon},{lat}&geometryType=esriGeometryPoint&sr=4326&layers=all&tolerance=1"
+            u = (f"{base}/identify?geometry={lon},{lat}&geometryType=esriGeometryPoint&sr=4326&layers=all&tolerance=1"
                  f"&mapExtent={lon - .001},{lat - .001},{lon + .001},{lat + .001}&imageDisplay=400,400,96&returnGeometry=false&f=json")
-            res = _j.loads(self._get(u)).get("results", [])
-            for r in res:
+            js_ = _j.loads(self._get(u))
+            if "error" in js_:
+                self.date_error = "identify: " + str(js_["error"])[:160]
+            for r in js_.get("results", []):
                 a = r.get("attributes", {})
-                d = a.get("DATE (YYYYMMDD)") or a.get("SRC_DATE") or a.get("SRC_DATE2")
+                d = a.get("DATE (YYYYMMDD)") or a.get("SRC_DATE") or a.get("SRC_DATE2") or a.get("AcquisitionDate") or a.get("ACQ_DATE")
+                if not d:
+                    for k_, v_ in a.items():
+                        if "DATE" in k_.upper() and re.match(r"^(19|20)\d{6}$", str(v_).strip()):
+                            d = str(v_).strip(); break
+                if d and str(d).isdigit() and len(str(d)) >= 12:          # epoch milliseconds
+                    d = dt.datetime.utcfromtimestamp(int(d) / 1000).strftime("%Y%m%d")
                 if d and d != "Null":
-                    val = f"{d} {a.get('DESCRIPTION', '')}".strip(); break
-        except Exception:
-            pass
+                    val = f"{d} {a.get('DESCRIPTION', '') or a.get('NICE_DESC', '')}".strip(); break
+            if not val and not getattr(self, "date_error", None):
+                self.date_error = "the service has no date field at this place"
+        except Exception as ex:
+            self.date_error = f"{type(ex).__name__}: {str(ex)[:160]}"
         self._meta[key] = val
         return val
 
@@ -2484,6 +2551,11 @@ def open_service_image(opt, log=print):
     except Exception:
         ds_ = []
     dates = sorted(set(d for d in ds_ if d))
+    if not dates:
+        log("No acquisition date from the service (" + (getattr(src, "date_error", None) or "no answer") + "). "
+            "Enter the image date (or the sun elevation) in 'Sun elevation'.")
+    if _HTTP.get("urllib_reason"):
+        log(f"(network: using the plain Windows connection - {_HTTP['urllib_reason'][:120]})")
     if dates:
         log("Acquisition(s) in this area: " + ", ".join(dates))
         if len(dates) > 1:
@@ -4396,7 +4468,8 @@ def gui():
                 return
             o = prepare_image(o, log=log, progress=prog, stop=stop)
             if o.get("sun_elev") is None and o.get("date") is None and not o.get("use_known", True):
-                raise ValueError("The service gives no acquisition date here - enter the sun elevation or the image date.")
+                raise ValueError("The service gave no acquisition date here (the reason is in the log above). Choose 'Image date' "
+                                 "and enter the date of the imagery (YYYY-MM-DD; time optional), or 'Sun elevation from metadata', and run again.")
             if j == "points":
                 run_batch(o, log=log, progress=prog)
             elif j == "structures":

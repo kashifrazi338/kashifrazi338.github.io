@@ -36,7 +36,7 @@ jobs:
           --nofollow-import-to=pytest --nofollow-import-to=IPython --nofollow-import-to=matplotlib
           --windows-console-mode=attach
           --include-module=requests_negotiate_sspi --include-module=truststore
-          --company-name="Shadow Height" --product-name="Shadow Height Batch" --file-version=3.9.6.0 --product-version=3.9.6.0
+          --company-name="Shadow Height" --product-name="Shadow Height Batch" --file-version=3.9.7.0 --product-version=3.9.7.0
           --file-description="Shadow Height Batch - object heights from satellite image shadows" --copyright="Kashif Razi"
           --output-filename=ShadowHeightBatch.exe --output-dir=build
           tools/shadow_height_batch/shadow_height_batch.py
@@ -69,11 +69,11 @@ jobs:
           mkdir -p results_tool pkg
           mv build/shadow_height_batch.dist pkg/ShadowHeightBatch
           cp tools/shadow_height_batch/README.txt tools/shadow_height_batch/points_template.csv pkg/ShadowHeightBatch/
-          (cd pkg && 7z a -tzip -mx=7 ../results_tool/ShadowHeightBatch_v3_9_6.zip ShadowHeightBatch)
-          (certutil -hashfile pkg/ShadowHeightBatch/ShadowHeightBatch.exe SHA256 | sed -n 2p) > results_tool/ShadowHeightBatch_v3_9_6_exe_sha256.txt
+          (cd pkg && 7z a -tzip -mx=7 ../results_tool/ShadowHeightBatch_v3_9_7.zip ShadowHeightBatch)
+          (certutil -hashfile pkg/ShadowHeightBatch/ShadowHeightBatch.exe SHA256 | sed -n 2p) > results_tool/ShadowHeightBatch_v3_9_7_exe_sha256.txt
           cp exe_test.log results_tool/; cp gui_run.png results_tool/ || true
           ls -la results_tool/
-          if [ $(stat -c %s results_tool/ShadowHeightBatch_v3_9_6.zip) -gt 95000000 ]; then (cd results_tool && split -b 90m ShadowHeightBatch_v3_9_6.zip ShadowHeightBatch_v3_9_6.zip.part_ && cp ShadowHeightBatch_v3_9_6.zip ../pkg_big.zip && rm ShadowHeightBatch_v3_9_6.zip); echo "zip split into parts for git"; fi
+          if [ $(stat -c %s results_tool/ShadowHeightBatch_v3_9_7.zip) -gt 95000000 ]; then (cd results_tool && split -b 90m ShadowHeightBatch_v3_9_7.zip ShadowHeightBatch_v3_9_7.zip.part_ && cp ShadowHeightBatch_v3_9_7.zip ../pkg_big.zip && rm ShadowHeightBatch_v3_9_7.zip); echo "zip split into parts for git"; fi
           git config user.name "github-actions"; git config user.email "actions@github.com"
           git add results_tool
           git commit -m "Shadow height batch tool build ${{ github.run_id }} [skip ci]"
@@ -83,5 +83,5 @@ jobs:
           name: ShadowHeightBatch
           path: |
             pkg_big.zip
-            results_tool/ShadowHeightBatch_v3_9_6.zip
+            results_tool/ShadowHeightBatch_v3_9_7.zip
           if-no-files-found: ignore

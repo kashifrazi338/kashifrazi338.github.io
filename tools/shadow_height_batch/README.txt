@@ -62,6 +62,15 @@ In dense blocks, narrow gaps between buildings still look like minaret shadows, 
 About 200-300 labelled examples from your own imagery should improve it clearly.
 Shadows that fall into a dark courtyard or onto another building's shadow cannot be seen - those minarets are missed.
 
+NEW IN 3.9.7 - "THE SERVICE GIVES NO ACQUISITION DATE" FIXED
+- 3.9.6 changed the network layer (for signed-in services); on PCs whose Windows proxy is written as https://proxy:port
+  or whose TLS inspection differs, every request failed, so no acquisition date (and no imagery) came back. Now the
+  proxy is used as Windows/ArcGIS Pro use it, and if the new layer fails the program falls back to the plain Windows
+  connection that 3.9.5 used (the log says so).
+- When no date comes back, the log now says why (no date field, sign-in, network error ...), and the message tells you to
+  choose 'Image date' and type the date. ArcGIS Server WMS (.../MapServer/WMSServer) also gets dates from the same
+  server's REST identify when it has them.
+
 NEW IN 3.9.6 - PICK PAGE, PROTECTED SERVICES, NO EMPTY SHAPEFILES, FOLDER BUILD
 - Minarets: a new "pick page" (<name>_pick_review.html). One card per mosque shows its best shadows numbered 1-4 in
   colour; press the number of the real minaret shadow (0 = none). 'Save picks', then TRAIN with the saved
