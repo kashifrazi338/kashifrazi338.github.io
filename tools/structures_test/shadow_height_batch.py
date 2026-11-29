@@ -375,7 +375,8 @@ def detect_shadow_azimuth(img, pix_points, log):
         if cache_[key_] is not None:
             log(f"Shadow direction (measured before): {cache_[key_]:.0f} deg")
         return cache_[key_]
-    hw_ = max(150, int(110 / img.pm))                     # ~110 m around each point is plenty of roofs and shadows
+    # service imagery is fetched over the network: ~120 m around each point (plenty of roofs) instead of 400 px
+    hw_ = max(250, int(120 / img.pm)) if hasattr(img, "prefetch_point") else 400
     if hasattr(img, "prefetch_point"):
         for c, r in pts_:
             img.prefetch_point(c, r, hw_)
