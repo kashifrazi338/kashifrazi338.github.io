@@ -2251,7 +2251,12 @@ class SecondImage:
             import json as _j
             u = (f"{base}/identify?geometry={lon},{lat}&geometryType=esriGeometryPoint&sr=4326&layers=all&tolerance=1"
                  f"&mapExtent={lon - .001},{lat - .001},{lon + .001},{lat + .001}&imageDisplay=400,400,96&returnGeometry=false&f=json")
-            js_ = _j.loads(self._get(u))
+            raw_ = tile_cache_get(u); fresh_ = raw_ is None
+            if fresh_:
+                raw_ = self._get(u)
+            js_ = _j.loads(raw_)
+            if fresh_ and "error" not in js_:
+                tile_cache_put(u, raw_)
             if "error" in js_:
                 self.date_error = "identify: " + str(js_["error"])[:160]
             for r in js_.get("results", []):
@@ -2336,7 +2341,13 @@ class SecondImage:
                     u = (self.spec.replace("{z}", str(Z_)).replace("{x}", str(tx_)).replace("{y}", str(ty_))
                          .replace("{TileMatrix}", str(Z_)).replace("{TileCol}", str(tx_)).replace("{TileRow}", str(ty_)))
                 try:
-                    return key, np.array(Image.open(io.BytesIO(self._get(u))).convert("RGB"))[:256, :256]
+                    data = tile_cache_get(u); fresh = data is None
+                    if fresh:
+                        data = self._get(u)
+                    arr = np.array(Image.open(io.BytesIO(data)).convert("RGB"))[:256, :256]
+                    if fresh:
+                        tile_cache_put(u, data)               # only real images are kept
+                    return key, arr
                 except PermissionError:
                     raise
                 except Exception:
@@ -2356,7 +2367,7 @@ class SecondImage:
                         self.n_tiles = getattr(self, "n_tiles", 0) + 1
                         if tile_ is None:
                             self.n_failed = getattr(self, "n_failed", 0) + 1
-                    while len(self._cache) > 900:              # ~180 MB of decoded tiles at most
+                    while len(self._cache) > 500:              # ~100 MB of decoded tiles at most (bytes are cached separately)
                         self._cache.pop(next(iter(self._cache)))
             for ty in range(ty0, ty1 + 1):
                 for tx in range(tx0, tx1 + 1):
@@ -2396,6 +2407,35 @@ class SecondImage:
     def close(self):
         import shutil
         shutil.rmtree(self.dir, ignore_errors=True)
+
+
+# compressed tiles kept for the whole session (all steps and re-runs, e.g. after TRAIN): a re-run of the same area reads
+# from memory instead of the internet. Kept as the JPEG/PNG bytes the service sent (~10-30 KB each), at most ~300 MB.
+_TILE_BYTES = {"d": None, "size": 0, "lock": threading.Lock(), "max": 300 * 1024 * 1024}
+
+
+def tile_cache_get(url):
+    with _TILE_BYTES["lock"]:
+        d = _TILE_BYTES["d"]
+        if d is None or url not in d:
+            return None
+        d.move_to_end(url)
+        return d[url]
+
+
+def tile_cache_put(url, data):
+    from collections import OrderedDict
+    if not data:
+        return
+    with _TILE_BYTES["lock"]:
+        if _TILE_BYTES["d"] is None:
+            _TILE_BYTES["d"] = OrderedDict()
+        d = _TILE_BYTES["d"]
+        if url in d:
+            return
+        d[url] = data; _TILE_BYTES["size"] += len(data)
+        while _TILE_BYTES["size"] > _TILE_BYTES["max"] and d:
+            _, old = d.popitem(last=False); _TILE_BYTES["size"] -= len(old)
 
 
 class _ServiceDS:

@@ -70,6 +70,9 @@ NEW IN 3.9.7 - "THE SERVICE GIVES NO ACQUISITION DATE" FIXED
 - When no date comes back, the log now says why (no date field, sign-in, network error ...), and the message tells you to
   choose 'Image date' and type the date. ArcGIS Server WMS (.../MapServer/WMSServer) also gets dates from the same
   server's REST identify when it has them.
+- Faster re-runs: the imagery fetched in a session is kept in memory (compressed, up to ~300 MB), so running the same
+  area again (e.g. after TRAIN, or another mode) reads it from memory: in a test 1,417 requests became 29 and the run
+  took half the time. Memory for decoded imagery is also lower.
 
 NEW IN 3.9.6 - PICK PAGE, PROTECTED SERVICES, NO EMPTY SHAPEFILES, FOLDER BUILD
 - Minarets: a new "pick page" (<name>_pick_review.html). One card per mosque shows its best shadows numbered 1-4 in
