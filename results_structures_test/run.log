@@ -1,22 +1,4 @@
-Area: lat 24.64285 to 24.70263, lon 46.64213 to 46.72888
-Large area (58 km2): about 12195 tiles to download at level 19 - this can take a while.
-STEP Downloading imagery (58.1 km2)
-Downloading 58.07 km2 from the service (arcgis) at 0.3 m: 29252 x 22059 px ...
-  6% downloaded (40 of 638 blocks, 962 tiles) - about 8 min left
-  13% downloaded (85 of 638 blocks, 1870 tiles) - about 7 min left
-  21% downloaded (132 of 638 blocks, 2773 tiles) - about 6 min left
-  28% downloaded (179 of 638 blocks, 3671 tiles) - about 6 min left
-  35% downloaded (225 of 638 blocks, 4583 tiles) - about 5 min left
-  43% downloaded (275 of 638 blocks, 5522 tiles) - about 5 min left
-  51% downloaded (324 of 638 blocks, 6465 tiles) - about 4 min left
-  58% downloaded (371 of 638 blocks, 7397 tiles) - about 3 min left
-  65% downloaded (417 of 638 blocks, 8328 tiles) - about 3 min left
-  72% downloaded (462 of 638 blocks, 9236 tiles) - about 2 min left
-  80% downloaded (511 of 638 blocks, 10103 tiles) - about 2 min left
-  87% downloaded (557 of 638 blocks, 11034 tiles) - about 1 min left
-  95% downloaded (603 of 638 blocks, 11945 tiles) - about 1 min left
-  100% downloaded (637 of 638 blocks, 12315 tiles) - about 1 min left
-Saved service_image.tif (100% covered).
+Area: lat 24.64285 to 24.70263, lon 46.64213 to 46.72888 (58.1 km2) - imagery is read from the service only where needed, in memory (nothing is saved to disk)
 Acquisition(s) in this area: 20250923 WV02, 20251208 GE01
 The area mixes several acquisitions with different sun angles - the automatic modes give every place the sun of its own acquisition (leave sun elevation and shadow direction blank for this).
 Sun from the service's acquisition date 2025-09-23 (time solved from the shadow direction).
@@ -24,13 +6,13 @@ Image 29252 x 22059 px, 0.30 x 0.30 m per pixel
 41 known structures inside the image (OpenStreetMap): 20 tower, 7 pylon, 6 mast, 5 communication tower, 3 water tower
 Shadow direction detected from 25 image windows: 338 deg
 Several acquisitions in this area - each structure gets the sun of its own acquisition:
-  acquisition 20251208 GE01: 31 sites, sun elevation 38.4 deg, shadow direction 335 deg (satellite pass ~10:21)
-  acquisition 20250923 WV02: 10 sites, sun elevation 64.8 deg, shadow direction 351 deg (satellite pass ~11:30)
+  acquisition 20251208 GE01: 30 sites, sun elevation 38.1 deg, shadow direction 334 deg (satellite pass ~10:18)
+  acquisition 20250923 WV02: 11 sites, sun elevation 64.6 deg, shadow direction 347 deg (satellite pass ~11:24)
 Sun elevation used: 63.43 deg  (from date 2025-09-23 and shadow direction (sun at 11:07 local))
 STEP Measuring 41 structures
-20 structures measured at or above 10 m (6 pylon, 5 tower, 4 communication tower, 3 mast, 2 water tower); 21 below 10 m
-Review page: structure_heights_review.html (20 cards) - open it in a browser, mark Yes/No, press 'Save labels'.
-Done: 20 rows (19 ok, 1 check). Outputs in out
+21 structures measured at or above 10 m (6 pylon, 6 tower, 4 communication tower, 3 mast, 2 water tower); 20 below 10 m
+Review page: structure_heights_review.html (21 cards) - open it in a browser, mark Yes/No, press 'Save labels'.
+Done: 21 rows (20 ok, 1 check). Outputs in out
    structure_heights.csv, structure_heights_points.shp, structure_heights_shadow_lines.shp, structure_heights.kml, structure_heights_review.jpg
 Image 29252 x 22059 px, 0.30 x 0.30 m per pixel
 119 mosques inside the image (built-in OpenStreetMap list)
@@ -42,14 +24,46 @@ Several acquisitions in this area - each mosque gets the sun of its own acquisit
   acquisition 20251208 GE01: 105 sites, sun elevation 38.1 deg, shadow direction 334 deg (satellite pass ~10:18)
 Using learned model (32 confirmed / 824 rejected examples, AUC 0.79)
 STEP Searching around 119 mosques
-  22 of 119 mosques searched - about 3 min left
-  45 of 119 mosques searched - about 2 min left
+  6 of 119 mosques searched - about 10 min left
+  12 of 119 mosques searched - about 10 min left
+  20 of 119 mosques searched - about 9 min left
+  29 of 119 mosques searched - about 7 min left
+  38 of 119 mosques searched - about 6 min left
+  46 of 119 mosques searched - about 6 min left
   50 of 119 mosques searched, 123 candidate shadows
-  68 of 119 mosques searched - about 2 min left
-  94 of 119 mosques searched - about 1 min left
+  54 of 119 mosques searched - about 5 min left
+  63 of 119 mosques searched - about 4 min left
+  72 of 119 mosques searched - about 4 min left
+  80 of 119 mosques searched - about 3 min left
+  89 of 119 mosques searched - about 2 min left
   100 of 119 mosques searched, 212 candidate shadows
+  101 of 119 mosques searched - about 2 min left
+  113 of 119 mosques searched - about 1 min left
 220 candidate minaret shadows at or above 10 m around 119 mosques (15 likely). Open the review page, mark Yes/No and train: the model learns your imagery.
 189 candidates rated 'unlikely' (walls, kerbs, car rows, building edges) are left out of the results - listed in minaret_scan_heights_unlikely.csv and on the review page.
 Review page: minaret_scan_heights_review.html (220 cards) - open it in a browser, mark Yes/No, press 'Save labels' - then TRAIN with the saved CSV (Add file...) to teach the model.
 Done: 31 rows (16 possible (model), 15 likely (model)). Outputs in out
    minaret_scan_heights.csv, minaret_scan_heights_points.shp, minaret_scan_heights_shadow_lines.shp, minaret_scan_heights.kml, minaret_scan_heights_review.jpg
+	Command being timed: "python shadow_height_batch.py --structures-auto --image https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer --area area.csv --out out --min-height 10"
+	User time (seconds): 665.90
+	System time (seconds): 39.64
+	Percent of CPU this job got: 113%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 10:18.89
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1159720
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 8
+	Minor (reclaiming a frame) page faults: 826166
+	Voluntary context switches: 590501
+	Involuntary context switches: 879421
+	Swaps: 0
+	File system inputs: 3240
+	File system outputs: 21824
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
