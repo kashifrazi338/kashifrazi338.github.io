@@ -78,7 +78,7 @@ Trained on 41 confirmed / 827 rejected examples; cross-validated AUC 0.87 (l2=0.
 Training report: exe_test\training_report.html - shows what the model still gets wrong among your reviews (open it in a browser).
 Model saved: exe_test\selftest_model_old.npz  (6 new examples). Automatic modes use it from now on. Share it with colleagues by copying shadow_model.npz next to their ShadowHeightBatch.exe.
 Earlier training data: 41 confirmed / 827 rejected (shadow_training_data.npz)
-  C:\Users\RUNNER~1\AppData\Local\Temp\shb_labels_hwab_f_1\my_labels.csv: 3 confirmed, 3 rejected used (labels file)
+  C:\Users\RUNNER~1\AppData\Local\Temp\shb_labels_ygilu_u_\my_labels.csv: 3 confirmed, 3 rejected used (labels file)
 Expected (cross-validated): 'likely' keeps 50% of the real objects you confirmed and 22% of the candidates you rejected; 'possible' adds up to 68% / 39%; everything else is hidden as 'unlikely'.
   The model still confuses real objects with look-alikes (mostly shadow strips along building walls). Reviewing more candidates - 100+ Yes and 100+ No from your own imagery - is what improves it. See the training report.
 Trained on 44 confirmed / 830 rejected examples; cross-validated AUC 0.84 (l2=0.3), 0.83 (l2=0.1), 0.78 (l2=0.03), 0.72 (l2=0.01); using l2=0.3
@@ -86,7 +86,7 @@ Training report: exe_test\training_report.html - shows what the model still gets
 Model saved: exe_test\selftest_model_new.npz  (6 new examples). Automatic modes use it from now on. Share it with colleagues by copying shadow_model.npz next to their ShadowHeightBatch.exe.
 my_labels.csv is a labels file from the review page, not a mosque list - learning from it first (next time use TRAIN with it), then searching the built-in mosque list.
 Earlier training data: 44 confirmed / 830 rejected (shadow_training_data.npz)
-  C:\Users\RUNNER~1\AppData\Local\Temp\shb_labels_hwab_f_1\my_labels.csv: 3 confirmed, 3 rejected used (labels file)
+  C:\Users\RUNNER~1\AppData\Local\Temp\shb_labels_ygilu_u_\my_labels.csv: 3 confirmed, 3 rejected used (labels file)
 Expected (cross-validated): 'likely' keeps 50% of the real objects you confirmed and 22% of the candidates you rejected; 'possible' adds up to 68% / 39%; everything else is hidden as 'unlikely'.
   The model still confuses real objects with look-alikes (mostly shadow strips along building walls). Reviewing more candidates - 100+ Yes and 100+ No from your own imagery - is what improves it. See the training report.
 Trained on 44 confirmed / 830 rejected examples; cross-validated AUC 0.84 (l2=0.3), 0.83 (l2=0.1), 0.78 (l2=0.03), 0.72 (l2=0.01); using l2=0.3
@@ -128,6 +128,7 @@ Done: 6 rows (6 ok). Outputs in exe_test\selftest_google_earth\out_lines
 Done: 6 rows (6 ok). Outputs in exe_test\selftest_google_earth\out_lines_date
    shadow_line_heights.csv, shadow_line_heights_points.shp, shadow_line_heights_shadow_lines.shp, shadow_line_heights.kml, shadow_line_heights_review.jpg
 Shadow lines (paths): heights [20.0, 28.0, 35.0, 18.0, 45.0, 24.0], from date only [23.0, 32.2, 40.2, 20.7, 51.7, 27.6] OK
+Service without dates, same picture as World Imagery -> its date: 2025-09-23 OK
 Imagery service read on demand (no download, no temporary files): 6 of 6 found, heights [16.1, 16.1, 19.3, 27.5, 34.3, 43.2] OK
 Protected services (Basic sign-in, ArcGIS token, ArcGIS WMSServer URL): ['wms:ok', 'wms:ok', 'wms:sign-in needed']; Windows login sign-in: available OK
 Minaret shadow starting inside the mosque's shadow: 21.8 m (true 22.0 m) OK
