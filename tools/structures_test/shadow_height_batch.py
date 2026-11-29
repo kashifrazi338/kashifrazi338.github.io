@@ -58,6 +58,11 @@ def _use_own_geo_data():
 
 
 GEO_DATA_DIR = _use_own_geo_data()
+try:                                              # trust the certificates Windows trusts (company CAs), like ArcGIS Pro
+    import truststore
+    truststore.inject_into_ssl()
+except Exception:
+    pass
 import warnings
 warnings.filterwarnings("ignore", message=".*not georeferenced.*")
 warnings.filterwarnings("ignore", message=".*no geotransform.*")
@@ -73,7 +78,7 @@ import shapefile
 from PIL import Image, ImageDraw, ImageFont
 
 APP = "Shadow Height Batch"
-VERSION = "3.9.5"
+VERSION = "3.9.6"
 D2R, R2D = math.pi / 180.0, 180.0 / math.pi
 FT = 3.28084
 # automatic modes: minaret / mast shadows are 1.4-2.5 m wide; gaps between buildings and kerb lines are thinner
@@ -622,7 +627,19 @@ def write_outputs(rows, img, opt, shaz, el, el_src, log):
         log(f"{len(unl)} candidates rated 'unlikely' (walls, kerbs, car rows, building edges) are left out of the results "
             f"- listed in {os.path.basename(base)}_unlikely.csv and on the review page.")
         if not rows:
-            log("No likely or possible thin objects found in this area.")
+            # never hand back empty results: the best candidate of each site (or the best 25) is kept, clearly marked
+            best = {}
+            for r, p in unl:
+                k_ = r.get("mosque") if r.get("mosque") is not None else id(r)
+                sc_ = r.get("model_score") if r.get("model_score") not in ("", None) else -99
+                if k_ not in best or sc_ > best[k_][0]:
+                    best[k_] = (sc_, r, p)
+            keep = sorted(best.values(), key=lambda t: -t[0])[:25 if all(r.get("mosque") is None for r, _ in unl) else 10 ** 6]
+            for _, r, p in keep:
+                r["status"] = "low confidence - best candidate here, check it (" + str(r["status"]).replace("unlikely", "rated unlikely")[:40] + ")"
+            rows = [(r, p) for _, r, p in keep]
+            log(f"No candidate reached 'possible' - the best candidate of each site ({len(rows)}) is kept in the results as 'low confidence'. "
+                "Check them on the review page; training with your Yes/No improves this.")
     cols = ["name", "status", "height_m", "height_low_m", "height_high_m", "height_ft", "dms", "lat", "lon", "shadow_m", "shadow_az",
             "sun_elev", "known_height_m", "error_vs_known_m", "tip_lat", "tip_lon", "input_lat", "input_lon", "width_m", "mosque_lat", "mosque_lon", "model_score", "h2_m", "second_check", "second_date", "confirm", "sun_source"]
     with open(base + ".csv", "w", newline="", encoding="utf-8-sig") as f:
@@ -648,6 +665,18 @@ def write_outputs(rows, img, opt, shaz, el, el_src, log):
                       r.get("dms", ""), nv("model_score"), "", str(r.get("type", ""))[:24], nv("ndsm_height_m"))
         sw.close()
         open(f"{base}_{kind}.prj", "w").write(PRJ); open(f"{base}_{kind}.cpg", "w").write("UTF-8")
+    if unl and not opt.get("show_unlikely"):           # every candidate with its rating, for checking in GIS
+        sw = shapefile.Writer(f"{base}_all_candidates_points", shapeType=shapefile.POINT, encoding="utf-8")
+        for fd in (("NAME", "C", 40, 0), ("STATUS", "C", 60, 0), ("HEIGHT_M", "F", 8, 1), ("SHADOW_AZ", "F", 6, 1), ("MODEL", "F", 8, 2)):
+            sw.field(*fd)
+        for r, _ in all_rows:
+            if r.get("lat") in ("", None) or r.get("height_m") in ("", None):
+                continue
+            sw.point(r["lon"], r["lat"])
+            sw.record(str(r["name"])[:40], str(r["status"])[:60], r["height_m"], r.get("shadow_az") or None,
+                      r.get("model_score") if r.get("model_score") not in ("", None) else None)
+        sw.close()
+        open(f"{base}_all_candidates_points.prj", "w").write(PRJ); open(f"{base}_all_candidates_points.cpg", "w").write("UTF-8")
     with open(base + ".kml", "w", encoding="utf-8") as f:
         f.write('<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Shadow heights</name>'
                 '<Style id="ok"><IconStyle><color>ff00ffff</color></IconStyle><LineStyle><color>ffffff00</color><width>3</width></LineStyle></Style>'
@@ -1563,6 +1592,12 @@ def run_train(folders, log=print, model_out=None):
             log(f"  {folder}: not found - skipped"); continue
         emb = {}
         lab = read_labels(folder, emb)
+        for lf in ([folder] if os.path.isfile(folder) else [os.path.join(folder, f_) for f_ in os.listdir(folder)
+                                                            if f_.lower().endswith(("_picks.csv", "_labels.csv"))]):
+            try:
+                write_confirmed(lf, log)
+            except Exception as ex:
+                log(f"  (confirmed results not written from {os.path.basename(lf)}: {ex})")
         if not lab:
             log(f"  {folder}: no labels found - it needs the CSV saved with 'Save labels' on the review page (columns name,label), "
                 "or the results CSV with the 'confirm' column filled with Y/N - skipped"); continue
@@ -1665,6 +1700,138 @@ and gaps between buildings - review more of those (No) and more real objects (Ye
     return path
 
 
+PICK_COLORS = [(255, 230, 0), (0, 230, 255), (255, 60, 255), (255, 140, 0)]
+
+
+def write_pick_html(rows, img, base, title):
+    """Minaret review in one click per mosque: each card shows the mosque with its best candidates numbered 1-4 in colour.
+    Press the number of the real minaret shadow, or 0 if none is right. 'Save picks' downloads <name>_picks.csv - TRAIN
+    with it: the picked shadows become the confirmed results (<name>_picks_confirmed.csv/.shp/.kml) and the model learns
+    from every pick (picked = Yes, the others at that mosque = No)."""
+    import base64, html as _html, json as _json
+    groups = {}
+    for r, p in rows:
+        if p.get("streak") is not None and r.get("mosque") is not None:
+            groups.setdefault(r["mosque"], []).append((r, p))
+    cards = []
+    for mid, lst in groups.items():
+        lst.sort(key=lambda t: -(t[1]["streak"].get("mscore", -99.0)))
+        lst = lst[:4]
+        r0_ = lst[0][0]
+        mc, mr = img.to_pixel(float(r0_["mosque_lat"]), float(r0_["mosque_lon"]))
+        xs_ = [mc] + [v for _, p in lst for v in (p["streak"]["start"][0], p["streak"]["end"][0])]
+        ys_ = [mr] + [v for _, p in lst for v in (p["streak"]["start"][1], p["streak"]["end"][1])]
+        cx, cy = (min(xs_) + max(xs_)) / 2, (min(ys_) + max(ys_)) / 2
+        half = int(max(max(xs_) - min(xs_), max(ys_) - min(ys_)) / 2 + 15 / img.pm)
+        half = max(half, int(45 / img.pm))
+        a, c0, rr0 = img.read(cx, cy, half)
+        if a is None:
+            continue
+        T = 460; Z = T / (2 * half)
+        im = Image.fromarray(np.moveaxis(np.clip(a, 0, 255).astype(np.uint8), 0, -1)).resize((T, T), Image.LANCZOS)
+        dr = ImageDraw.Draw(im)
+        dr.line([((mc - c0) * Z - 7, (mr - rr0) * Z), ((mc - c0) * Z + 7, (mr - rr0) * Z)], fill=(255, 255, 255), width=2)
+        dr.line([((mc - c0) * Z, (mr - rr0) * Z - 7), ((mc - c0) * Z, (mr - rr0) * Z + 7)], fill=(255, 255, 255), width=2)
+        cands = []
+        for k, (r, p) in enumerate(lst):
+            st_ = p["streak"]; col = PICK_COLORS[k]
+            x0, y0 = (st_["start"][0] - c0) * Z, (st_["start"][1] - rr0) * Z; x1, y1 = (st_["end"][0] - c0) * Z, (st_["end"][1] - rr0) * Z
+            dr.line([(x0, y0), (x1, y1)], fill=col, width=2)
+            dr.ellipse([x0 - 5, y0 - 5, x0 + 5, y0 + 5], outline=col, width=2)
+            tx, ty = x0 + 7, y0 - 7
+            dr.rectangle([tx - 1, ty - 1, tx + 9, ty + 11], fill=(0, 0, 0)); dr.text((tx + 1, ty), str(k + 1), fill=col)
+            vec_ = p.get("vec")
+            cands.append(dict(name=str(r["name"]), h=r.get("height_m"), st=str(r.get("status", ""))[:40], lat=r.get("lat"), lon=r.get("lon"),
+                              tlat=r.get("tip_lat"), tlon=r.get("tip_lon"), az=r.get("shadow_az"), el=r.get("sun_elev"),
+                              v=base64.b64encode(np.asarray(vec_, np.float16).tobytes()).decode() if vec_ is not None else ""))
+        b1 = io.BytesIO(); im.save(b1, "JPEG", quality=82)
+        cards.append(dict(m=int(mid), mlat=r0_["mosque_lat"], mlon=r0_["mosque_lon"], img=base64.b64encode(b1.getvalue()).decode(), c=cands))
+    if not cards:
+        return None
+    key = os.path.basename(base)
+    page = """<!doctype html><html><head><meta charset="utf-8"><title>%TITLE% - pick the minaret</title><style>
+body{font-family:Segoe UI,Arial,sans-serif;background:#1d1f22;color:#eee;margin:0}
+#top{position:sticky;top:0;background:#111;padding:8px 14px;z-index:2} button{margin:0 3px;padding:4px 10px}
+.card{display:inline-block;vertical-align:top;margin:8px;background:#2b2e33;border:3px solid #2b2e33;border-radius:8px;padding:6px;width:466px}
+.card.cur{border-color:#fff} .card.done{opacity:.55} .card img{display:block}
+.opt{display:inline-block;margin:3px 4px 0 0;padding:2px 7px;border-radius:4px;cursor:pointer;background:#3a3e44;font-size:13px}
+.opt.sel{outline:3px solid #fff}</style></head><body>
+<div id="top"><b>%TITLE%</b> - click a card (or use arrows), then press <b>1-4</b> for the real minaret shadow (colour = number),
+<b>0</b> if none is right. <span id="cnt"></span>
+<button onclick="save()">Save picks</button> <span style="color:#aaa">then TRAIN with the saved %KEY%_picks.csv</span></div>
+<div id="cards"></div><script>
+const D=%DATA%; const COL=["#ffe600","#00e6ff","#ff3cff","#ff8c00"];
+let P=JSON.parse(localStorage.getItem("shb_pick_%KEY%")||"{}"); let cur=0;
+function draw(){const w=document.getElementById("cards"); w.innerHTML="";
+D.forEach((d,i)=>{const e=document.createElement("div"); e.className="card"+(i==cur?" cur":"")+((d.m in P)?" done":""); e.id="c"+i;
+let h='<img src="data:image/jpeg;base64,'+d.img+'" width=460 height=460><div>Mosque '+d.m+': ';
+d.c.forEach((c,k)=>{h+='<span class="opt'+(P[d.m]==k+1?' sel':'')+'" style="color:'+COL[k]+'" onclick="pick('+i+','+(k+1)+')">'+(k+1)+': '+c.h+' m</span>'});
+h+='<span class="opt'+(P[d.m]===0?' sel':'')+'" onclick="pick('+i+',0)">0: none</span></div>'; e.innerHTML=h;
+e.onclick=()=>{cur=i; mark()}; w.appendChild(e)}); cnt()}
+function mark(){D.forEach((d,i)=>{const e=document.getElementById("c"+i); e.className="card"+(i==cur?" cur":"")+((d.m in P)?" done":"")})}
+function cnt(){document.getElementById("cnt").textContent=Object.keys(P).length+" of "+D.length+" mosques done"}
+function pick(i,k){const d=D[i]; if(k>d.c.length) return; P[d.m]=k; localStorage.setItem("shb_pick_%KEY%",JSON.stringify(P));
+draw(); cur=Math.min(D.length-1,i+1); mark(); document.getElementById("c"+cur).scrollIntoView({block:"center"})}
+document.addEventListener("keydown",ev=>{if(ev.key>="0"&&ev.key<="4"){pick(cur,parseInt(ev.key))}
+else if(ev.key=="ArrowRight"||ev.key=="ArrowDown"){cur=Math.min(D.length-1,cur+1);mark();document.getElementById("c"+cur).scrollIntoView({block:"center"})}
+else if(ev.key=="ArrowLeft"||ev.key=="ArrowUp"){cur=Math.max(0,cur-1);mark();document.getElementById("c"+cur).scrollIntoView({block:"center"})}});
+function save(){let t="name,label,pick,mosque,height_m,lat,lon,tip_lat,tip_lon,shadow_az,sun_elev,vec\\n";
+D.forEach(d=>{if(!(d.m in P))return; d.c.forEach((c,k)=>{const y=(P[d.m]==k+1);
+t+=c.name+","+(y?"Y":"N")+","+(y?k+1:"")+","+d.m+","+c.h+","+c.lat+","+c.lon+","+c.tlat+","+c.tlon+","+c.az+","+c.el+","+c.v+"\\n"})});
+const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([t],{type:"text/csv"})); a.download="%KEY%_picks.csv"; a.click()}
+draw();</script></body></html>"""
+    page = page.replace("%TITLE%", _html.escape(title)).replace("%KEY%", key).replace("%DATA%", _json.dumps(cards))
+    path = base + "_pick_review.html"
+    open(path, "w", encoding="utf-8").write(page)
+    return path
+
+
+def write_confirmed(labels_path, log=print):
+    """Confirmed results from a review / pick file: rows marked Y that carry positions -> <file>_confirmed.csv/.shp/.kml."""
+    rows_, flds = _read_table(labels_path)
+    need = {"lat", "lon", "tip_lat", "tip_lon", "height_m"}
+    if not need <= set(flds):
+        return None
+    ok_ = []
+    for r in rows_:
+        if _norm_label(r.get("label")) != 1:
+            continue
+        try:
+            la, lo, tl, to, h = (float(r[k]) for k in ("lat", "lon", "tip_lat", "tip_lon", "height_m"))
+        except Exception:
+            continue
+        ok_.append(dict(name=r.get("name", ""), height_m=round(h, 1), height_ft=round(h * FT, 1), lat=la, lon=lo, tip_lat=tl, tip_lon=to,
+                        mosque=r.get("mosque", ""), shadow_az=r.get("shadow_az", ""), sun_elev=r.get("sun_elev", ""),
+                        dms=f"{dms(lo, 'E', 'W')} {dms(la, 'N', 'S')}", status="confirmed by review"))
+    if not ok_:
+        return None
+    base = os.path.splitext(labels_path)[0] + "_confirmed"
+    cols = ["name", "status", "height_m", "height_ft", "lat", "lon", "tip_lat", "tip_lon", "dms", "mosque", "shadow_az", "sun_elev"]
+    with open(base + ".csv", "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore"); w.writeheader(); w.writerows(ok_)
+    for kind in ("points", "shadow_lines"):
+        sw = shapefile.Writer(f"{base}_{kind}", shapeType=shapefile.POINT if kind == "points" else shapefile.POLYLINE, encoding="utf-8")
+        for fd in (("NAME", "C", 40, 0), ("STATUS", "C", 40, 0), ("HEIGHT_M", "F", 8, 1), ("HEIGHT_FT", "F", 8, 1), ("DMS", "C", 40, 0)):
+            sw.field(*fd)
+        for r in ok_:
+            if kind == "points":
+                sw.point(r["lon"], r["lat"])
+            else:
+                sw.line([[[r["lon"], r["lat"]], [r["tip_lon"], r["tip_lat"]]]])
+            sw.record(str(r["name"])[:40], r["status"], r["height_m"], r["height_ft"], r["dms"])
+        sw.close()
+        open(f"{base}_{kind}.prj", "w").write(PRJ); open(f"{base}_{kind}.cpg", "w").write("UTF-8")
+    with open(base + ".kml", "w", encoding="utf-8") as f:
+        f.write('<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document>')
+        for r in ok_:
+            f.write(f'<Placemark><name>{r["name"]} {r["height_m"]:.0f} m</name><MultiGeometry><Point><extrude>1</extrude>'
+                    f'<altitudeMode>relativeToGround</altitudeMode><coordinates>{r["lon"]},{r["lat"]},{r["height_m"]}</coordinates></Point>'
+                    f'<LineString><coordinates>{r["lon"]},{r["lat"]},0 {r["tip_lon"]},{r["tip_lat"]},0</coordinates></LineString></MultiGeometry></Placemark>')
+        f.write("</Document></kml>")
+    log(f"Confirmed results: {len(ok_)} objects -> {os.path.basename(base)}.csv / _points.shp / _shadow_lines.shp / .kml")
+    return base + ".csv"
+
+
 def write_review_html(rows, img, base, title):
     """Self-contained review page: one card per candidate, Yes/No buttons, saves <name>_labels.csv for training."""
     import base64, io, html as _html
@@ -1745,6 +1912,137 @@ draw();
 
 
 # ======================================================================= second image (basemap / WMS / WMTS / file) check
+def is_wms_url(u):
+    """WMS endpoints: ...?SERVICE=WMS..., ArcGIS Server .../MapServer/WMSServer, GeoServer/MapServer .../wms,
+    ERDAS APOLLO .../ogc/wms/..., or any URL with REQUEST=GetMap / GetCapabilities for a WMS."""
+    ul = (u or "").lower()
+    return ("service=wms" in ul or "/wmsserver" in ul or re.search(r"/wms(/|\?|$)", ul) is not None
+            or "request=getmap" in ul or ("wms" in ul and "{z}" not in ul and "/tile/" not in ul and "wmts" not in ul))
+
+
+# ------------------------------------------------------------------ sign-in for protected imagery services
+SERVICE_AUTH = {"user": None, "password": None, "windows": False, "token": None}
+_HTTP = {"session": None, "key": None, "arcgis_token": {}}
+
+
+def set_service_auth(user=None, password=None, windows=False, token=None):
+    """How to sign in to protected WMS / WMTS / ArcGIS services - the same account you use in ArcGIS Pro:
+    user + password (HTTP Basic, or an ArcGIS Server / Portal token made from them), 'windows' = your Windows login
+    (Integrated Windows Authentication: NTLM / Kerberos, as on company servers), or a ready ArcGIS token."""
+    SERVICE_AUTH.update(user=user or None, password=password or None, windows=bool(windows), token=token or None)
+    _HTTP["session"] = None; _HTTP["arcgis_token"] = {}
+
+
+def _windows_auth():
+    try:
+        from requests_negotiate_sspi import HttpNegotiateAuth   # Windows only (uses your logged-on account)
+        return HttpNegotiateAuth()
+    except Exception:
+        return None
+
+
+def _session():
+    key = (SERVICE_AUTH["user"], SERVICE_AUTH["password"], SERVICE_AUTH["windows"])
+    if _HTTP["session"] is not None and _HTTP["key"] == key:
+        return _HTTP["session"]
+    import requests, urllib.request
+    s = requests.Session()
+    s.headers["User-Agent"] = f"{APP} {VERSION}"
+    try:
+        s.proxies.update({k: v for k, v in urllib.request.getproxies().items() if k in ("http", "https")})  # Windows proxy settings
+    except Exception:
+        pass
+    if SERVICE_AUTH["windows"]:
+        s.auth = _windows_auth()
+    elif SERVICE_AUTH["user"]:
+        s.auth = (SERVICE_AUTH["user"], SERVICE_AUTH["password"] or "")
+    _HTTP["session"], _HTTP["key"] = s, key
+    return s
+
+
+def _arcgis_token_for(url):
+    """ArcGIS Server / Portal: make a token from user + password (as ArcGIS Pro does when you sign in)."""
+    if not SERVICE_AUTH["user"]:
+        return None
+    m_ = re.match(r"(https?://[^/]+/[^/]+)/(rest|services)/", url, re.I)
+    if not m_:
+        return None
+    root = m_.group(1)
+    if root in _HTTP["arcgis_token"]:
+        return _HTTP["arcgis_token"][root]
+    s = _session(); tok = None
+    try:
+        info = s.get(root + "/rest/info?f=json", timeout=20).json()
+        tsu = (info.get("authInfo") or {}).get("tokenServicesUrl") or root + "/tokens/generateToken"
+        r = s.post(tsu, data=dict(username=SERVICE_AUTH["user"], password=SERVICE_AUTH["password"] or "", client="requestip",
+                                  expiration=600, f="json"), timeout=30).json()
+        tok = r.get("token")
+    except Exception:
+        tok = None
+    _HTTP["arcgis_token"][root] = tok
+    return tok
+
+
+def http_get(url, timeout=20):
+    """GET with the service sign-in, Windows proxy settings and the Windows certificate store. Raises with a clear message."""
+    import requests
+    s = _session()
+    tok = SERVICE_AUTH["token"]
+    u = url + (("&" if "?" in url else "?") + "token=" + tok if tok and "token=" not in url else "")
+    r = s.get(u, timeout=timeout)
+    if r.status_code in (401, 403) or (r.status_code == 200 and b'"code":499' in r.content[:300].replace(b" ", b"")):
+        www = r.headers.get("WWW-Authenticate", "")
+        if ("negotiate" in www.lower() or "ntlm" in www.lower()) and not SERVICE_AUTH["windows"] and not SERVICE_AUTH["user"]:
+            a_ = _windows_auth()                          # company server asking for the Windows login: use it, like ArcGIS Pro
+            if a_ is not None:
+                SERVICE_AUTH["windows"] = True; _HTTP["session"] = None
+                r = _session().get(u, timeout=timeout)
+        elif SERVICE_AUTH["user"] and not tok:
+            t2 = _arcgis_token_for(url)
+            if t2:
+                r = s.get(url + ("&" if "?" in url else "?") + "token=" + t2, timeout=timeout)
+    if r.status_code in (401, 403) or (r.status_code == 200 and b'"code":499' in r.content[:300].replace(b" ", b"")):
+        www = r.headers.get("WWW-Authenticate", "")
+        scheme = www.split(" ")[0] if www else ("ArcGIS token" if b"499" in r.content[:300] else "unknown")
+        raise PermissionError(f"The service needs a sign-in (HTTP {r.status_code}, method: {scheme}). Enter the user name and password "
+                              "you use in ArcGIS Pro, or tick 'Use my Windows login' (company servers), or paste a token.")
+    r.raise_for_status()
+    return r.content
+
+
+def test_service(url, log=print):
+    """Check a service URL step by step and say what is wrong (sign-in, certificate, proxy, format)."""
+    u = normalize_service_url(url)
+    log(f"URL as understood: {u}")
+    kind = "WMS" if is_wms_url(u) else "ArcGIS MapServer/ImageServer" if re.search(r"/(map|image)server", u, re.I) else \
+        "XYZ / WMTS tiles" if "{z}" in u.lower() or "{tilematrix}" in u.lower() else "unknown"
+    log(f"Service type: {kind}")
+    try:
+        if kind == "WMS":
+            import urllib.parse as up
+            sp = up.urlsplit(u); q = [(k, v) for k, v in up.parse_qsl(sp.query) if k.lower() not in ("service", "request", "version")]
+            cap_u = up.urlunsplit((sp.scheme, sp.netloc, sp.path, up.urlencode(q), "")); cap_u += ("&" if "?" in cap_u else "?") + "SERVICE=WMS&REQUEST=GetCapabilities"
+            data = http_get(cap_u)
+            names = re.findall(r"<Name>([^<]+)</Name>", data.decode("utf-8", "replace"))
+            log(f"GetCapabilities: OK ({len(data)} bytes); layers: {', '.join(names[1:13] if len(names) > 1 else names)}")
+        elif kind.startswith("ArcGIS"):
+            data = http_get(u.split("?")[0] + "?f=json")
+            log("Service info: " + data[:200].decode("utf-8", "replace"))
+        else:
+            log("Tile URL: will be tested on the first tile.")
+        log("Sign-in: " + ("Windows login" if SERVICE_AUTH["windows"] else "user/password" if SERVICE_AUTH["user"] else
+                           "token" if SERVICE_AUTH["token"] else "none needed"))
+        return True
+    except Exception as ex:
+        msg = str(ex)
+        if "CERTIFICATE" in msg.upper() or "SSL" in msg.upper():
+            msg += "  -> the server's certificate is not trusted by Windows on this PC (ask IT to install the company CA)."
+        elif "ProxyError" in type(ex).__name__ or "proxy" in msg.lower():
+            msg += "  -> proxy problem: check Windows proxy settings."
+        log("FAILED: " + msg)
+        return False
+
+
 def normalize_service_url(u):
     """Accept what people copy: a Map Viewer / Scene Viewer link (...?url=<service>), a REST page URL with ?f=..., spaces."""
     import urllib.parse
@@ -1759,6 +2057,8 @@ def normalize_service_url(u):
     for k in ("url", "URL", "layers_url", "service"):
         if k in qs and qs[k] and qs[k][0].lower().startswith("http"):
             return normalize_service_url(urllib.parse.unquote(qs[k][0]))
+    if is_wms_url(u):
+        return u
     if "/mapserver" in u.lower() or "/imageserver" in u.lower():
         base = u.split("?")[0].rstrip("/")
         keep = {k: v for k, v in qs.items() if k.lower() == "token"}
@@ -1778,7 +2078,9 @@ class SecondImage:
         self.kind = "file"
         u = self.spec.lower()
         if u.startswith("http"):
-            if "/mapserver" in u and "{z}" not in u:
+            if is_wms_url(self.spec):
+                self.kind = "wms"
+            elif ("/mapserver" in u or "/imageserver" in u) and "{z}" not in u:
                 self.kind = "arcgis"; self.base = self.spec.split("?")[0].rstrip("/")
                 if self.base.lower().endswith("/tile"):
                     self.base = self.base[:-5]
@@ -1793,14 +2095,14 @@ class SecondImage:
         self.n = 0; self._meta = {}
 
     def _get(self, url):
-        import urllib.request
-        if self.token:
+        if self.token and "token=" not in url:
             url += ("&" if "?" in url else "?") + "token=" + self.token
         last = None
         for k in range(3):
             try:
-                req = urllib.request.Request(url, headers={"User-Agent": f"{APP} {VERSION}"})
-                return urllib.request.urlopen(req, timeout=20).read()
+                return http_get(url, timeout=20)
+            except PermissionError:
+                raise                                     # wrong / missing sign-in: retrying will not help
             except Exception as e:
                 last = e
                 if "404" in str(e) or "400" in str(e):
@@ -1949,6 +2251,8 @@ class SecondImage:
                          .replace("{TileMatrix}", str(Z_)).replace("{TileCol}", str(tx_)).replace("{TileRow}", str(ty_)))
                 try:
                     return key, np.array(Image.open(io.BytesIO(self._get(u))).convert("RGB"))[:256, :256]
+                except PermissionError:
+                    raise
                 except Exception:
                     return key, None
             keys_ = [(Z, tx, ty) for ty in range(ty0, ty1 + 1) for tx in range(tx0, tx1 + 1)]
@@ -3330,7 +3634,7 @@ def run_mosques(opt, log=print, progress=lambda f: None, stop=lambda: False):
         log(f"Using learned model ({int(model['n_pos'])} confirmed / {int(model['n_neg'])} rejected examples, AUC {float(model['cv_auc']):.2f})")
     else:
         log("No learned model - candidates are ranked by shadow length. Label the review page and use 'Train' to create one.")
-    per = opt.get("per_mosque", 3 if model is not None else 2)
+    per = opt.get("per_mosque", 4 if model is not None else 2)
     max_h = opt.get("max_height", 60.0)
     cands = []
     log(f"STEP Searching around {len(inside)} mosques")
@@ -3424,6 +3728,14 @@ def run_mosques(opt, log=print, progress=lambda f: None, stop=lambda: False):
     rows.sort(key=rank_key)
     for i, (r, p) in enumerate(rows, 1):
         r["name"] = f"MNR-{i:04d}"
+    try:
+        os.makedirs(opt["out_dir"], exist_ok=True)
+        pk = write_pick_html(rows, img, os.path.join(opt["out_dir"], opt.get("out_name", "minaret_scan_heights")), "Minarets")
+        if pk:
+            log(f"Pick page: {os.path.basename(pk)} - one card per mosque with its best shadows numbered 1-4: press the number of the "
+                "real minaret (0 = none), Save picks, then TRAIN with the saved file. The picks become the confirmed results.")
+    except Exception as ex:
+        log(f"  (pick page not written: {ex})")
     n_l = sum(1 for r, _ in rows if r["status"].startswith("likely"))
     log(f"{len(rows)} candidate minaret shadows at or above {min_h:.0f} m around {len(inside)} mosques ({n_l} likely). "
         "Open the review page, mark Yes/No and train: the model learns your imagery.")
@@ -3670,6 +3982,69 @@ def selftest(folder):
             SecondImage._get = _orig_get
     except Exception as ex:
         print("On-demand service test FAILED:", ex); traceback.print_exc(); ok = False
+    # protected services: HTTP Basic sign-in and ArcGIS Server token from user + password, WMSServer URL recognition
+    try:
+        import http.server, base64 as _b64, json as _json
+        _cap = (b'<?xml version="1.0"?><WMT_MS_Capabilities version="1.1.1"><Capability><Request><GetMap><Format>image/png</Format>'
+                b'</GetMap></Request><Layer><Title>r</Title><SRS>EPSG:4326</SRS><Layer><Name>0</Name></Layer></Layer></Capability></WMT_MS_Capabilities>')
+        class _H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+            def _send(self, code, body, ct="text/xml", hdr=None):
+                self.send_response(code); self.send_header("Content-Type", ct)
+                for k_, v_ in (hdr or {}).items():
+                    self.send_header(k_, v_)
+                self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+            def _wms(self, q):
+                if "getcapabilities" in self.path.lower():
+                    return self._send(200, _cap)
+                bb = io.BytesIO(); Image.new("RGB", (int(q.get("WIDTH", ["8"])[0]), int(q.get("HEIGHT", ["8"])[0])), (120, 130, 140)).save(bb, "PNG")
+                return self._send(200, bb.getvalue(), "image/png")
+            def do_GET(self):
+                import urllib.parse as up
+                u_ = up.urlsplit(self.path); q = {k.upper(): v for k, v in up.parse_qs(u_.query).items()}
+                if u_.path == "/basic/wms":
+                    if self.headers.get("Authorization") != "Basic " + _b64.b64encode(b"tester:pw1").decode():
+                        return self._send(401, b"no", hdr={"WWW-Authenticate": 'Basic realm="x"'})
+                    return self._wms(q)
+                if u_.path == "/arcgis/rest/info":
+                    return self._send(200, _json.dumps({"authInfo": {"tokenServicesUrl": f"http://127.0.0.1:{_port}/arcgis/tokens/generateToken"}}).encode(), "application/json")
+                if u_.path.endswith("/WMSServer"):
+                    if q.get("TOKEN", [""])[0] != "TK1":
+                        return self._send(200, b'{"error":{"code":499,"message":"Token Required"}}', "application/json")
+                    return self._wms(q)
+                self._send(404, b"nf")
+            def do_POST(self):
+                import urllib.parse as up
+                d_ = up.parse_qs(self.rfile.read(int(self.headers.get("Content-Length", 0))).decode())
+                ok_ = d_.get("username") == ["tester"] and d_.get("password") == ["pw1"]
+                self._send(200, b'{"token":"TK1"}' if ok_ else b'{"error":{"code":400}}', "application/json")
+        _srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _H); _port = _srv.server_address[1]
+        threading.Thread(target=_srv.serve_forever, daemon=True).start()
+        from rasterio.transform import from_origin as _fo
+        res_ = []
+        for url_, auth_ in ((f"http://127.0.0.1:{_port}/basic/wms?SERVICE=WMS&REQUEST=GetCapabilities", dict(user="tester", password="pw1")),
+                            (f"http://127.0.0.1:{_port}/arcgis/services/Img/MapServer/WMSServer?request=GetCapabilities&service=WMS", dict(user="tester", password="pw1")),
+                            (f"http://127.0.0.1:{_port}/basic/wms?SERVICE=WMS", {})):
+            set_service_auth(**auth_)
+            x_ = SecondImage(url_, folder, log=lambda *a: None)
+            try:
+                a_ = x_.fetch_grid(_fo(46.84, 24.73, 3e-6, 3e-6), 32, 32); res_.append(f"{x_.kind}:ok" if a_.mean() > 100 else f"{x_.kind}:blank")
+            except PermissionError:
+                res_.append(f"{x_.kind}:sign-in needed")
+            finally:
+                x_.close()
+        set_service_auth()
+        _srv.shutdown()
+        good = res_ == ["wms:ok", "wms:ok", "wms:sign-in needed"]
+        wa = ""
+        if os.name == "nt":
+            wa = "; Windows login sign-in: " + ("available" if _windows_auth() is not None else "NOT available")
+            good = good and _windows_auth() is not None
+        print(f"Protected services (Basic sign-in, ArcGIS token, ArcGIS WMSServer URL): {res_}{wa}", "OK" if good else "FAILED")
+        ok = ok and good
+    except Exception as ex:
+        print("Protected service test FAILED:", ex); traceback.print_exc(); ok = False
     # minaret whose shadow starts inside the mosque's own shadow (one dark blob with it): found and measured from the base
     try:
         W2 = 600
@@ -3765,7 +4140,7 @@ def gui():
     from tkinter import ttk, filedialog, messagebox
     root = tk.Tk(); root.title(f"{APP} {VERSION}"); root.geometry(f"880x{max(560, min(980, root.winfo_screenheight() - 90))}+20+10")
     v = {k: tk.StringVar() for k in ("image", "points", "mosques", "area", "out", "elev", "date", "time", "tz", "az", "search", "maxsh", "minh", "dn", "de", "train",
-                                     "second", "token", "elev2", "az2", "geview", "gegsd", "ndsm", "ndsmr")}
+                                     "second", "token", "elev2", "az2", "geview", "gegsd", "ndsm", "ndsmr", "suser", "spass")}
     show_unl = tk.BooleanVar(value=False)
     keep_img = tk.BooleanVar(value=False)
     v["tz"].set("3"); v["search"].set("25"); v["maxsh"].set("80"); v["minh"].set("15"); v["dn"].set("0"); v["de"].set("0"); v["ndsmr"].set("15")
@@ -3837,6 +4212,26 @@ def gui():
     ttk.Label(sf, text="token (if the service needs one)").grid(row=1, column=0, sticky="w"); ttk.Entry(sf, textvariable=v["token"], width=22).grid(row=1, column=1, sticky="w")
     ttk.Label(sf, text="its sun elevation / shadow dir. (blank = calibrate)").grid(row=1, column=2, sticky="e")
     ttk.Entry(sf, textvariable=v["elev2"], width=6).grid(row=1, column=3, sticky="w"); ttk.Entry(sf, textvariable=v["az2"], width=6).grid(row=1, column=4, sticky="w")
+    win_auth = tk.BooleanVar(value=False)
+    af = ttk.Frame(sf); af.grid(row=2, column=0, columnspan=6, sticky="w", pady=(4, 0))
+    ttk.Label(af, text="Sign-in for protected services (image and second image) - the account you use in ArcGIS Pro:  user").pack(side="left")
+    ttk.Entry(af, textvariable=v["suser"], width=14).pack(side="left", padx=2)
+    ttk.Label(af, text="password").pack(side="left")
+    ttk.Entry(af, textvariable=v["spass"], width=12, show="*").pack(side="left", padx=2)
+    ttk.Checkbutton(af, text="use my Windows login", variable=win_auth).pack(side="left", padx=4)
+
+    def test_conn():
+        set_service_auth(v["suser"].get().strip(), v["spass"].get(), win_auth.get(), v["token"].get().strip())
+        urls = [u for u in (v["image"].get().strip(), v["second"].get().strip()) if is_service(u)]
+        if not urls:
+            messagebox.showinfo(APP, "Put a service URL in 'Image' or 'Second image' first."); return
+        txt.delete("1.0", "end")
+        def go():
+            for u in urls:
+                log(f"--- testing {u}")
+                test_service(u, log=log)
+        threading.Thread(target=go, daemon=True).start()
+    ttk.Button(af, text="Test connection", command=test_conn).pack(side="left", padx=4)
     ttk.Label(frm, foreground="#555", text="Automatic modes: Points file is optional - use it only to give 2+ known heights for sun calibration. "
               "Mosques file blank = built-in list. Area = any KML/SHP/CSV, its extent is scanned.", wraplength=760).grid(row=6, column=0, columnspan=3, sticky="w")
     lf = ttk.LabelFrame(frm, text="Sun elevation", padding=8); lf.grid(row=7, column=0, columnspan=3, sticky="we", pady=8)
@@ -3908,6 +4303,7 @@ def gui():
                      second_elev=num("elev2"), second_az=num("az2"), ge_view=v["geview"].get().strip() or None, ge_gsd=num("gegsd"),
                      show_unlikely=show_unl.get(), ndsm=v["ndsm"].get().strip() or None, ndsm_radius=num("ndsmr", 15),
                      keep_image=keep_img.get())
+            set_service_auth(v["suser"].get().strip(), v["spass"].get(), win_auth.get(), v["token"].get().strip())
             if j == "points" and o["ndsm"] and not lines_mode and (not o["image"] or is_service(o["image"])):
                 if not o["points"]:
                     raise ValueError("Choose the points file.")
@@ -4101,6 +4497,10 @@ def main():
     ap.add_argument("--ndsm", help="points mode: nDSM raster (DSM - DTM); height = highest cell near each point, shadow = cross-check (image optional)")
     ap.add_argument("--ndsm-radius", type=float, default=15.0, help="nDSM search radius around each point, m (default 15)")
     ap.add_argument("--show-unlikely", action="store_true", help="automatic modes: keep 'unlikely' candidates in the results")
+    ap.add_argument("--user", help="sign-in for protected imagery services (the account you use in ArcGIS Pro)")
+    ap.add_argument("--password", help="password for --user")
+    ap.add_argument("--windows-auth", action="store_true", help="sign in to company services with your Windows login (NTLM / Kerberos)")
+    ap.add_argument("--test-service", help="check a service URL (sign-in, certificate, proxy, layers) and exit")
     ap.add_argument("--keep-image", action="store_true", help="imagery service: also save the area as a GeoTIFF (default: read on demand, in memory)")
     ap.add_argument("--second", help="second view: image file, ArcGIS .../MapServer URL, XYZ/WMTS URL with {z}/{x}/{y}, or WMS URL")
     ap.add_argument("--second-token"); ap.add_argument("--second-zoom", type=int, default=19)
@@ -4113,6 +4513,9 @@ def main():
     ap.add_argument("--mosques", help="your own mosques file (points or outlines: CSV/SHP/KML) for the minaret search")
     ap.add_argument("--spread", type=float, default=20); ap.add_argument("--step", type=float, default=4)
     a = ap.parse_args()
+    set_service_auth(a.user, a.password, a.windows_auth, a.second_token)
+    if a.test_service:
+        sys.exit(0 if test_service(a.test_service) else 1)
     if a.selftest:
         sys.exit(0 if selftest(a.selftest) else 1)
     if a.train:
