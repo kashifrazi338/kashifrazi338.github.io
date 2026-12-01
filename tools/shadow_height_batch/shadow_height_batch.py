@@ -87,7 +87,7 @@ import shapefile
 from PIL import Image, ImageDraw, ImageFont
 
 APP = "Shadow Height Batch"
-VERSION = "3.9.8"
+VERSION = "3.9.9"
 D2R, R2D = math.pi / 180.0, 180.0 / math.pi
 FT = 3.28084
 # automatic modes: minaret / mast shadows are 1.4-2.5 m wide; gaps between buildings and kerb lines are thinner
@@ -619,9 +619,352 @@ PRJ = ('GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",SPHEROID["WGS_1984",6378137.0,2
        'PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]]')
 
 
+# ======================================================================= correction with reference heights
+# Heights from shadows carry two systematic errors that a few objects of known height reveal:
+#   - the sun elevation (image date / time not exact, or a re-served mosaic): every height off by the same FACTOR
+#   - the measured shadow too long / short (shadow edge blur, base merged with a wall shadow): every height off by about
+#     the same number of METRES (at a 68 deg sun, 1 m of shadow = 2.5 m of height)
+# The correction fits both from reference heights (eTOD / survey obstacles, or your own corrected values) and applies
+# it to every result. Leave-one-out error tells how good it is.
+_REF_EXPLICIT = ("actualh", "actualhm", "actualheight", "actualheightm", "actual", "refh", "refhm", "refheight", "refheightm", "referenceh",
+                 "referenceheight", "referenceheightm", "refhgt", "trueh", "truehm", "trueheight", "trueheightm", "correcth", "correcthm",
+                 "correctheight", "correctheightm", "correct", "knownh", "knownhm", "knownheight", "knownheightm", "knownheig", "realh",
+                 "realheight", "realheightm", "surveyh", "surveyheight", "etodh", "etodheight", "checkh", "qch", "qcheight")
+_REF_GENERIC = ("agl", "aglm", "heightagl", "hgtagl", "aglheight", "aglhgt", "obsheight", "obsthgt", "obshgt", "obstheight", "obstacleheight",
+                "obstaclehe", "heightm", "height", "hgt", "hgtm")
+
+
+def _nk(k):
+    return re.sub(r"[^a-z0-9]", "", str(k).lower())
+
+
+def _fnum(v):
+    try:
+        f = float(str(v).strip().replace(",", "."))
+        return f if math.isfinite(f) else None
+    except Exception:
+        return None
+
+
+def _ref_column(fields, own_result):
+    nk = {_nk(f): f for f in fields}
+    for c in _REF_EXPLICIT + (() if own_result else _REF_GENERIC):
+        if c in nk:
+            return nk[c]
+    return None
+
+
+def _shp_lonlat(path, shape):
+    pts = shape.points
+    if not pts:
+        return None
+    x = sum(p[0] for p in pts) / len(pts); y = sum(p[1] for p in pts) / len(pts)
+    prj = os.path.splitext(path)[0] + ".prj"
+    if os.path.exists(prj) and "PROJCS" in open(prj, errors="replace").read().upper():
+        if not hasattr(_shp_lonlat, "_crs") or _shp_lonlat._crs[0] != prj:
+            _shp_lonlat._crs = (prj, rasterio.crs.CRS.from_wkt(open(prj, errors="replace").read()))
+        xs, ys = warp_transform(_shp_lonlat._crs[1], "EPSG:4326", [x], [y])
+        x, y = xs[0], ys[0]
+    return y, x
+
+
+def read_table_any(path):
+    """CSV / TXT / shapefile -> (list of dict with lower-case keys and _lat/_lon, field names)."""
+    ext = os.path.splitext(path)[1].lower()
+    if ext == ".shp":
+        r = shapefile.Reader(path)
+        try:
+            fl = [f[0] for f in r.fields[1:]]
+            out = []
+            for sr in r.iterShapeRecords():
+                d = {k.lower(): v for k, v in zip(fl, sr.record)}
+                ll = _shp_lonlat(path, sr.shape)
+                if ll:
+                    d["_lat"], d["_lon"] = ll
+                out.append(d)
+        finally:
+            r.close()
+        return out, [f.lower() for f in fl]
+    if ext not in (".csv", ".txt"):
+        raise ValueError("Use a CSV or a shapefile (in ArcGIS Pro: Export Features / Export Table).")
+    rows, fields = _read_table(path)
+    nk = {_nk(f): f for f in fields}
+    cla = next((nk[c] for c in ("lat", "latitude", "y", "pointy", "ycoord", "lat_dd") if c in nk), None)
+    clo = next((nk[c] for c in ("lon", "long", "longitude", "x", "pointx", "xcoord", "lon_dd") if c in nk), None)
+    cc = next((nk[c] for c in ("dms", "coord", "coordinates", "location") if c in nk), None)
+    for d in rows:
+        ll = None
+        if cla and clo and _fnum(d.get(cla)) is not None and _fnum(d.get(clo)) is not None:
+            ll = (_fnum(d[cla]), _fnum(d[clo]))
+        elif cc and d.get(cc):
+            ll = parse_coord_text(d[cc])
+        if ll and not (abs(ll[0]) < 1e-9 and abs(ll[1]) < 1e-9):
+            d["_lat"], d["_lon"] = ll
+    return rows, fields
+
+
+def read_reference_heights(path, log=print):
+    """Objects with correct heights: list of dict(name, lat, lon, h)."""
+    rows, fields = read_table_any(path)
+    own = "shadow_m" in fields or "shadow_m" in [f.lower() for f in fields]
+    col = _ref_column(fields, own)
+    if not col:
+        raise ValueError(f"{os.path.basename(path)}: no height column found. Name it ACTUAL_H (or REF_H / HEIGHT_M / AGL) - "
+                         + ("in a result of this program the field must be ACTUAL_H, REF_H or CORRECT_H (HEIGHT_M is the measured one)." if own else ""))
+    out = []
+    for i, d in enumerate(rows, 1):
+        h = _fnum(d.get(col))
+        if h is None or h <= 0 or "_lat" not in d:
+            continue
+        nm = next((str(d[k]) for k in ("name", "id", "obst_id", "objectid", "fid", "serialnumb") if d.get(k) not in (None, "")), f"R{i}")
+        out.append(dict(name=nm, lat=d["_lat"], lon=d["_lon"], h=h))
+    log(f"Reference heights: {len(out)} objects from {os.path.basename(path)} (column '{col}')")
+    return out
+
+
+def _m_between(la1, lo1, la2, lo2):
+    return math.hypot((la1 - la2) * 110700.0, (lo1 - lo2) * 111320.0 * math.cos(la1 * D2R))
+
+
+def _cal_ok(r):
+    return all(_fnum(r.get(k)) is not None for k in ("shadow_m", "sun_elev", "height_m", "lat", "lon")) and 1 < _fnum(r["sun_elev"]) < 89.5
+
+
+def match_references(rows, refs, max_dist=25.0):
+    """Each reference -> the nearest result (shadow base or tip) within max_dist m; every result used once."""
+    cand = [r for r, _ in rows if _cal_ok(r)]
+    pairs, used = [], set()
+    order = []
+    for q in refs:
+        best = None
+        for r in cand:
+            d_ = _m_between(q["lat"], q["lon"], _fnum(r["lat"]), _fnum(r["lon"]))
+            if _fnum(r.get("tip_lat")) is not None and _fnum(r.get("tip_lon")) is not None:
+                d_ = min(d_, _m_between(q["lat"], q["lon"], _fnum(r["tip_lat"]), _fnum(r["tip_lon"])) + 3.0)
+            st_ = str(r.get("status", ""))
+            d_ += 8.0 if st_.startswith("unlikely") else 0.0         # prefer the reported candidate at the same place
+            if d_ <= max_dist + (8.0 if st_.startswith("unlikely") else 0.0) and (best is None or d_ < best[0]):
+                best = (d_, r)
+        if best:
+            order.append((best[0], q, best[1]))
+    for d_, q, r in sorted(order, key=lambda t: t[0]):
+        if id(r) in used:
+            continue
+        used.add(id(r)); pairs.append((r, q, d_))
+    return pairs
+
+
+def fit_correction(pairs):
+    """pairs: (shadow s, tan(sun) t, reference R). Returns dict(k, b, model, rmse_fit, rmse_loo, keep) - corrected height
+    = k * t * (s - b)."""
+    s = np.array([p[0] for p in pairs], float); t = np.array([p[1] for p in pairs], float); R = np.array([p[2] for p in pairs], float)
+    n = len(s)
+
+    def fit(idx, model):
+        si, ti, Ri = s[idx], t[idx], R[idx]
+        if model == "sun":
+            k = float((Ri * ti * si).sum() / max(1e-9, ((ti * si) ** 2).sum())); b = 0.0
+        elif model == "shadow":
+            k = 1.0; b = float((ti * (ti * si - Ri)).sum() / max(1e-9, (ti ** 2).sum()))
+        else:
+            A = np.c_[ti * si, ti]
+            (a_, c_), *_ = np.linalg.lstsq(A, Ri, rcond=None)
+            if a_ <= 0:
+                return None
+            k, b = float(a_), float(-c_ / a_)
+        if not (0.5 <= k <= 1.7 and -6.0 <= b <= 8.0):
+            return None
+        return k, b
+
+    def pred(kb, idx):
+        return kb[0] * t[idx] * np.maximum(0.0, s[idx] - kb[1])
+
+    def loo(model):
+        if n < (4 if model == "both" else 2):
+            return None
+        e = []
+        for i in range(n):
+            idx = np.array([j for j in range(n) if j != i])
+            kb = fit(idx, model)
+            if kb is None:
+                return None
+            e.append(float(pred(kb, np.array([i]))[0] - R[i]))
+        return float(np.sqrt(np.mean(np.square(e))))
+
+    keep = np.arange(n)
+    res = {}
+    for model in ("sun", "shadow", "both"):
+        if n < (4 if model == "both" else 1):
+            continue
+        kb = fit(keep, model)
+        if kb is None:
+            continue
+        res[model] = dict(k=kb[0], b=kb[1], loo=loo(model), fit=float(np.sqrt(np.mean((pred(kb, keep) - R) ** 2))))
+    if not res:
+        return None
+    if n == 1:
+        model = "sun"
+    else:
+        one = [m for m in ("sun", "shadow") if m in res and res[m]["loo"] is not None]
+        model = min(one, key=lambda m: res[m]["loo"]) if one else next(iter(res))
+        if "both" in res and res["both"]["loo"] is not None and res["both"]["loo"] < 0.85 * (res[model]["loo"] or 1e9):
+            model = "both"
+    out = dict(res[model]); out["model"] = model; out["n"] = n
+    out["before"] = float(np.sqrt(np.mean((t * s - R) ** 2)))
+    out["all"] = res
+    return out
+
+
+def apply_reference_heights(rows, opt, log=print, refs=None, pairs=None):
+    """Correct the heights of rows [(r, p)] with reference heights (opt['ref_heights'] file, or refs / pairs given).
+    Returns the fit or None. Rows are changed in place (once)."""
+    st = opt.setdefault("_ref_state", {})              # shared by the copies of opt made in one run (structures + minarets)
+    todo = [(r, p) for r, p in rows if not r.get("_cal")]
+    if not todo:
+        return st.get("fit")
+    if pairs is None:
+        if refs is None:
+            if not opt.get("ref_heights"):
+                return None
+            refs = st.get("refs")
+            if refs is None:
+                refs = st["refs"] = read_reference_heights(opt["ref_heights"], log)
+        pairs = match_references(todo, refs, opt.get("ref_dist", 25.0))
+    good, bad = [], []
+    for r, q, d_ in pairs:
+        h = _fnum(r["height_m"])
+        (good if 0.4 <= q["h"] / max(0.1, h) <= 2.5 else bad).append((r, q, d_))
+    for r, q, d_ in bad:
+        log(f"  reference {q['name']} ({q['h']:.1f} m) next to {r.get('name')} ({_fnum(r['height_m']):.1f} m): too different - "
+            "probably another object's shadow, not used")
+    fit = None
+    if good:
+        fit = fit_correction([(_fnum(r["shadow_m"]), math.tan(_fnum(r["sun_elev"]) * D2R), q["h"]) for r, q, _ in good])
+        if fit and fit["n"] >= 5:                       # one wrong match must not bend the correction: drop clear outliers, refit
+            res_ = [abs(fit["k"] * math.tan(_fnum(r["sun_elev"]) * D2R) * max(0.0, _fnum(r["shadow_m"]) - fit["b"]) - q["h"]) for r, q, _ in good]
+            lim = max(4.0, 3.0 * 1.4826 * float(np.median(res_)))
+            out_ = [g for g, e in zip(good, res_) if e > lim]
+            if out_ and len(good) - len(out_) >= 4:
+                for r, q, _ in out_:
+                    log(f"  reference {q['name']} ({q['h']:.1f} m) vs {r.get('name')} ({_fnum(r['height_m']):.1f} m): far off the others - not used")
+                good = [g for g, e in zip(good, res_) if e <= lim]
+                fit = fit_correction([(_fnum(r["shadow_m"]), math.tan(_fnum(r["sun_elev"]) * D2R), q["h"]) for r, q, _ in good])
+    if fit is None and st.get("fit"):
+        fit = st["fit"]
+        log(f"  no reference object among these results - using the correction found before on this image")
+    if fit is None:
+        if opt.get("ref_heights") or refs is not None or pairs:
+            log(f"Reference heights: none of the {len(refs or pairs or [])} reference objects lies within {opt.get('ref_dist', 25.0):.0f} m of a "
+                "result here - heights NOT corrected.")
+        return None
+    st["fit"] = fit
+    k, b = fit["k"], fit["b"]
+    before = {id(r): _fnum(r["height_m"]) for r, _, _ in good}
+    for r, p in todo:
+        r["_cal"] = True
+        if not _cal_ok(r):
+            continue
+        s0, el0 = _fnum(r["shadow_m"]), _fnum(r["sun_elev"])
+        s1 = max(0.0, s0 - b); el1 = math.degrees(math.atan(k * math.tan(el0 * D2R)))
+        h = s1 * math.tan(el1 * D2R)
+        r.update(height_m=round(h, 1), height_ft=round(h * FT, 1), shadow_m=round(s1, 2), sun_elev=round(el1, 2),
+                 height_low_m=round(max(0.0, (s1 - 1) * math.tan((el1 - 1) * D2R)), 1), height_high_m=round((s1 + 1) * math.tan((el1 + 1) * D2R), 1))
+        note = f"corrected with {fit['n']} reference heights"
+        r["sun_source"] = (str(r.get("sun_source") or "") + "; " if r.get("sun_source") else "") + note
+    for r, q, d_ in good:
+        r["known_height_m"] = round(q["h"], 1); r["error_vs_known_m"] = round(_fnum(r["height_m"]) - q["h"], 1)
+    what = {"sun": f"sun elevation was off: every height x {k:.3f}",
+            "shadow": f"shadows measured {b:+.1f} m too long: shadow length {-b:+.1f} m",
+            "both": f"sun factor x {k:.3f} and shadow length {-b:+.1f} m"}[fit["model"]]
+    log(f"STEP Heights corrected with {fit['n']} reference heights - {what}")
+    log(f"  error against the references: before {fit['before']:.1f} m RMS -> after {fit['fit']:.1f} m"
+        + (f" (checked by leaving each reference out in turn: {fit['loo']:.1f} m)" if fit.get("loo") is not None else
+           "  - only 1 reference: add 3 or more for a reliable correction"))
+    for r, q, d_ in sorted(good, key=lambda g: str(g[0].get("name"))):
+        log(f"    {str(r.get('name')):<12} measured {before[id(r)]:6.1f} m   reference {q['h']:6.1f} m   corrected {_fnum(r['height_m']):6.1f} m   ({d_:.0f} m apart)")
+    if fit["model"] != "sun" and fit["n"] >= 2:
+        log("  The shadows of thin objects are measured too long here (the base merges with a wall / roof shadow, or the edge is soft).")
+    try:
+        base = os.path.join(opt["out_dir"], opt.get("out_name", "shadow_heights"))
+        os.makedirs(opt["out_dir"], exist_ok=True)
+        with open(base + "_reference_check.csv", "w", newline="", encoding="utf-8-sig") as f:
+            w = csv.writer(f); w.writerow(["result", "reference", "reference_m", "measured_m", "corrected_m", "error_after_m", "apart_m"])
+            for r, q, d_ in good:
+                w.writerow([r.get("name"), q["name"], q["h"], before[id(r)], r["height_m"], r["error_vs_known_m"], round(d_, 1)])
+    except Exception:
+        pass
+    return fit
+
+
+def read_result_rows(path):
+    """A result of this program (CSV, or the _points shapefile) -> rows [(r, {})] with numbers."""
+    tab, fields = read_table_any(path)
+    shp = {"name": "name", "status": "status", "height_m": "height_m", "h_low_m": "height_low_m", "h_high_m": "height_high_m",
+           "shadow_m": "shadow_m", "shadow_az": "shadow_az", "sun_elev": "sun_elev", "dms": "dms", "model": "model_score", "type": "type",
+           "ndsm_m": "ndsm_height_m"}
+    rows = []
+    for d in tab:
+        r = {}
+        for k, v in d.items():
+            r[shp.get(k, k) if path.lower().endswith(".shp") else k] = v
+        if "_lat" in d:
+            r["lat"], r["lon"] = d["_lat"], d["_lon"]
+        for k in ("height_m", "height_low_m", "height_high_m", "height_ft", "shadow_m", "shadow_az", "sun_elev", "lat", "lon", "tip_lat",
+                  "tip_lon", "model_score", "ndsm_height_m", "known_height_m"):
+            if k in r:
+                r[k] = _fnum(r[k]) if str(r[k]).strip() not in ("", "None") else ""
+        if r.get("height_m") in ("", None) or r.get("lat") in ("", None):
+            continue
+        if r.get("tip_lat") in ("", None) and _fnum(r.get("shadow_m")) and _fnum(r.get("shadow_az")) is not None:
+            a_ = _fnum(r["shadow_az"]) * D2R; s_ = _fnum(r["shadow_m"])
+            r["tip_lat"] = r["lat"] + s_ * math.cos(a_) / 110700.0
+            r["tip_lon"] = r["lon"] + s_ * math.sin(a_) / (111320.0 * math.cos(r["lat"] * D2R))
+        r["status"] = str(r.get("status") or "ok"); r["name"] = str(r.get("name") or f"R{len(rows) + 1}")
+        r.setdefault("dms", f"{dms(r['lon'], 'E', 'W')} {dms(r['lat'], 'N', 'S')}")
+        rows.append((r, {}))
+    if not rows:
+        raise ValueError(f"No results with a height could be read from {os.path.basename(path)}.")
+    return rows, fields
+
+
+def correct_result_file(result_path, ref_path=None, log=print, out_dir=None):
+    """Correct an existing result (CSV or _points.shp) with reference heights - no new run. The references are a column
+    ACTUAL_H / REF_H / CORRECT_H typed into the result itself, or a separate file (eTOD / survey obstacles), matched by place."""
+    rows, fields = read_result_rows(result_path)
+    log(f"--- {APP} {VERSION}  correct heights of {os.path.basename(result_path)} ({len(rows)} results)")
+    stem = os.path.splitext(os.path.basename(result_path))[0]
+    for suf in ("_points", "_shadow_lines", "_all_candidates_points"):
+        if stem.endswith(suf):
+            stem = stem[: -len(suf)]
+    opt = dict(out_dir=out_dir or os.path.dirname(os.path.abspath(result_path)), out_name=stem + "_corrected", show_unlikely=True)
+    own = _ref_column(fields, True)
+    if ref_path and os.path.abspath(ref_path) != os.path.abspath(result_path):
+        refs = read_reference_heights(ref_path, log)
+        fit = apply_reference_heights(rows, opt, log, refs=refs)
+    elif own:
+        pairs = []
+        for r, _ in rows:
+            h = _fnum(r.get(own.lower()))
+            if h and h > 0 and _cal_ok(r):
+                pairs.append((r, dict(name=r["name"], lat=r["lat"], lon=r["lon"], h=h), 0.0))
+        log(f"Reference heights: {len(pairs)} results have a value in '{own}'")
+        if not pairs:
+            raise ValueError(f"Type the correct height into '{own}' for 3 or more results (or give a reference file).")
+        fit = apply_reference_heights(rows, opt, log, pairs=pairs)
+    else:
+        raise ValueError("No reference heights: add a field ACTUAL_H to the result (in ArcGIS Pro: Add Field, Double) and type the correct "
+                         "height for 3 or more objects - or choose a reference file (eTOD / survey obstacles with a height column).")
+    if not fit:
+        raise ValueError("No result could be matched with a reference height - nothing corrected.")
+    write_outputs(rows, None, opt, None, None, "", log)
+    return os.path.join(opt["out_dir"], opt["out_name"] + ".csv"), fit
+
+
 def write_outputs(rows, img, opt, shaz, el, el_src, log):
     out = opt["out_dir"]; os.makedirs(out, exist_ok=True)
     base = os.path.join(out, opt.get("out_name", "shadow_heights"))
+    if opt.get("ref_heights"):
+        apply_reference_heights(rows, opt, log)
     all_rows = rows
     # automatic modes: candidates the model rates 'unlikely' are not results - keep them out of the CSV / shapefiles / KML /
     # review sheet (they stay in <name>_unlikely.csv and on the review page, where they can be labelled for training)
@@ -660,7 +1003,7 @@ def write_outputs(rows, img, opt, shaz, el, el_src, log):
         sw = shapefile.Writer(f"{base}_{kind}", shapeType=shapefile.POINT if kind == "points" else shapefile.POLYLINE, encoding="utf-8")
         for fd in (("NAME", "C", 40, 0), ("STATUS", "C", 60, 0), ("HEIGHT_M", "F", 8, 1), ("H_LOW_M", "F", 8, 1), ("H_HIGH_M", "F", 8, 1),
                    ("SHADOW_M", "F", 8, 2), ("SHADOW_AZ", "F", 6, 1), ("SUN_ELEV", "F", 6, 2), ("DMS", "C", 40, 0),
-                   ("MODEL", "F", 8, 2), ("CONFIRM", "C", 3, 0), ("TYPE", "C", 24, 0), ("NDSM_M", "F", 8, 1)):
+                   ("MODEL", "F", 8, 2), ("CONFIRM", "C", 3, 0), ("TYPE", "C", 24, 0), ("NDSM_M", "F", 8, 1), ("REF_H_M", "F", 8, 1)):
             sw.field(*fd)
         for r, _ in ok:
             if kind == "points":
@@ -671,7 +1014,7 @@ def write_outputs(rows, img, opt, shaz, el, el_src, log):
                 continue
             nv = lambda k: r.get(k) if r.get(k) not in ("", None) else None
             sw.record(str(r["name"])[:40], r["status"][:60], r["height_m"], nv("height_low_m"), nv("height_high_m"), nv("shadow_m"), nv("shadow_az"), nv("sun_elev"),
-                      r.get("dms", ""), nv("model_score"), "", str(r.get("type", ""))[:24], nv("ndsm_height_m"))
+                      r.get("dms", ""), nv("model_score"), "", str(r.get("type", ""))[:24], nv("ndsm_height_m"), nv("known_height_m"))
         sw.close()
         open(f"{base}_{kind}.prj", "w").write(PRJ); open(f"{base}_{kind}.cpg", "w").write("UTF-8")
     if unl and not opt.get("show_unlikely"):           # every candidate with its rating, for checking in GIS
@@ -762,7 +1105,7 @@ def write_outputs(rows, img, opt, shaz, el, el_src, log):
     from collections import Counter
     cnt = Counter(str(r.get("status", "")).split(" - ")[0].split(" / ")[0].split(":")[0] for r, _ in rows)
     log(f"Done: {len(rows)} rows (" + ", ".join(f"{v} {k}" for k, v in cnt.most_common()) + f"). Outputs in {out}")
-    log("   " + ", ".join(os.path.basename(base) + s for s in (".csv", "_points.shp", "_shadow_lines.shp", ".kml", "_review.jpg")))
+    log("   " + ", ".join(os.path.basename(base) + s for s in (".csv", "_points.shp", "_shadow_lines.shp", ".kml", "_review.jpg") if os.path.exists(base + s)))
 
 
 # ======================================================================= wide shadows (buildings, tanks) and lattice towers
@@ -3933,6 +4276,8 @@ def run_mosques(opt, log=print, progress=lambda f: None, stop=lambda: False):
     rows.sort(key=rank_key)
     for i, (r, p) in enumerate(rows, 1):
         r["name"] = f"MNR-{i:04d}"
+    if opt.get("ref_heights"):
+        apply_reference_heights(rows, dict(opt, out_name=opt.get("out_name", "minaret_scan_heights")), log)
     try:
         os.makedirs(opt["out_dir"], exist_ok=True)
         pk = write_pick_html(rows, img, os.path.join(opt["out_dir"], opt.get("out_name", "minaret_scan_heights")), "Minarets")
@@ -4003,6 +4348,39 @@ def selftest(folder):
         ok = ok and e2 <= 3.0
     except Exception as ex:
         print("JP2 read test FAILED:", ex); ok = False
+    # reference heights: a wrong sun (55 instead of 50 deg -> heights x1.22) is corrected from 4 known heights; then the
+    # same correction on a finished result (ACTUAL_H typed into its points shapefile, shadows 3 m too long)
+    try:
+        rcsv = os.path.join(folder, "selftest_refs.csv")
+        with open(rcsv, "w", newline="") as f:
+            w = csv.writer(f); w.writerow(["obst_id", "lat", "lon", "height_agl"])
+            for i, ((c, r, h), la, lo) in enumerate(zip(towers, lats, lons), 1):
+                if i <= 4:
+                    w.writerow([f"E{i}", la + 3 / 110700.0, lo, h])           # survey point a few metres off
+        rows3 = run_batch(dict(image=tif, points=pcsv, out_dir=os.path.join(folder, "selftest_refcal"), search_m=8, max_shadow_m=80,
+                               sun_elev=55.0, shadow_az=None, min_height=None, ref_heights=rcsv, _ref_state={}), log=print)
+        e3 = max(abs((r.get("height_m") or 0) - h) for (c, r_, h), r in zip(towers, rows3))
+        rp_ = os.path.join(folder, "selftest_refcal", "shadow_heights_points.shp")
+        rd_ = shapefile.Reader(rp_); fl_ = [f_[0] for f_ in rd_.fields[1:]]
+        recs_ = [(sr.shape.points[0], dict(zip(fl_, sr.record))) for sr in rd_.iterShapeRecords()]; rd_.close()
+        wr_ = shapefile.Writer(os.path.join(folder, "selftest_refcal", "edited_points"), shapeType=shapefile.POINT)
+        for fd_ in (("NAME", "C", 40, 0), ("STATUS", "C", 60, 0), ("HEIGHT_M", "F", 8, 1), ("SHADOW_M", "F", 8, 2), ("SHADOW_AZ", "F", 6, 1),
+                    ("SUN_ELEV", "F", 6, 2), ("ACTUAL_H", "F", 8, 1)):
+            wr_.field(*fd_)
+        truth_ = {}
+        for i, ((x_, y_), d_) in enumerate(recs_):
+            s_ = float(d_["SHADOW_M"]) + 3.0; t_ = math.tan(float(d_["SUN_ELEV"]) * D2R)
+            truth_[d_["NAME"]] = (s_ - 3.0) * t_
+            wr_.point(x_, y_); wr_.record(d_["NAME"], "ok", round(s_ * t_, 1), s_, d_["SHADOW_AZ"], d_["SUN_ELEV"], round(truth_[d_["NAME"]], 1) if i < 4 else None)
+        wr_.close(); open(os.path.join(folder, "selftest_refcal", "edited_points.prj"), "w").write(PRJ)
+        out4, fit4 = correct_result_file(os.path.join(folder, "selftest_refcal", "edited_points.shp"), None, log=print)
+        e4 = max(abs(float(r_["height_m"]) - truth_[r_["name"]]) for r_ in csv.DictReader(open(out4, encoding="utf-8-sig")))
+        ok_ref = e3 <= 3.0 and e4 <= 0.3 and abs(fit4["b"] - 3.0) < 0.2
+        print(f"Reference heights: wrong sun corrected, max error {e3:.1f} m; finished result corrected (ACTUAL_H), max error {e4:.2f} m",
+              "OK" if ok_ref else "FAILED")
+        ok = ok and ok_ref
+    except Exception as ex:
+        print("Reference heights test FAILED:", ex); traceback.print_exc(); ok = False
     # automatic modes on the same image: must find exactly the 6 towers
     try:
         mcsv = os.path.join(folder, "selftest_mosques.csv")
@@ -4354,7 +4732,7 @@ def gui():
     from tkinter import ttk, filedialog, messagebox
     root = tk.Tk(); root.title(f"{APP} {VERSION}"); root.geometry(f"880x{max(560, min(980, root.winfo_screenheight() - 90))}+20+10")
     v = {k: tk.StringVar() for k in ("image", "points", "mosques", "area", "out", "elev", "date", "time", "tz", "az", "search", "maxsh", "minh", "dn", "de", "train",
-                                     "second", "token", "elev2", "az2", "geview", "gegsd", "ndsm", "ndsmr", "suser", "spass")}
+                                     "second", "token", "elev2", "az2", "geview", "gegsd", "ndsm", "ndsmr", "suser", "spass", "ref")}
     show_unl = tk.BooleanVar(value=False)
     keep_img = tk.BooleanVar(value=False)
     v["tz"].set("3"); v["search"].set("25"); v["maxsh"].set("80"); v["minh"].set("15"); v["dn"].set("0"); v["de"].set("0"); v["ndsmr"].set("15")
@@ -4416,6 +4794,9 @@ def gui():
     ttk.Label(nf, text="points mode: height = highest nDSM (DSM - DTM) cell within").pack(side="left")
     ttk.Entry(nf, textvariable=v["ndsmr"], width=5).pack(side="left", padx=4)
     ttk.Label(nf, text="m of each point; the shadow is the cross-check. Image may be blank.").pack(side="left")
+    row(14, "Reference heights (optional)", v["ref"], lambda: v["ref"].set(filedialog.askopenfilename(filetypes=[("Points with heights", "*.shp *.csv *.txt"), ("All", "*.*")])))
+    ttk.Label(frm, foreground="#555", wraplength=760, text="Objects whose correct height you know (eTOD / survey obstacles, or a result where you typed ACTUAL_H): "
+              "3 or more inside the area. The heights of all results are corrected to match them (sun error and shadow-length error).").grid(row=15, column=1, columnspan=2, sticky="w")
     gf = ttk.Frame(frm); gf.grid(row=11, column=1, sticky="w")
     ttk.Label(gf, text="for a Google Earth screenshot (JPG). Pixel size m (optional, from the scale bar):").pack(side="left")
     ttk.Entry(gf, textvariable=v["gegsd"], width=8).pack(side="left", padx=4)
@@ -4516,7 +4897,7 @@ def gui():
                      second=v["second"].get().strip() or None, second_token=v["token"].get().strip() or None,
                      second_elev=num("elev2"), second_az=num("az2"), ge_view=v["geview"].get().strip() or None, ge_gsd=num("gegsd"),
                      show_unlikely=show_unl.get(), ndsm=v["ndsm"].get().strip() or None, ndsm_radius=num("ndsmr", 15),
-                     keep_image=keep_img.get())
+                     keep_image=keep_img.get(), ref_heights=v["ref"].get().strip() or None, _ref_state={})
             set_service_auth(v["suser"].get().strip(), v["spass"].get(), win_auth.get(), v["token"].get().strip())
             if j == "points" and o["ndsm"] and not lines_mode and (not o["image"] or is_service(o["image"])):
                 if not o["points"]:
@@ -4678,6 +5059,33 @@ def gui():
         threading.Thread(target=work, daemon=True).start()
     run_btn = ttk.Button(bf, text="Run", command=start); run_btn.pack(side="left", padx=6)
     stop_btn = ttk.Button(bf, text="Stop", state="disabled", command=lambda: (stop_flag.update(stop=True), status.set("stopping after the current step ..."))); stop_btn.pack(side="left", padx=6)
+    def correct_existing():
+        rp = filedialog.askopenfilename(title="Result to correct (the CSV or the _points shapefile of a run)",
+                                        filetypes=[("Results", "*.shp *.csv"), ("All", "*.*")])
+        if not rp:
+            return
+        try:
+            has_col = _ref_column(read_table_any(rp)[1], True)
+        except Exception as ex:
+            messagebox.showerror(APP, str(ex)); return
+        ref = v["ref"].get().strip() or None
+        if not has_col and not ref:
+            ref = filedialog.askopenfilename(title="Reference heights (no ACTUAL_H field in the result): eTOD / survey obstacles with a height column",
+                                             filetypes=[("Points with heights", "*.shp *.csv *.txt"), ("All", "*.*")]) or None
+            if not ref:
+                return
+        if has_col and not v["ref"].get().strip():
+            ref = None
+        txt.delete("1.0", "end"); pstate.update(out=os.path.dirname(os.path.abspath(rp)), run0=time.time())
+        def go():
+            try:
+                out_, fit_ = correct_result_file(rp, ref, log=log)
+                root.after(0, lambda: messagebox.showinfo(APP, f"Corrected results:\n{out_}\n(+ _points.shp, _shadow_lines.shp, .kml, _reference_check.csv)\n\n"
+                                                          f"Error against the references: {fit_['before']:.1f} m before -> {fit_['fit']:.1f} m after"))
+            except Exception as ex:
+                log("ERROR: " + str(ex)); root.after(0, lambda: messagebox.showerror(APP, str(ex)))
+        threading.Thread(target=go, daemon=True).start()
+    ttk.Button(bf, text="Correct heights of a result...", command=correct_existing).pack(side="left", padx=6)
     status = tk.StringVar(value="")
     ttk.Label(bf, textvariable=status, foreground="#1a5fb4").pack(side="left", padx=10)
     log("Measure at points: CSV with name, lat, lon (or a 'coord' column with DMS); optional known_height_m.\n"
@@ -4743,6 +5151,8 @@ def main():
     ap.add_argument("--no-model", action="store_true", help="rank automatic results by length only")
     ap.add_argument("--mosques-auto", action="store_true", help="find minarets around mosques of the built-in OpenStreetMap list")
     ap.add_argument("--mosques", help="your own mosques file (points or outlines: CSV/SHP/KML) for the minaret search")
+    ap.add_argument("--ref-heights", help="objects with correct heights (eTOD / survey obstacles, CSV or SHP): all heights are corrected to match them")
+    ap.add_argument("--correct", metavar="RESULT", help="correct an existing result (CSV or _points.shp) with --ref-heights or its ACTUAL_H field, and exit")
     ap.add_argument("--spread", type=float, default=20); ap.add_argument("--step", type=float, default=4)
     a = ap.parse_args()
     set_service_auth(a.user, a.password, a.windows_auth, a.second_token)
@@ -4752,6 +5162,9 @@ def main():
         sys.exit(0 if selftest(a.selftest) else 1)
     if a.train:
         run_train(a.train, model_out=a.model)
+        return
+    if a.correct:
+        correct_result_file(a.correct, a.ref_heights)
         return
     if a.test_second:
         src = SecondImage(a.test_second, None, zoom=a.second_zoom, token=a.second_token)
@@ -4765,7 +5178,7 @@ def main():
     o = dict(image=a.image, points=a.points, out_dir=a.out, search_m=a.search, max_shadow_m=a.max_shadow, min_height=a.min_height,
              shadow_az=a.shadow_az, offset_n=a.offset_n, offset_e=a.offset_e, tz=a.tz, use_known=not a.no_known, sun_elev=a.sun_elev,
              model=a.model, use_model=not a.no_model, second=a.second, second_token=a.second_token, second_zoom=a.second_zoom,
-             second_elev=a.second_elev, second_az=a.second_az)
+             second_elev=a.second_elev, second_az=a.second_az, ref_heights=a.ref_heights, _ref_state={})
     if a.date:
         o["date"] = dt.date.fromisoformat(a.date)
         if a.time:

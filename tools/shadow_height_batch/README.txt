@@ -62,6 +62,23 @@ In dense blocks, narrow gaps between buildings still look like minaret shadows, 
 About 200-300 labelled examples from your own imagery should improve it clearly.
 Shadows that fall into a dark courtyard or onto another building's shadow cannot be seen - those minarets are missed.
 
+NEW IN 3.9.9 - CORRECT THE HEIGHTS WITH REFERENCE HEIGHTS
+Shadow heights carry two systematic errors that a few objects of known height reveal and remove:
+  - sun elevation not exact (image date / time approximate, re-served mosaic): every height off by the same factor;
+  - shadow measured too long (base merges with a wall / roof shadow, soft edge): every height off by about the same
+    metres - at a 68 deg sun 1 m of shadow is 2.5 m of height, so 2-4 m of shadow = 5-10 m of height.
+Two ways to use it (detection is unchanged):
+  A. Correct a finished result, no new run: in ArcGIS Pro open <name>_points.shp, Add Field ACTUAL_H (Double), type the
+     correct height for 3 or more objects (spread from short to tall), save. In the program press
+     'Correct heights of a result...' and choose that shapefile (or the CSV with an ACTUAL_H column).
+     Output: <name>_corrected.csv / _points.shp / _shadow_lines.shp / .kml and <name>_corrected_reference_check.csv.
+  B. During a run: 'Reference heights (optional)' = a CSV / shapefile of objects with correct heights (eTOD / survey
+     obstacles; height column HEIGHT_AGL, AGL, HEIGHT_M, ACTUAL_H ...). Each reference is matched to the result within
+     25 m; all results are corrected.
+The program fits a sun factor, a shadow-length offset, or both - whichever predicts the references best when each one
+is left out in turn - and logs the error before and after. References far off the others (another object's shadow)
+are not used. Points shapefile has a new field REF_H_M (the reference height where one was matched).
+
 NEW IN 3.9.8 - SERVICES WITHOUT IMAGE DATES (WMS, company tile services)
 - The date is now found automatically where possible:
   1. a date published with the WMS layer (time dimension, or a date in its title / abstract);

@@ -36,7 +36,7 @@ jobs:
           --nofollow-import-to=pytest --nofollow-import-to=IPython --nofollow-import-to=matplotlib
           --windows-console-mode=attach
           --include-module=requests_negotiate_sspi --include-module=truststore
-          --company-name="Shadow Height" --product-name="Shadow Height Batch" --file-version=3.9.8.0 --product-version=3.9.8.0
+          --company-name="Shadow Height" --product-name="Shadow Height Batch" --file-version=3.9.9.0 --product-version=3.9.9.0
           --file-description="Shadow Height Batch - object heights from satellite image shadows" --copyright="Kashif Razi"
           --output-filename=ShadowHeightBatch.exe --output-dir=build
           tools/shadow_height_batch/shadow_height_batch.py
@@ -45,6 +45,9 @@ jobs:
         run: |
           ./build/shadow_height_batch.dist/ShadowHeightBatch.exe --selftest exe_test 2>&1 | tee exe_test.log
           grep -q "SELFTEST PASSED" exe_test.log
+          grep -q "Reference heights: wrong sun corrected.*OK" exe_test.log
+          ./build/shadow_height_batch.dist/ShadowHeightBatch.exe --correct exe_test/selftest_refcal/edited_points.shp 2>&1 | tee -a exe_test.log | tail -4
+          test -f exe_test/selftest_refcal/edited_corrected_points.shp && echo "CLI correct: OK" | tee -a exe_test.log
           python -c "import sqlite3,os;os.makedirs('badproj',exist_ok=True);c=sqlite3.connect('badproj/proj.db');c.execute('create table metadata(key text,value text)');c.executemany('insert into metadata values(?,?)',[('DATABASE.LAYOUT.VERSION.MAJOR','1'),('DATABASE.LAYOUT.VERSION.MINOR','0')]);c.commit()"
           PROJ_LIB=$PWD/badproj PROJ_DATA=$PWD/badproj GDAL_DATA=$PWD/badproj GDAL_DRIVER_PATH=$PWD/badproj ./build/shadow_height_batch.dist/ShadowHeightBatch.exe --selftest exe_test_projconflict 2>&1 | tee exe_projconflict.log | tail -3
           grep -q "SELFTEST PASSED" exe_projconflict.log && echo "PROJ conflict test: PASSED" | tee -a exe_test.log
@@ -69,11 +72,11 @@ jobs:
           mkdir -p results_tool pkg
           mv build/shadow_height_batch.dist pkg/ShadowHeightBatch
           cp tools/shadow_height_batch/README.txt tools/shadow_height_batch/points_template.csv pkg/ShadowHeightBatch/
-          (cd pkg && 7z a -tzip -mx=7 ../results_tool/ShadowHeightBatch_v3_9_8.zip ShadowHeightBatch)
-          (certutil -hashfile pkg/ShadowHeightBatch/ShadowHeightBatch.exe SHA256 | sed -n 2p) > results_tool/ShadowHeightBatch_v3_9_8_exe_sha256.txt
+          (cd pkg && 7z a -tzip -mx=7 ../results_tool/ShadowHeightBatch_v3_9_9.zip ShadowHeightBatch)
+          (certutil -hashfile pkg/ShadowHeightBatch/ShadowHeightBatch.exe SHA256 | sed -n 2p) > results_tool/ShadowHeightBatch_v3_9_9_exe_sha256.txt
           cp exe_test.log results_tool/; cp gui_run.png results_tool/ || true
           ls -la results_tool/
-          if [ $(stat -c %s results_tool/ShadowHeightBatch_v3_9_8.zip) -gt 95000000 ]; then (cd results_tool && split -b 90m ShadowHeightBatch_v3_9_8.zip ShadowHeightBatch_v3_9_8.zip.part_ && cp ShadowHeightBatch_v3_9_8.zip ../pkg_big.zip && rm ShadowHeightBatch_v3_9_8.zip); echo "zip split into parts for git"; fi
+          if [ $(stat -c %s results_tool/ShadowHeightBatch_v3_9_9.zip) -gt 95000000 ]; then (cd results_tool && split -b 90m ShadowHeightBatch_v3_9_9.zip ShadowHeightBatch_v3_9_9.zip.part_ && cp ShadowHeightBatch_v3_9_9.zip ../pkg_big.zip && rm ShadowHeightBatch_v3_9_9.zip); echo "zip split into parts for git"; fi
           git config user.name "github-actions"; git config user.email "actions@github.com"
           git add results_tool
           git commit -m "Shadow height batch tool build ${{ github.run_id }} [skip ci]"
@@ -83,5 +86,5 @@ jobs:
           name: ShadowHeightBatch
           path: |
             pkg_big.zip
-            results_tool/ShadowHeightBatch_v3_9_8.zip
+            results_tool/ShadowHeightBatch_v3_9_9.zip
           if-no-files-found: ignore
