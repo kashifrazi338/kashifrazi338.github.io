@@ -62,6 +62,20 @@ In dense blocks, narrow gaps between buildings still look like minaret shadows, 
 About 200-300 labelled examples from your own imagery should improve it clearly.
 Shadows that fall into a dark courtyard or onto another building's shadow cannot be seen - those minarets are missed.
 
+NEW IN 3.10 - IMAGE METADATA FOOTPRINTS (STRIPS)
+- 'Image metadata footprints (SHP)': the strip / scene footprint shapefile delivered with the imagery (any CRS). Fields are
+  found automatically: sun elevation (SUN_ELEV, MEANSUNEL, sunElevati ...), sun azimuth (SUN_AZ, MEANSUNAZ ...), satellite
+  azimuth / elevation (SAT_AZ, SAT_ELEV, MEANSATAZ, MEANSATEL) or off-nadir / incidence angle, acquisition date, catalog id.
+- Every object gets the sun of the strip it lies in - exact sun elevation and shadow direction, no date guessing and no
+  shadow-direction detection. Works in every mode (points, mosques, structures, scan, imagery services). Where strips
+  overlap the newest is used; just outside every strip, the nearest within 1 km. The Sun elevation box is not used.
+- Satellite view: when the satellite looked from the sun's side, the leaning object covers the first part of its own
+  shadow, so the visible shadow is shorter. The program adds the hidden part
+  (visible = h / tan(sun) - h x cos(sat az - sun az) / tan(sat elev)); the amount is in VIEW_CORR_M / the log. Objects whose
+  shadow is mostly hidden are marked 'check'. Untick the box to switch it off.
+- Reference heights (3.9.9) still apply after this, if given.
+- Command line: --metadata footprints.shp [--no-view-correction]
+
 NEW IN 3.9.9 - CORRECT THE HEIGHTS WITH REFERENCE HEIGHTS
 Shadow heights carry two systematic errors that a few objects of known height reveal and remove:
   - sun elevation not exact (image date / time approximate, re-served mosaic): every height off by the same factor;
