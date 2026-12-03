@@ -31,7 +31,7 @@ STEP Heights corrected with 4 reference heights - sun factor x 0.816 and shadow 
 Review page: shadow_heights_review.html (6 cards) - open it in a browser, mark Yes/No, press 'Save labels'.
 Done: 6 rows (6 ok). Outputs in exe_test\selftest_refcal
    shadow_heights.csv, shadow_heights_points.shp, shadow_heights_shadow_lines.shp, shadow_heights.kml, shadow_heights_review.jpg
---- Shadow Height Batch 3.9.9  correct heights of edited_points.shp (6 results)
+--- Shadow Height Batch 3.10  correct heights of edited_points.shp (6 results)
 Reference heights: 4 results have a value in 'actual_h'
 STEP Heights corrected with 4 reference heights - shadows measured +3.0 m too long: shadow length -3.0 m
   error against the references: before 3.5 m RMS -> after 0.0 m (checked by leaving each reference out in turn: 0.0 m)
@@ -43,6 +43,30 @@ STEP Heights corrected with 4 reference heights - shadows measured +3.0 m too lo
 Done: 6 rows (6 ok). Outputs in D:\a\kashifrazi338.github.io\kashifrazi338.github.io\exe_test\selftest_refcal
    edited_corrected.csv, edited_corrected_points.shp, edited_corrected_shadow_lines.shp, edited_corrected.kml
 Reference heights: wrong sun corrected, max error 0.1 m; finished result corrected (ACTUAL_H), max error 0.04 m OK
+Image metadata: 2 footprints from selftest_footprints.shp (el=SUN_ELEV, sun_az=SUN_AZIM, sat_az=SAT_AZ, sat_el=SAT_ELEV, date=ACQ_DATE)
+6 points read; image 1200 x 1200 px, 0.50 x 0.50 m per pixel
+  3 points: metadata 2025-03-01 A1: sun 50.00 deg, shadow dir 300
+  3 points: metadata 2025-03-02 B2: sun 52.00 deg, shadow dir 300
+Sun elevation used: 50.00 deg  (metadata 2025-03-01 A1: sun 50.00 deg, shadow dir 300)
+Satellite view: 3 heights raised for the part of the shadow hidden under the leaning object
+Review page: shadow_heights_review.html (6 cards) - open it in a browser, mark Yes/No, press 'Save labels'.
+Done: 6 rows (6 ok). Outputs in exe_test\selftest_meta
+   shadow_heights.csv, shadow_heights_points.shp, shadow_heights_shadow_lines.shp, shadow_heights.kml, shadow_heights_review.jpg
+Image metadata: 1 footprints from selftest_footprint1.shp (el=SUN_ELEV, sun_az=SUN_AZIM, sat_az=SAT_AZ, sat_el=SAT_ELEV, date=ACQ_DATE)
+Image 1200 x 1200 px, 0.50 x 0.50 m per pixel
+6 mosques inside the image (selftest_mosques.csv)
+Sun elevation used: 50.00 deg  (metadata 2025-03-03 C3: sun 50.00 deg, shadow dir 300)
+Image metadata footprints - each mosque gets the sun of its own strip:
+  2025-03-03 C3: 6 sites, sun elevation 50.00 deg, shadow direction 300 deg, satellite az 300 elev 70
+Using learned model (32 confirmed / 824 rejected examples, AUC 0.79)
+STEP Searching around 6 mosques
+Pick page: minaret_scan_heights_pick_review.html - one card per mosque with its best shadows numbered 1-4: press the number of the real minaret (0 = none), Save picks, then TRAIN with the saved file. The picks become the confirmed results.
+6 candidate minaret shadows at or above 10 m around 6 mosques (4 likely). Open the review page, mark Yes/No and train: the model learns your imagery.
+2 candidates rated 'unlikely' (walls, kerbs, car rows, building edges) are left out of the results - listed in minaret_scan_heights_unlikely.csv and on the review page.
+Review page: minaret_scan_heights_review.html (6 cards) - open it in a browser, mark Yes/No, press 'Save labels' - then TRAIN with the saved CSV (Add file...) to teach the model.
+Done: 4 rows (4 likely (model)). Outputs in exe_test\selftest_meta_mosques
+   minaret_scan_heights.csv, minaret_scan_heights_points.shp, minaret_scan_heights_shadow_lines.shp, minaret_scan_heights.kml, minaret_scan_heights_review.jpg
+Metadata footprints: sun per strip + hidden-shadow correction OK; mosque search with footprints only: 6 of 6 towers [17.9, 20.3, 23.8, 28.0, 35.2, 45.3] OK
 Image 1200 x 1200 px, 0.50 x 0.50 m per pixel
 6 mosques inside the image (selftest_mosques.csv)
 Shadow direction detected from 6 image windows: 300 deg
@@ -104,7 +128,7 @@ Trained on 41 confirmed / 827 rejected examples; cross-validated AUC 0.87 (l2=0.
 Training report: exe_test\training_report.html - shows what the model still gets wrong among your reviews (open it in a browser).
 Model saved: exe_test\selftest_model_old.npz  (6 new examples). Automatic modes use it from now on. Share it with colleagues by copying shadow_model.npz next to their ShadowHeightBatch.exe.
 Earlier training data: 41 confirmed / 827 rejected (shadow_training_data.npz)
-  C:\Users\RUNNER~1\AppData\Local\Temp\shb_labels_49ylr017\my_labels.csv: 3 confirmed, 3 rejected used (labels file)
+  C:\Users\RUNNER~1\AppData\Local\Temp\shb_labels_b9aslh7g\my_labels.csv: 3 confirmed, 3 rejected used (labels file)
 Expected (cross-validated): 'likely' keeps 50% of the real objects you confirmed and 22% of the candidates you rejected; 'possible' adds up to 68% / 39%; everything else is hidden as 'unlikely'.
   The model still confuses real objects with look-alikes (mostly shadow strips along building walls). Reviewing more candidates - 100+ Yes and 100+ No from your own imagery - is what improves it. See the training report.
 Trained on 44 confirmed / 830 rejected examples; cross-validated AUC 0.84 (l2=0.3), 0.83 (l2=0.1), 0.78 (l2=0.03), 0.72 (l2=0.01); using l2=0.3
@@ -112,7 +136,7 @@ Training report: exe_test\training_report.html - shows what the model still gets
 Model saved: exe_test\selftest_model_new.npz  (6 new examples). Automatic modes use it from now on. Share it with colleagues by copying shadow_model.npz next to their ShadowHeightBatch.exe.
 my_labels.csv is a labels file from the review page, not a mosque list - learning from it first (next time use TRAIN with it), then searching the built-in mosque list.
 Earlier training data: 44 confirmed / 830 rejected (shadow_training_data.npz)
-  C:\Users\RUNNER~1\AppData\Local\Temp\shb_labels_49ylr017\my_labels.csv: 3 confirmed, 3 rejected used (labels file)
+  C:\Users\RUNNER~1\AppData\Local\Temp\shb_labels_b9aslh7g\my_labels.csv: 3 confirmed, 3 rejected used (labels file)
 Expected (cross-validated): 'likely' keeps 50% of the real objects you confirmed and 22% of the candidates you rejected; 'possible' adds up to 68% / 39%; everything else is hidden as 'unlikely'.
   The model still confuses real objects with look-alikes (mostly shadow strips along building walls). Reviewing more candidates - 100+ Yes and 100+ No from your own imagery - is what improves it. See the training report.
 Trained on 44 confirmed / 830 rejected examples; cross-validated AUC 0.84 (l2=0.3), 0.83 (l2=0.1), 0.78 (l2=0.03), 0.72 (l2=0.01); using l2=0.3
@@ -186,7 +210,7 @@ nDSM heights [20.0, 28.0, 35.0, 18.0, 45.0, 24.0], with imagery: shadow agrees w
 PROJ data: D:\a\kashifrazi338.github.io\kashifrazi338.github.io\build\shadow_height_batch.dist\rasterio\proj_data
 Built-in mosque list: 21003 mosques OK
 SELFTEST PASSED max error 0.3 m
---- Shadow Height Batch 3.9.9  correct heights of edited_points.shp (6 results)
+--- Shadow Height Batch 3.10  correct heights of edited_points.shp (6 results)
 Reference heights: 4 results have a value in 'actual_h'
 STEP Heights corrected with 4 reference heights - shadows measured +3.0 m too long: shadow length -3.0 m
   error against the references: before 3.5 m RMS -> after 0.0 m (checked by leaving each reference out in turn: 0.0 m)
