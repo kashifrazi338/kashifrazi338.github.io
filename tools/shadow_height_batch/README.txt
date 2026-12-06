@@ -62,6 +62,24 @@ In dense blocks, narrow gaps between buildings still look like minaret shadows, 
 About 200-300 labelled examples from your own imagery should improve it clearly.
 Shadows that fall into a dark courtyard or onto another building's shadow cannot be seen - those minarets are missed.
 
+NEW IN 3.11 - LIGHT FILES, nDSM IN EVERY MODE
+- 'Make light files...' button (command line: --make-light --ndsm ... --metadata "a.shp;b.shp" [--out folder]):
+    nDSM (raster file, or a raster inside a file geodatabase, e.g. F:\data\x.gdb\ndsm_all) ->
+      <name>_light.tif       16-bit decimetres (0.1 m steps), compressed, tiled, with overviews - about 5-8x smaller
+      <name>_peaks.geojson   slender objects found in the nDSM (minarets, pylons, towers, masts, tall tanks): one point per
+                             object with HEIGHT_M and FOOTPRINT_M2 - a few hundred KB for a city
+    A geodatabase raster is read with ArcGIS Pro's Python (Copy Raster), found automatically on this computer.
+    Metadata footprint shapefiles -> <name>_light.geojson each (WGS 84, only SUN_ELEV, SUN_AZ, SAT_AZ, SAT_ELEV, OFF_NADIR,
+      INCIDENCE, ACQ_DATE, CAT_ID, SENSOR, outlines simplified to 1 m) + metadata_strips_all_light.geojson (all in one).
+  The main boxes are filled with the new files.
+- The metadata box takes shapefiles or GeoJSON, several separated by ';' (Browse allows several).
+- The nDSM box takes a raster, the _light.tif, the _peaks.geojson, or a raster path inside a .gdb (its light copy is
+  made next to the geodatabase once and reused).
+- nDSM in every mode (points, mosques, structures, scan): NDSM_M = highest nDSM cell within 6 m of each shadow base.
+  When no reference file is given, solid objects with a reliable nDSM height (footprint >= 25 m2: tanks, solid towers,
+  wide minarets; 4 or more) correct all shadow heights the same way as reference heights. Thin minarets and lattice
+  pylons are not used as references - the nDSM usually reads them too low.
+
 NEW IN 3.10 - IMAGE METADATA FOOTPRINTS (STRIPS)
 - 'Image metadata footprints (SHP)': the strip / scene footprint shapefile delivered with the imagery (any CRS). Fields are
   found automatically: sun elevation (SUN_ELEV, MEANSUNEL, sunElevati ...), sun azimuth (SUN_AZ, MEANSUNAZ ...), satellite
