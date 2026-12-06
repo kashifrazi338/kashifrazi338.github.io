@@ -19,7 +19,7 @@ I deliver enterprise geospatial programmes — satellite imagery, photogrammetry
 
 | Project | Sector | What I did |
 |---|---|---|
-| **Government Project** — National Mapping Programme — *current* | National mapping | Supervisory QC of supplier obstruction data deliveries; vendor issue reporting; training a team to mosaic & edge-match **634** multi-sensor tiles (Pléiades, GeoEye, WorldView) in ArcGIS Pro → JPEG 2000 |
+| **Government Project** — National Mapping Programme — *current* | National mapping | Supervisory QC of supplier obstruction data deliveries; vendor issue reporting; leading the multi-sensor imagery mosaic workstream (**634** Pléiades, GeoEye and WorldView tiles): production workflow design, team mentoring and supervision, quality oversight of the JPEG 2000 mosaic |
 | **Defence Project** — Imagery Management | Defence | Enterprise imagery cataloguing and dissemination with ERDAS Apollo / Imagine |
 | **Government Project** — Public Safety Systems | Government | Geospatial components of public safety systems |
 | **Jammu Smart City** — Geospatial Portal | Smart city | Web GIS portal for the smart city programme |
