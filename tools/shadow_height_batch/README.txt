@@ -62,6 +62,14 @@ In dense blocks, narrow gaps between buildings still look like minaret shadows, 
 About 200-300 labelled examples from your own imagery should improve it clearly.
 Shadows that fall into a dark courtyard or onto another building's shadow cannot be seen - those minarets are missed.
 
+NEW IN 3.11.1 - nDSM AS VO POINTS / POLYGONS
+- The nDSM box and 'Make light files' also take objects that carry an nDSM height: points or polygons in a shapefile
+  (any CRS), CSV, GeoJSON, or a feature class inside a .gdb (exported through ArcGIS Pro). The height field is found
+  automatically (NDSM, NDSM_H, NDSM_MAX, Z_MAX, MAX, HEIGHT ...; the log names it).
+- Each result takes the highest such object within 6 m of its shadow base (for polygons: of the polygon edge).
+- Light version: <name>_light.geojson - one point per object with HEIGHT_M and FOOTPRINT_M2 (polygon area).
+- Polygons with a footprint >= 25 m2 can correct the shadow heights automatically (as in 3.11); points cannot (no size).
+
 NEW IN 3.11 - LIGHT FILES, nDSM IN EVERY MODE
 - 'Make light files...' button (command line: --make-light --ndsm ... --metadata "a.shp;b.shp" [--out folder]):
     nDSM (raster file, or a raster inside a file geodatabase, e.g. F:\data\x.gdb\ndsm_all) ->

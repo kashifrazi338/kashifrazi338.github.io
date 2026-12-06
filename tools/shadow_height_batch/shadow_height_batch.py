@@ -87,7 +87,7 @@ import shapefile
 from PIL import Image, ImageDraw, ImageFont
 
 APP = "Shadow Height Batch"
-VERSION = "3.11"
+VERSION = "3.11.1"
 D2R, R2D = math.pi / 180.0, 180.0 / math.pi
 FT = 3.28084
 # automatic modes: minaret / mast shadows are 1.4-2.5 m wide; gaps between buildings and kerb lines are thinner
@@ -971,17 +971,22 @@ arcpy.env.pyramid = "NONE"
 arcpy.env.rasterStatistics = "NONE"
 src, dst = sys.argv[1], sys.argv[2]
 d = arcpy.Describe(src)
-print("arcpy: %s  %d x %d  cell %s  %s" % (d.name, d.width, d.height, d.meanCellWidth, d.spatialReference.name), flush=True)
-arcpy.management.CopyRaster(src, dst, format="TIFF")
-print("arcpy: copied", flush=True)
+if d.dataType in ("FeatureClass", "ShapeFile"):
+    dst = dst[:-4] + ".shp"
+    print("arcpy: %s  feature class, %s, %s" % (d.name, d.shapeType, d.spatialReference.name), flush=True)
+    arcpy.management.CopyFeatures(src, dst)
+else:
+    print("arcpy: %s  %d x %d  cell %s  %s" % (d.name, d.width, d.height, d.meanCellWidth, d.spatialReference.name), flush=True)
+    arcpy.management.CopyRaster(src, dst, format="TIFF")
+print("arcpy: copied -> " + dst, flush=True)
 '''
 
 
 def export_gdb_raster(path, out_tif, log=print, stop=lambda: False):
     py = arcgis_python()
     if not py:
-        raise ValueError("The nDSM is inside a file geodatabase and ArcGIS Pro was not found on this computer. In ArcGIS Pro run "
-                         "Copy Raster (output .tif) once and choose that .tif here.")
+        raise ValueError("The nDSM is inside a file geodatabase and ArcGIS Pro was not found on this computer. In ArcGIS Pro export it "
+                         "once (Copy Raster to .tif, or Export Features to .shp) and choose that file here.")
     script = out_tif + ".arcpy_export.py"
     with open(script, "w") as f:
         f.write(_ARCPY_EXPORT)
@@ -1005,8 +1010,12 @@ def export_gdb_raster(path, out_tif, log=print, stop=lambda: False):
             os.remove(script)
         except OSError:
             pass
+    shp = out_tif[:-4] + ".shp"
+    if pr.returncode == 0 and os.path.exists(shp):
+        return shp
     if pr.returncode != 0 or not os.path.exists(out_tif):
-        raise ValueError("ArcGIS Pro could not copy the raster:\n" + "\n".join(tail))
+        raise ValueError("ArcGIS Pro could not copy the data:\n" + "\n".join(tail))
+    return out_tif
 
 
 def _pixel_m(ds):
@@ -1022,7 +1031,8 @@ def _pixel_m(ds):
 
 
 def make_light_ndsm(path, out_dir=None, min_h=8.0, log=print, progress=lambda f: None, stop=lambda: False, slender=1.4):
-    """nDSM (raster file or raster inside a .gdb) -> <name>_light.tif + <name>_peaks.geojson. Returns (tif, geojson, n_peaks)."""
+    """nDSM (raster file or raster inside a .gdb) -> <name>_light.tif + <name>_peaks.geojson. Returns (tif, geojson, n_peaks).
+    Objects with an nDSM height (points / polygons: shapefile, CSV, feature class in a .gdb) -> <name>_light.geojson."""
     path = str(path).strip().strip('"')
     g = gdb_raster_parts(path)
     name = g[1] if g else os.path.splitext(os.path.basename(path))[0]
@@ -1037,9 +1047,24 @@ def make_light_ndsm(path, out_dir=None, min_h=8.0, log=print, progress=lambda f:
             rasterio.open(path).close()
         except Exception:
             tmp = os.path.join(out_dir, name + "_arcgis_export_tmp.tif")
-            export_gdb_raster(path, tmp, log, stop)
-            src_path = tmp
+            src_path = export_gdb_raster(path, tmp, log, stop)
     try:
+        if is_ndsm_vector(src_path):                     # objects with an nDSM height (VO points / polygons)
+            arr, col = read_ndsm_vector(src_path, log)
+            lp = os.path.join(out_dir, name + "_light.geojson")
+            feats = [{"type": "Feature", "geometry": {"type": "Point", "coordinates": [round(lo, 7), round(la, 7)]},
+                      "properties": {"id": i + 1, "height_m": round(float(h), 2), "footprint_m2": int(round(a_))}}
+                     for i, (la, lo, h, a_) in enumerate(arr)]
+            with open(lp, "w", encoding="utf-8") as f:
+                _json_l.dump({"type": "FeatureCollection", "name": name + "_light",
+                              "description": f"nDSM heights from {os.path.basename(path)} (field {col}); polygons as their centre with footprint_m2",
+                              "features": feats}, f, separators=(",", ":"))
+            stem_ = os.path.splitext(src_path)[0]
+            sz_in = sum(os.path.getsize(stem_ + e) for e in (".shp", ".dbf", ".shx", ".prj") if os.path.exists(stem_ + e)) if src_path.lower().endswith(".shp") \
+                else os.path.getsize(src_path)
+            log(f"  {os.path.basename(lp)}: {len(feats)} objects, {os.path.getsize(lp) / 1e3:.0f} KB (from {sz_in / 1e3:.0f} KB)")
+            progress(1.0)
+            return lp, None, len(feats)
         with rasterio.open(src_path) as ds:
             if ds.crs is None:
                 raise ValueError("The nDSM has no coordinate system.")
@@ -1139,15 +1164,12 @@ def make_light_ndsm(path, out_dir=None, min_h=8.0, log=print, progress=lambda f:
         return light, peaks_p, len(feats)
     finally:
         if tmp:
-            for ext in ("", ".aux.xml", ".ovr", ".xml"):
+            import glob as _glob
+            for f_ in _glob.glob(os.path.splitext(tmp)[0] + ".*"):
                 try:
-                    os.remove(tmp + ext)
+                    os.remove(f_)
                 except OSError:
                     pass
-            try:
-                os.remove(os.path.splitext(tmp)[0] + ".tfw")
-            except OSError:
-                pass
 
 
 def _dp(pts, tol):
@@ -1291,10 +1313,12 @@ def resolve_ndsm(path, log=print, stop=lambda: False):
         pass
     if not os.path.isdir(g[0]):
         raise ValueError(f"Geodatabase not found: {g[0]}")
-    light = os.path.join(os.path.dirname(g[0]), g[1] + "_light.tif")
-    if os.path.exists(light) and os.path.getmtime(light) >= max(os.path.getmtime(os.path.join(g[0], f)) for f in os.listdir(g[0])):
-        log(f"nDSM: using {light} (light copy of the geodatabase raster)")
-        return light
+    newest = max([os.path.getmtime(os.path.join(g[0], f)) for f in os.listdir(g[0])] or [0])
+    for ext in ("_light.tif", "_light.geojson"):
+        light = os.path.join(os.path.dirname(g[0]), g[1] + ext)
+        if os.path.exists(light) and os.path.getmtime(light) >= newest:
+            log(f"nDSM: using {light} (light copy of the geodatabase data)")
+            return light
     log("nDSM is inside a geodatabase - making its light copy next to it (once)")
     return make_light_ndsm(path, None, 8.0, log, stop=stop)[0]
 
@@ -1931,21 +1955,107 @@ def sun_for_acquisition(day, tz, lat, lon, detected_az=None):
     return e_, sa, f"{minute // 60:02d}:{minute % 60:02d}", note
 
 
+# ----------------------------------------------------------------------- nDSM heights as points / polygons (shapefile, CSV)
+_NDSM_COLS = ("ndsm", "ndsmh", "ndsmm", "ndsmhm", "ndsmhgt", "ndsmheight", "ndsmheightm", "ndsmmax", "maxndsm", "ndsmmaxm", "zmax", "maxz",
+              "hmax", "maxheight", "maxhgt", "maxh", "max")
+
+
+def read_ndsm_vector(path, log=print):
+    """Objects with an nDSM height (points or polygons; shapefile any CRS, CSV, GeoJSON):
+    array of (lat, lon, height, footprint m2 - 0 for points) and the height field used."""
+    ext = os.path.splitext(path)[1].lower()
+    rows = []
+    if ext in (".geojson", ".json"):
+        with open(path, encoding="utf-8-sig") as f:
+            fs = __import__('json').load(f).get("features", [])
+        names = list((fs[0].get("properties") or {}).keys()) if fs else []
+        recs = []
+        for ft in fs:
+            g_ = ft.get("geometry") or {}
+            if g_.get("type") == "Point":
+                recs.append((ft.get("properties") or {}, g_["coordinates"][1], g_["coordinates"][0], 0.0))
+            elif g_.get("type") in ("Polygon", "MultiPolygon"):
+                polys = [g_["coordinates"]] if g_["type"] == "Polygon" else g_["coordinates"]
+                ring = np.array(polys[0][0], float)
+                recs.append((ft.get("properties") or {}, float(ring[:, 1].mean()), float(ring[:, 0].mean()), _ring_area_m2(ring[:, 0], ring[:, 1])))
+    elif ext == ".shp":
+        r = shapefile.Reader(path)
+        try:
+            names = [f_[0] for f_ in r.fields[1:]]
+            prj = os.path.splitext(path)[0] + ".prj"
+            crs = None
+            if os.path.exists(prj):
+                wkt = open(prj, errors="replace").read()
+                if "PROJCS" in wkt.upper():
+                    crs = rasterio.crs.CRS.from_wkt(wkt)
+            recs, geo = [], []
+            for sr in r.iterShapeRecords():
+                pts = sr.shape.points
+                if not pts:
+                    continue
+                geo.append((dict(zip(names, sr.record)), pts, list(sr.shape.parts)))
+            # one transform for all vertices
+            allx = [p[0] for _, pts, _ in geo for p in pts]; ally = [p[1] for _, pts, _ in geo for p in pts]
+            if crs is not None and allx:
+                allx, ally = warp_transform(crs, "EPSG:4326", allx, ally)
+            i = 0
+            for d, pts, parts in geo:
+                xs = np.array(allx[i:i + len(pts)], float); ys = np.array(ally[i:i + len(pts)], float); i += len(pts)
+                if len(pts) >= 3:
+                    end = parts[1] if len(parts) > 1 else len(pts)
+                    recs.append((d, float(ys[:end].mean()), float(xs[:end].mean()), _ring_area_m2(xs[:end], ys[:end])))
+                else:
+                    recs.append((d, float(ys.mean()), float(xs.mean()), 0.0))
+        finally:
+            r.close()
+    else:
+        tab, names = read_table_any(path)
+        recs = [(d, d["_lat"], d["_lon"], 0.0) for d in tab if "_lat" in d]
+    nk = {_nk(f_): f_ for f_ in names}
+    col = next((nk[c] for c in _NDSM_COLS + _REF_EXPLICIT + _REF_GENERIC if c in nk), None) or \
+        next((f_ for k_, f_ in nk.items() if "ndsm" in k_), None)
+    if not col:
+        raise ValueError(f"{os.path.basename(path)}: no nDSM height field found (fields: {', '.join(names)}). Name it NDSM_H.")
+    out = [(la, lo, _fnum(d.get(col)), a_) for d, la, lo, a_ in recs if _fnum(d.get(col)) is not None and _fnum(d.get(col)) > 0]
+    log(f"nDSM: {len(out)} objects with a height from {os.path.basename(path)} (field '{col}'"
+        + (", polygons" if any(o_[3] > 0 for o_ in out) else ", points") + ")")
+    return np.array(out, float).reshape(-1, 4), col
+
+
+def _ring_area_m2(xs, ys):
+    lat0 = float(np.mean(ys))
+    x = (np.asarray(xs) - xs[0]) * 111320.0 * math.cos(lat0 * D2R); y = (np.asarray(ys) - ys[0]) * 110700.0
+    return float(abs(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))) / 2.0)
+
+
+_NDSM_VEC_CACHE = {}
+
+
+def is_ndsm_vector(path):
+    return str(path or "").lower().endswith((".shp", ".csv", ".txt", ".geojson", ".json"))
+
+
 def ndsm_heights(path, pts, radius_m=15.0):
     """Height above ground from an nDSM raster (DSM - DTM, any CRS): highest cell within radius_m of each point.
     Returns one dict(h, lat, lon) per point (the location of the highest cell) or None outside the raster."""
     from rasterio.warp import transform as _tr
     out = []
-    if str(path).lower().endswith((".geojson", ".json")):           # light nDSM: the slender-object peaks
-        with open(path, encoding="utf-8-sig") as f:
-            fs = [ft for ft in __import__("json").load(f).get("features", []) if (ft.get("geometry") or {}).get("type") == "Point"]
-        pk = np.array([(ft["geometry"]["coordinates"][1], ft["geometry"]["coordinates"][0], float(ft["properties"].get("height_m") or 0),
-                        float(ft["properties"].get("footprint_m2") or 0)) for ft in fs], float).reshape(-1, 4)
+    if is_ndsm_vector(path):          # points / polygons with an nDSM height (light peaks, VO features, CSV)
+        key = (path, os.path.getmtime(path))
+        if key not in _NDSM_VEC_CACHE:
+            arr, col = read_ndsm_vector(path)
+            if str(col).lower() == "height_m" and str(path).lower().endswith(".geojson"):     # light peaks keep their footprint
+                with open(path, encoding="utf-8-sig") as f:
+                    fs = [ft for ft in __import__("json").load(f).get("features", []) if (ft.get("geometry") or {}).get("type") == "Point"]
+                if len(fs) == len(arr) and fs and "footprint_m2" in (fs[0].get("properties") or {}):
+                    arr[:, 3] = [float(ft["properties"].get("footprint_m2") or 0) for ft in fs]
+            _NDSM_VEC_CACHE[key] = arr
+        pk = _NDSM_VEC_CACHE[key]
         for p in pts:
             if not len(pk):
                 out.append(None); continue
             d = np.hypot((pk[:, 0] - p["lat"]) * 110700.0, (pk[:, 1] - p["lon"]) * 111320.0 * math.cos(p["lat"] * D2R))
-            near = np.nonzero(d <= radius_m)[0]
+            near = np.nonzero(d <= radius_m + 0.5 * np.sqrt(pk[:, 3]))[0]     # polygons: from their edge, not their centre
             if not len(near):
                 out.append(None); continue
             k = near[np.argmax(pk[near, 2])]
@@ -5131,6 +5241,25 @@ def selftest(folder):
         m_a, m_b = MetadataStrips(os.path.join(folder, "selftest_footprints.shp"), log=lambda *a: None), MetadataStrips(res_l["meta"][0], log=lambda *a: None)
         same = all(abs(m_a.at(la, lo)["el"] - m_b.at(la, lo)["el"]) < 1e-6 for la, lo in zip(lats, lons))
         ok_l = e_l <= 0.06 and e_p <= 0.06 and n_pk == len(towers) and same and os.path.getsize(res_l["ndsm"]) < os.path.getsize(nd_p)
+        # nDSM as VO points (UTM shapefile, field NDSM_H) and as polygons (field MAX): same heights, light GeoJSON
+        vp = os.path.join(folder, "selftest_vo_ndsm"); vg = os.path.join(folder, "selftest_vo_ndsm_poly")
+        wp_ = shapefile.Writer(vp, shapeType=shapefile.POINT); wp_.field("VO_ID", "C", 10, 0); wp_.field("NDSM_H", "F", 8, 2)
+        wg_ = shapefile.Writer(vg, shapeType=shapefile.POLYGON); wg_.field("VO_ID", "C", 10, 0); wg_.field("MAX", "F", 8, 2)
+        for i, (c, r, h) in enumerate(towers, 1):
+            x_, y_ = tr * (c + 1, r + 1)
+            wp_.point(x_, y_); wp_.record(f"V{i}", h)
+            wg_.poly([[(x_ - 4, y_ + 4), (x_ + 4, y_ + 4), (x_ + 4, y_ - 4), (x_ - 4, y_ - 4), (x_ - 4, y_ + 4)]]); wg_.record(f"V{i}", h)
+        wp_.close(); wg_.close()
+        for b_ in (vp, vg):
+            open(b_ + ".prj", "w").write(rasterio.crs.CRS.from_epsg(32638).to_wkt())
+        e_vp = max(abs(v["h"] - h) for v, (c, r, h) in zip(ndsm_heights(vp + ".shp", pts_l, 6.0), towers))
+        e_vg = max(abs(v["h"] - h) for v, (c, r, h) in zip(ndsm_heights(vg + ".shp", pts_l, 6.0), towers))
+        lvg = make_light_ndsm(vg + ".shp", os.path.join(folder, "selftest_light"), 8.0, log=print)[0]
+        e_lvg = max(abs(v["h"] - h) for v, (c, r, h) in zip(ndsm_heights(lvg, pts_l, 6.0), towers))
+        foot_ = ndsm_heights(lvg, pts_l, 6.0)[0]["foot_m2"]
+        ok_v = e_vp < 0.01 and e_vg < 0.01 and e_lvg < 0.01 and 60 < foot_ < 68
+        print(f"nDSM as VO points / polygons: errors {e_vp:.2f} / {e_vg:.2f} m, light GeoJSON {e_lvg:.2f} m (footprint {foot_:.0f} m2)", "OK" if ok_v else "FAILED")
+        ok_l = ok_l and ok_v
         try:
             resolve_ndsm(os.path.join(folder, "missing.gdb", "ndsm"), log=lambda *a: None)
         except ValueError as ex_:
@@ -5548,7 +5677,7 @@ def gui():
     row(4, "Limit to area (optional)", v["area"], lambda: v["area"].set(filedialog.askopenfilename(filetypes=vec)))
     row(5, "Output folder", v["out"], lambda: v["out"].set(filedialog.askdirectory()))
     row(10, "Google Earth view (KML)", v["geview"], lambda: v["geview"].set(filedialog.askopenfilename(filetypes=[("Google Earth", "*.kml *.kmz"), ("All", "*.*")])))
-    row(12, "nDSM raster (optional)", v["ndsm"], lambda: v["ndsm"].set(filedialog.askopenfilename(filetypes=[("nDSM", "*.tif *.tiff *.img *.vrt *.asc *.geojson"), ("All", "*.*")])))
+    row(12, "nDSM raster (optional)", v["ndsm"], lambda: v["ndsm"].set(filedialog.askopenfilename(filetypes=[("nDSM raster or objects with nDSM height", "*.tif *.tiff *.img *.vrt *.asc *.geojson *.shp *.csv"), ("All", "*.*")])))
     nf = ttk.Frame(frm); nf.grid(row=13, column=1, sticky="w")
     ttk.Label(nf, text="points mode: height = highest nDSM (DSM - DTM) cell within").pack(side="left")
     ttk.Entry(nf, textvariable=v["ndsmr"], width=5).pack(side="left", padx=4)
@@ -5869,9 +5998,9 @@ def gui():
                 nm = simpledialog.askstring(APP, "Name of the nDSM raster inside " + os.path.basename(g_) + ":", parent=w)
                 if nm:
                     nd_.set(os.path.join(g_, nm.strip()))
-        ttk.Label(fr, text="nDSM (raster file, or raster inside a .gdb - paste e.g. F:\\data\\x.gdb\\ndsm)").grid(row=0, column=0, columnspan=3, sticky="w")
+        ttk.Label(fr, text="nDSM: raster, or points / polygons with an nDSM height (.shp), or either inside a .gdb (paste e.g. F:\\data\\x.gdb\\ndsm)").grid(row=0, column=0, columnspan=3, sticky="w")
         ttk.Entry(fr, textvariable=nd_, width=80).grid(row=1, column=0, sticky="we")
-        ttk.Button(fr, text="File...", command=lambda: nd_.set(filedialog.askopenfilename(filetypes=[("Rasters", "*.tif *.tiff *.img *.vrt"), ("All", "*.*")]) or nd_.get())).grid(row=1, column=1, padx=3)
+        ttk.Button(fr, text="File...", command=lambda: nd_.set(filedialog.askopenfilename(filetypes=[("nDSM raster or objects with nDSM height", "*.tif *.tiff *.img *.vrt *.shp *.csv"), ("All", "*.*")]) or nd_.get())).grid(row=1, column=1, padx=3)
         ttk.Button(fr, text="Geodatabase...", command=pick_gdb).grid(row=1, column=2)
         ttk.Label(fr, text="Metadata footprint shapefiles (one or more, separated by ;)").grid(row=2, column=0, columnspan=3, sticky="w", pady=(8, 0))
         ttk.Entry(fr, textvariable=me_, width=80).grid(row=3, column=0, sticky="we")
