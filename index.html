@@ -287,6 +287,16 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
   .bands{grid-template-columns:repeat(2,1fr)}
   .summary{grid-template-columns:repeat(2,1fr)}
 }
+
+@media screen and (max-width:1020px){
+  .hero{min-height:0;align-items:flex-start}
+  .hero .wrap{display:flex;flex-direction:column;align-items:stretch;gap:0}
+  .copy{display:contents}
+  .coord{order:1} h1{order:2;margin:14px 0 10px} .role{order:3;margin-bottom:18px}
+  .scope{order:4;width:100%;max-width:440px;margin:6px auto 22px}
+  .lede{order:5} .cta{order:6} .print-only{order:7} .stats{order:8} .track{order:9;max-width:440px;margin-left:auto;margin-right:auto}
+  h1 em{display:inline;margin-left:.25em} h1 br{display:none}
+}
 @media (max-width:680px){
   .wrap{padding:0 18px}
   .hero{padding-top:76px}
@@ -360,11 +370,11 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
 
 <div class="hero dk" id="top">
   <div class="wrap">
-    <div>
+    <div class="copy">
       <div class="coord">24.7136° N · 46.6753° E — RIYADH</div>
       <h1>Kashif<br><em>Razi</em></h1>
       <div class="role">Senior GIS Consultant <span>&amp;</span> Project Manager <span>/ PMP · PMI-PBA · PSM · PSPO</span></div>
-      <p class="lede">I lead geospatial programmes end to end: managing projects, teams and clients, analysing business needs, and designing, developing and supporting GIS applications, from municipal platforms to enterprise imagery portals. I also manage, publish and catalogue geospatial data for government, defence and municipal clients across Saudi Arabia, India and the UAE.</p>
+      <p class="lede" id="lede">I lead geospatial programmes end to end: managing projects, teams and clients, analysing business needs, and designing, developing and supporting GIS applications, from municipal platforms to enterprise imagery portals. I also manage, publish and catalogue geospatial data for government, defence and municipal clients across Saudi Arabia, India and the UAE.</p>
       <div class="cta">
         <a class="btn primary" href="mailto:cartosat.kashif@gmail.com">✉ cartosat.kashif@gmail.com</a>
         <a class="btn" href="#projects">View work ↓</a>
