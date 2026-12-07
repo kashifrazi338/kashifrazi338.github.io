@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kashif Razi — Senior GIS Consultant &amp; Project Manager</title>
-<meta name="description" content="Senior GIS Consultant and Project Manager in Riyadh. Enterprise GIS, remote sensing, photogrammetry and imagery management for national-scale programmes. PMP, PSM, PSPO.">
+<meta name="description" content="Senior GIS Consultant and Project Manager in Riyadh. Project, team and client management for enterprise GIS programmes: business analysis, GIS application design and development, and geospatial data management, publishing and cataloguing. PMP, PMI-PBA, PSM, PSPO.">
 <meta property="og:title" content="Kashif Razi — Senior GIS Consultant & Project Manager">
 <meta property="og:description" content="Enterprise GIS, remote sensing and geospatial programme delivery across Saudi Arabia, India and the UAE since 2007.">
 <meta name="theme-color" content="#07100d">
@@ -98,6 +98,7 @@ h1 em{font-style:italic;color:var(--teal)}
 
 /* ---------- body layout ---------- */
 .body{display:grid;grid-template-columns:220px 1fr;gap:48px;padding-top:20px}
+.body>div,.grid>*,.card.wide>*{min-width:0}
 .layers{position:sticky;top:86px;align-self:start;font:500 12px var(--mono);border:1px solid var(--line);border-radius:8px;background:rgba(13,27,22,.7);overflow:hidden}
 .layers h6{font:600 10.5px var(--mono);letter-spacing:.12em;color:var(--dim);padding:12px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
 .layers a{display:flex;gap:10px;align-items:center;padding:9px 14px;color:var(--muted);text-decoration:none;border-bottom:1px solid rgba(28,48,41,.5)}
@@ -191,7 +192,9 @@ h2 em{color:var(--teal)}
 .job .where button{background:none;border:0;color:var(--dim);font:inherit;cursor:pointer;margin-left:6px;border-bottom:1px dotted var(--dim)}
 .job .where button:hover{color:var(--teal);border-color:var(--teal)}
 .job p{font-size:14.5px;color:#b5c5bd}
-.certs{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.certs{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+@media (min-width:1280px){.certs{grid-template-columns:repeat(4,1fr)}}
+.cert{min-width:0}
 .cert{border:1px solid var(--line);border-radius:10px;padding:20px;background:var(--panel);display:flex;gap:16px;align-items:center}
 .cert b{font:400 34px/1 var(--serif);color:var(--teal)}
 .cert span{font-size:14px;color:var(--muted)}
@@ -235,11 +238,13 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
   .layers{display:none}
   .bar nav{display:none}
   .bands{grid-template-columns:repeat(2,1fr)}
+  .summary{grid-template-columns:repeat(2,1fr)}
 }
 @media (max-width:680px){
   .wrap{padding:0 18px}
   .hero{padding-top:76px}
-  .grid,.card.wide,.certs,.summary{grid-template-columns:1fr}
+  .grid,.card.wide,.summary{grid-template-columns:1fr}
+  .certs{grid-template-columns:repeat(2,1fr)} .cert{flex-direction:column;align-items:flex-start;gap:6px}
   .stats{grid-template-columns:repeat(2,1fr)} .stat:nth-child(2){border-right:0} .stat:nth-child(-n+2){border-bottom:1px solid var(--line)}
   .job{grid-template-columns:1fr;gap:4px}
   .books{grid-template-columns:repeat(2,1fr);gap:14px}
@@ -278,8 +283,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
     <div>
       <div class="coord">24.7136° N · 46.6753° E — RIYADH</div>
       <h1>Kashif<br><em>Razi</em></h1>
-      <div class="role">Senior GIS Consultant <span>&amp;</span> Project Manager <span>/ PMP · PSM · PSPO</span></div>
-      <p class="lede">I deliver enterprise geospatial programmes — from satellite imagery and photogrammetry to Web GIS portals — for government, defence and national mapping agencies across Saudi Arabia, India and the UAE.</p>
+      <div class="role">Senior GIS Consultant <span>&amp;</span> Project Manager <span>/ PMP · PMI-PBA · PSM · PSPO</span></div>
+      <p class="lede">I lead geospatial programmes end to end: managing projects, teams and clients, analysing business needs, and designing, developing and supporting GIS applications, from municipal platforms to enterprise imagery portals. I also manage, publish and catalogue geospatial data for government, defence and municipal clients across Saudi Arabia, India and the UAE.</p>
       <div class="cta">
         <a class="btn primary" href="mailto:cartosat.kashif@gmail.com">✉ cartosat.kashif@gmail.com</a>
         <a class="btn" href="#projects">View work ↓</a>
@@ -287,8 +292,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
       <div class="stats">
         <div class="stat"><b>2007</b><span>In geospatial since</span></div>
         <div class="stat"><b>6</b><span>Organisations, 3 countries</span></div>
-        <div class="stat"><b>634</b><span>Imagery tiles — current mosaic</span></div>
-        <div class="stat"><b>PMP</b><span>+ PSM &amp; PSPO certified</span></div>
+        <div class="stat"><b>4</b><span>GIS products designed &amp; built</span></div>
+        <div class="stat"><b>PMP</b><span>+ PMI-PBA, PSM &amp; PSPO</span></div>
       </div>
     </div>
 
@@ -333,13 +338,14 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
       <div>
         <div class="k">National mapping <span class="pill g">● Current</span></div>
         <h3>Government Project — National Mapping Programme</h3>
-        <p style="margin-top:8px">Supervisory-side geospatial QC on a national programme, delivered through Neo Space Group. I review supplier deliveries and hold vendors to specification.</p>
-        <div class="tags" style="margin-top:14px"><span class="tag">ArcGIS Pro</span><span class="tag">Data QC</span><span class="tag">Obstruction data</span><span class="tag">Mosaicking</span><span class="tag">JP2</span></div>
+        <p style="margin-top:8px">Project, team and client management on a national government programme, delivered through Neo Space Group. I turn client requirements into delivery plans, lead the production and QA teams, and hold suppliers to specification.</p>
+        <div class="tags" style="margin-top:14px"><span class="tag">Project management</span><span class="tag">Team leadership</span><span class="tag">Business analysis</span><span class="tag">Client management</span><span class="tag">Data QC</span><span class="tag">ArcGIS Pro</span></div>
       </div>
       <ul>
-        <li>QC review of obstruction datasets delivered by the supplier</li>
-        <li>Structured issue reports back to the vendor, tracked to closure</li>
-        <li>Lead the multi-sensor imagery mosaic workstream (634 Pléiades, GeoEye and WorldView tiles): designed the production workflow and training programme, mentor and supervise the production team, and oversee quality of the final JPEG 2000 mosaic</li>
+        <li><b>Project &amp; team management:</b> plan the work, allocate resources, mentor and train the team, and track delivery against schedule</li>
+        <li><b>Client &amp; stakeholder management:</b> gather requirements and translate business needs into specifications, workflows and reports</li>
+        <li><b>Data management:</b> review, organise, publish and catalogue imagery and vector data as enterprise and web services</li>
+        <li><b>Quality &amp; troubleshooting:</b> QC of supplier deliveries, structured issue reports tracked to closure, and technical problem-solving for the team</li>
       </ul>
     </article>
     <article class="card rv">
@@ -476,19 +482,19 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
     <p class="sub">Read like a multispectral sensor: each band captures one part of the work.</p>
   </div>
   <div class="summary rv">
-    <div><b>Deliver</b><span>Plan and run enterprise geospatial programmes for government, defence and national mapping (PMP, Scrum).</span></div>
-    <div><b>Process</b><span>Satellite and aerial imagery: photogrammetry, mosaicking, edge-matching and multi-sensor colour balancing.</span></div>
-    <div><b>Assure</b><span>QC of national datasets and supplier deliveries (DVOF, e-TOD) with clear, actionable issue reporting.</span></div>
-    <div><b>Build</b><span>Geospatial products and tools: municipal platforms, imagery portals, OGC services and Python automation.</span></div>
+    <div><b>Lead</b><span>Project and team management for enterprise geospatial programmes: planning, resourcing, mentoring and delivery (PMP, Scrum).</span></div>
+    <div><b>Analyse</b><span>Business analysis and client management: requirements gathering, stakeholder communication, specifications and reporting (PMI-PBA).</span></div>
+    <div><b>Build</b><span>Design, develop and troubleshoot GIS applications, from municipal platforms to imagery portals, OGC services and Python tools.</span></div>
+    <div><b>Manage data</b><span>Geospatial data management, QC, publishing and cataloguing, including imagery catalogues and supplier deliveries.</span></div>
   </div>
   <div class="spectrum rv" aria-hidden="true"></div>
   <div class="bands">
-    <div class="band rv" style="--c:#6f7bff"><div class="bn">B1<span>Enterprise</span></div><h4>Enterprise &amp; Web GIS</h4><div class="tags"><span class="tag">ArcGIS Enterprise</span><span class="tag">ArcGIS Pro</span><span class="tag">Portal for ArcGIS</span><span class="tag">Web GIS</span><span class="tag">Geodatabases</span></div></div>
-    <div class="band rv" style="--c:#3fa0f0"><div class="bn">B2<span>Imagery</span></div><h4>Remote sensing &amp; imagery</h4><div class="tags"><span class="tag">ERDAS Imagine</span><span class="tag">ERDAS Apollo</span><span class="tag">Photogrammetry</span><span class="tag">Mosaicking &amp; edge-matching</span><span class="tag">Pléiades / WorldView / GeoEye</span><span class="tag">UAV</span></div></div>
+    <div class="band rv" style="--c:#6f7bff"><div class="bn">B1<span>Enterprise</span></div><h4>Enterprise &amp; Web GIS</h4><div class="tags"><span class="tag">ArcGIS Enterprise</span><span class="tag">ArcGIS Pro</span><span class="tag">Portal for ArcGIS</span><span class="tag">Web GIS</span><span class="tag">Geodatabases</span><span class="tag">Data publishing</span></div></div>
+    <div class="band rv" style="--c:#3fa0f0"><div class="bn">B2<span>Imagery</span></div><h4>Remote sensing &amp; imagery</h4><div class="tags"><span class="tag">ERDAS Imagine</span><span class="tag">ERDAS Apollo</span><span class="tag">Photogrammetry</span><span class="tag">Imagery cataloguing</span><span class="tag">Pléiades / WorldView / GeoEye</span><span class="tag">UAV</span></div></div>
     <div class="band rv" style="--c:#2fd0a8"><div class="bn">B3<span>Quality</span></div><h4>Data quality &amp; aeronautical</h4><div class="tags"><span class="tag">Geospatial QC</span><span class="tag">e-TOD</span><span class="tag">DVOF</span><span class="tag">Vendor acceptance</span><span class="tag">Issue reporting</span></div></div>
     <div class="band rv" style="--c:#8ee05a"><div class="bn">B4<span>Code</span></div><h4>Automation &amp; code</h4><div class="tags"><span class="tag">Python</span><span class="tag">GDAL</span><span class="tag">rasterio</span><span class="tag">scikit-learn</span><span class="tag">Google Earth Engine (JS)</span><span class="tag">Node.js</span></div></div>
-    <div class="band rv" style="--c:#f0d84a"><div class="bn">B5<span>Delivery</span></div><h4>Delivery &amp; leadership</h4><div class="tags"><span class="tag">PMP</span><span class="tag">Scrum</span><span class="tag">Product ownership</span><span class="tag">Stakeholder mgmt</span><span class="tag">Team training</span></div></div>
-    <div class="band rv" style="--c:#f0903a"><div class="bn">B6<span>Product</span></div><h4>Product development</h4><div class="tags"><span class="tag">Product design</span><span class="tag">Web GIS apps</span><span class="tag">OGC services</span><span class="tag">Desktop tools</span><span class="tag">Arabic / English UI</span></div></div>
+    <div class="band rv" style="--c:#f0d84a"><div class="bn">B5<span>Management</span></div><h4>Management &amp; business analysis</h4><div class="tags"><span class="tag">Project management</span><span class="tag">Team management</span><span class="tag">Client management</span><span class="tag">Business analysis</span><span class="tag">Requirements gathering</span><span class="tag">Product ownership</span><span class="tag">Scrum</span><span class="tag">Team training</span></div></div>
+    <div class="band rv" style="--c:#f0903a"><div class="bn">B6<span>Product</span></div><h4>Product development</h4><div class="tags"><span class="tag">Application design</span><span class="tag">Municipal GIS apps</span><span class="tag">Web GIS apps</span><span class="tag">OGC services</span><span class="tag">Desktop tools</span><span class="tag">Troubleshooting</span><span class="tag">Arabic / English UI</span></div></div>
     <div class="band rv" style="--c:#e05050"><div class="bn">B7<span>Sectors</span></div><h4>Sectors</h4><div class="tags"><span class="tag">Defence</span><span class="tag">National mapping</span><span class="tag">Public safety</span><span class="tag">Smart cities</span><span class="tag">Municipalities</span></div></div>
   </div>
 </section>
@@ -501,12 +507,13 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
   <div class="tl">
     <div class="job now rv"><div class="when">Jun 2023 — Present</div><div>
       <h3>Neo Space Group</h3><div class="where">Senior GIS Consultant &amp; Project Manager · Riyadh<button data-leg="5">24.71°N 46.68°E</button></div>
-      <p>Supervisory QC and delivery on a government national mapping programme; leads the multi-sensor imagery mosaic workstream.</p></div></div>
+      <p>Project, team and client management on a government national mapping programme: requirements and business analysis, delivery planning, team leadership and training, data management and publishing, and QC of supplier deliveries.</p></div></div>
     <div class="job rv"><div class="when">May 2022 — Aug 2023</div><div>
       <h3>Hexagon India / Intergraph SG&amp;I</h3><div class="where">Noida, India<button data-leg="4">28.54°N 77.39°E</button></div>
-      <p>Retained at the company's request after resignation to see a project through to completion.</p></div></div>
+      <p>Smart City GIS initiatives: requirements gathering, team coordination, UAT, client consultation and delivery of enterprise GIS and web-mapping services. Retained at the company's request after resignation to see a project through to completion.</p></div></div>
     <div class="job rv"><div class="when">Aug 2013 — Dec 2021</div><div>
-      <h3>Atheeb Intergraph</h3><div class="where">Riyadh, Saudi Arabia · 8+ years<button data-leg="3">24.71°N 46.68°E</button></div></div></div>
+      <h3>Atheeb Intergraph</h3><div class="where">Riyadh, Saudi Arabia · 8+ years<button data-leg="3">24.71°N 46.68°E</button></div>
+      <p>Designed, implemented and supported GIS and imagery solutions for defence and government clients: centralised imagery management, data cataloguing and publishing, application configuration, troubleshooting, client support and user training.</p></div></div>
     <div class="job rv"><div class="when">May 2011 — 2012</div><div>
       <h3>Genesys International</h3><div class="where">Mumbai, India<button data-leg="2">19.08°N 72.88°E</button></div></div></div>
     <div class="job rv"><div class="when">Feb 2009 — Apr 2011</div><div>
@@ -518,11 +525,12 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
 
 <section id="certs">
   <div class="sh rv">
-    <div class="meta"><span><b>LYR_07</b> certifications</span><span>features: 3</span></div>
+    <div class="meta"><span><b>LYR_07</b> certifications</span><span>features: 4</span></div>
     <h2><em>Certifications</em></h2>
   </div>
   <div class="certs">
     <div class="cert rv"><b>PMP</b><span>Project Management Professional — PMI</span></div>
+    <div class="cert rv"><b>PBA</b><span>PMI Professional in Business Analysis</span></div>
     <div class="cert rv"><b>PSM</b><span>Professional Scrum Master</span></div>
     <div class="cert rv"><b>PSPO</b><span>Professional Scrum Product Owner</span></div>
   </div>

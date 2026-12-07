@@ -6,6 +6,7 @@
 </p>
 <p align="center">
   <img src="https://img.shields.io/badge/PMP-certified-b4532a?style=flat-square">
+  <img src="https://img.shields.io/badge/PMI--PBA-Business%20Analysis-b4532a?style=flat-square">
   <img src="https://img.shields.io/badge/PSM-Scrum%20Master-2f6b5a?style=flat-square">
   <img src="https://img.shields.io/badge/PSPO-Product%20Owner-2f6b5a?style=flat-square">
   <img src="https://img.shields.io/badge/Geospatial-since%202007-1d2621?style=flat-square">
@@ -13,13 +14,13 @@
 
 ---
 
-I deliver enterprise geospatial programmes — satellite imagery, photogrammetry and Web GIS — for government, defence and national mapping agencies across **Saudi Arabia, India and the UAE**.
+I lead geospatial programmes end to end: **project, team and client management**, **business analysis**, **designing, developing and supporting GIS applications** (from municipal platforms to enterprise imagery portals), and **geospatial data management, publishing and cataloguing**. My clients are government, defence and municipal organisations across **Saudi Arabia, India and the UAE**.
 
 ### 🗺️ Selected work
 
 | Project | Sector | What I did |
 |---|---|---|
-| **Government Project** — National Mapping Programme — *current* | National mapping | Supervisory QC of supplier obstruction data deliveries; vendor issue reporting; leading the multi-sensor imagery mosaic workstream (**634** Pléiades, GeoEye and WorldView tiles): production workflow design, team mentoring and supervision, quality oversight of the JPEG 2000 mosaic |
+| **Government Project** — National Mapping Programme — *current* | National mapping | Project, team and client management; requirements and business analysis; delivery planning; data management, publishing and cataloguing; QC of supplier deliveries with issue reports tracked to closure |
 | **Defence Project** — Imagery Management | Defence | Enterprise imagery cataloguing and dissemination with ERDAS Apollo / Imagine |
 | **Government Project** — Public Safety Systems | Government | Geospatial components of public safety systems |
 | **Jammu Smart City** — Geospatial Portal | Smart city | Web GIS portal for the smart city programme |
@@ -28,10 +29,11 @@ I deliver enterprise geospatial programmes — satellite imagery, photogrammetry
 ### 🧰 Toolkit
 
 **Enterprise & Web GIS** — ArcGIS Enterprise · ArcGIS Pro · Portal · Geodatabases
-**Imagery & RS** — ERDAS Imagine · ERDAS Apollo · Photogrammetry · Mosaicking & edge-matching · UAV
+**Imagery & RS** — ERDAS Imagine · ERDAS Apollo · Photogrammetry · Imagery cataloguing · UAV
 **Data quality** — Geospatial QC · e-TOD · DVOF · Vendor acceptance
 **Code** — Python · GDAL · rasterio · scikit-learn · Google Earth Engine (JS) · Node.js
-**Delivery** — PMP · Scrum · Product ownership · Team training
+**Management** — Project management (PMP) · Team management · Client management · Business analysis (PMI-PBA) · Scrum · Product ownership · Team training
+**Applications** — Municipal GIS platforms · Web GIS apps · OGC services · Application design · Troubleshooting
 
 ### 🧭 Career
 
