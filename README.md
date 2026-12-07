@@ -5,11 +5,11 @@
   <a href="mailto:cartosat.kashif@gmail.com">✉ cartosat.kashif@gmail.com</a>
 </p>
 <p align="center">
-  <img src="https://img.shields.io/badge/PMP-certified-b4532a?style=flat-square">
-  <img src="https://img.shields.io/badge/PMI--PBA-Business%20Analysis-b4532a?style=flat-square">
-  <img src="https://img.shields.io/badge/PSM-Scrum%20Master-2f6b5a?style=flat-square">
-  <img src="https://img.shields.io/badge/PSPO-Product%20Owner-2f6b5a?style=flat-square">
-  <img src="https://img.shields.io/badge/Geospatial-since%202007-1d2621?style=flat-square">
+  <img src="https://img.shields.io/badge/PMP-certified-6B7339?style=flat-square">
+  <img src="https://img.shields.io/badge/PMI--PBA-Business%20Analysis-6B7339?style=flat-square">
+  <img src="https://img.shields.io/badge/PSM-Scrum%20Master-4A6A82?style=flat-square">
+  <img src="https://img.shields.io/badge/PSPO-Product%20Owner-4A6A82?style=flat-square">
+  <img src="https://img.shields.io/badge/Geospatial-since%202007-171E15?style=flat-square">
 </p>
 
 ---
