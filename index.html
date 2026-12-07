@@ -3,441 +3,935 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kashif — Senior GIS Consultant &amp; Project Manager</title>
+<title>Kashif Razi — Senior GIS Consultant &amp; Project Manager</title>
 <meta name="description" content="Senior GIS Consultant and Project Manager in Riyadh. Enterprise GIS, remote sensing, photogrammetry and imagery management for national-scale programmes. PMP, PSM, PSPO.">
-<meta property="og:title" content="Kashif — Senior GIS Consultant & Project Manager">
+<meta property="og:title" content="Kashif Razi — Senior GIS Consultant & Project Manager">
 <meta property="og:description" content="Enterprise GIS, remote sensing and geospatial programme delivery across Saudi Arabia, India and the UAE since 2007.">
+<meta name="theme-color" content="#07100d">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Fraunces:opsz,wght@9..144,500;9..144,650&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<script>document.documentElement.classList.add('js')</script>
 <style>
 :root{
-  --bg:#f4f1ea; --paper:#fbf9f4; --ink:#1d2621; --muted:#5b665f; --line:#d6d0c2;
-  --accent:#b4532a; --accent-2:#2f6b5a; --contour:rgba(47,107,90,.13);
-  --chip:#ebe6da;
-}
-@media (prefers-color-scheme:dark){
-  :root:not([data-theme="light"]){
-    --bg:#121815; --paper:#18201c; --ink:#e7e9e3; --muted:#9aa59e; --line:#2c3732;
-    --accent:#e0855a; --accent-2:#7cc2a8; --contour:rgba(124,194,168,.10); --chip:#222c27;
-  }
-}
-:root[data-theme="dark"]{
-  --bg:#121815; --paper:#18201c; --ink:#e7e9e3; --muted:#9aa59e; --line:#2c3732;
-  --accent:#e0855a; --accent-2:#7cc2a8; --contour:rgba(124,194,168,.10); --chip:#222c27;
+  --bg:#07100d; --bg2:#0a1612; --panel:#0d1b16; --panel2:#11231d; --line:#1c3029; --line2:#27423a;
+  --ink:#e4ece7; --muted:#89a096; --dim:#56695f;
+  --teal:#5fe0b7; --teal2:#2f9e7f; --amber:#ffb547; --red:#ff6b5a; --blue:#6aa8ff;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --serif:"Instrument Serif",Georgia,serif;
 }
 *{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth}
-body{background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+html{scroll-behavior:smooth;scroll-padding-top:70px}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+  background-size:64px 64px;opacity:.28;mask-image:radial-gradient(ellipse at 70% 0%,#000 0%,transparent 70%)}
 a{color:inherit}
-.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
-.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+::selection{background:var(--teal);color:var(--bg)}
+.mono{font-family:var(--mono)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 28px;position:relative;z-index:1}
+:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
 
-/* nav */
-nav{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-nav .wrap{display:flex;align-items:center;justify-content:space-between;height:56px;gap:16px}
-.brand{font-family:"Fraunces",serif;font-weight:650;font-size:19px;text-decoration:none}
-.brand span{color:var(--accent)}
-.links{display:flex;gap:22px;font-size:14px}
-.links a{text-decoration:none;color:var(--muted)}
-.links a:hover{color:var(--ink)}
-.theme{background:none;border:1px solid var(--line);color:var(--muted);border-radius:6px;padding:4px 9px;font:12px "IBM Plex Mono",monospace;cursor:pointer}
+/* ---------- top bar ---------- */
+.bar{position:fixed;top:0;left:0;right:0;z-index:50;height:56px;display:flex;align-items:center;
+  background:rgba(7,16,13,.78);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;align-items:center;gap:22px;width:100%}
+.brand{font:600 13px var(--mono);letter-spacing:.08em;text-decoration:none;display:flex;align-items:center;gap:10px}
+.brand i{width:10px;height:10px;border:1.5px solid var(--teal);transform:rotate(45deg);display:inline-block;position:relative}
+.brand i::after{content:"";position:absolute;inset:2px;background:var(--teal)}
+.brand b{color:var(--teal);font-weight:600}
+.bar nav{display:flex;gap:4px;margin-left:auto}
+.bar nav a{font:500 12px var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-decoration:none;padding:6px 9px;border-radius:4px}
+.bar nav a:hover,.bar nav a.on{color:var(--ink);background:var(--panel2)}
+.kbtn{font:500 12px var(--mono);color:var(--ink);background:var(--panel);border:1px solid var(--line2);border-radius:6px;padding:6px 10px;cursor:pointer;display:flex;gap:8px;align-items:center}
+.kbtn kbd{font:500 11px var(--mono);color:var(--amber);border:1px solid var(--line2);border-radius:3px;padding:0 5px}
+.kbtn:hover{border-color:var(--teal2)}
+.utc{font:500 12px var(--mono);color:var(--teal);white-space:nowrap}
 
-/* hero */
-.hero{position:relative;overflow:hidden;border-bottom:1px solid var(--line)}
-.hero svg.contours{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.hero svg.contours path{fill:none;stroke:var(--contour);stroke-width:1.2}
-.hero .wrap{position:relative;padding-top:88px;padding-bottom:80px}
-.coord{font-size:12px;color:var(--accent-2);letter-spacing:.06em;margin-bottom:22px}
-h1{font-family:"Fraunces",serif;font-weight:650;font-size:clamp(40px,7vw,76px);line-height:1.02;letter-spacing:-.02em}
-h1 em{font-style:normal;color:var(--accent)}
-.lede{max-width:640px;margin-top:22px;font-size:clamp(17px,2.2vw,20px);color:var(--muted)}
-.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}
-.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:8px;text-decoration:none;font-weight:500;font-size:15px;border:1px solid var(--ink)}
-.btn.primary{background:var(--ink);color:var(--bg)}
-.btn:hover{transform:translateY(-1px)}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:64px;border-top:1px solid var(--line)}
-.stat{padding:20px 20px 0 0}
-.stat b{display:block;font-family:"Fraunces",serif;font-size:34px;font-weight:650;line-height:1.1}
-.stat span{font-size:13px;color:var(--muted)}
+/* ---------- hero ---------- */
+.hero{padding:96px 0 40px;min-height:100vh;display:flex;align-items:center;position:relative}
+.hero .wrap{display:grid;grid-template-columns:1fr 1.05fr;gap:40px;align-items:center}
+.coord{font:500 12px var(--mono);color:var(--teal);letter-spacing:.1em;display:flex;gap:10px;align-items:center}
+.coord::before{content:"";width:28px;height:1px;background:var(--teal)}
+h1{font:400 clamp(56px,7.4vw,104px)/.92 var(--serif);letter-spacing:-.02em;margin:22px 0 18px}
+h1 em{font-style:italic;color:var(--teal)}
+.role{font:500 15px var(--mono);color:var(--amber);letter-spacing:.02em;margin-bottom:22px}
+.role span{color:var(--dim)}
+.lede{font-size:18px;color:#c3d1ca;max-width:540px}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+.btn{font:500 13px var(--mono);text-decoration:none;padding:12px 18px;border:1px solid var(--line2);border-radius:6px;display:inline-flex;gap:10px;align-items:center;background:var(--panel);transition:border-color .2s,transform .2s;cursor:pointer;color:var(--ink)}
+.btn:hover{border-color:var(--teal);transform:translateY(-1px)}
+.btn.primary{background:var(--teal);color:#04120d;border-color:var(--teal)}
+.btn.primary:hover{background:#7ff0cb}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);margin-top:42px;border:1px solid var(--line);border-radius:8px;background:rgba(13,27,22,.6)}
+.stat{padding:14px 16px;border-right:1px solid var(--line)}
+.stat:last-child{border-right:0}
+.stat b{display:block;font:400 30px/1 var(--serif);color:var(--ink)}
+.stat span{font:500 10.5px/1.35 var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.05em;display:block;margin-top:6px}
 
-/* sections */
-section{padding:88px 0;border-bottom:1px solid var(--line)}
-.sec-head{display:flex;align-items:baseline;gap:16px;margin-bottom:40px}
-.sec-head .n{font:500 13px "IBM Plex Mono",monospace;color:var(--accent)}
-h2{font-family:"Fraunces",serif;font-weight:650;font-size:clamp(28px,4vw,40px);letter-spacing:-.01em}
+/* globe */
+.scope{position:relative;aspect-ratio:1/1;width:100%;max-width:620px;justify-self:center}
+#globe{width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y}
+#globe.drag{cursor:grabbing}
+.hud{position:absolute;font:500 10.5px/1.5 var(--mono);color:var(--muted);letter-spacing:.04em;pointer-events:none;text-transform:uppercase}
+.hud b{color:var(--ink);font-weight:500}
+.hud .t{color:var(--teal)} .hud .a{color:var(--amber)}
+.hud.h-tl{top:0;left:0}.hud.h-tr{top:0;right:0;text-align:right}.hud.h-bl{bottom:0;left:0}.hud.h-br{bottom:0;right:0;text-align:right}
+.scope::before,.scope::after{content:"";position:absolute;width:22px;height:22px;border:1px solid var(--line2);pointer-events:none}
+.scope::before{top:-10px;left:-10px;border-right:0;border-bottom:0}
+.scope::after{bottom:-10px;right:-10px;border-left:0;border-top:0}
+.track{margin-top:26px;grid-column:2;justify-self:center;width:100%;max-width:620px}
+.legs{display:flex;gap:0;position:relative}
+.legs::before{content:"";position:absolute;left:0;right:0;top:15px;height:1px;background:var(--line2)}
+.leg{flex:1;background:none;border:0;color:var(--muted);font:500 11px/1.3 var(--mono);text-align:left;cursor:pointer;padding:0 4px 0 0;position:relative}
+.leg i{display:block;width:11px;height:11px;border:1.5px solid var(--dim);background:var(--bg);border-radius:50%;margin:10px 0 9px;transition:.2s}
+.leg b{display:block;color:var(--ink);font-weight:500;font-size:12px}
+.leg:hover i{border-color:var(--teal)}
+.leg.on i{background:var(--amber);border-color:var(--amber);box-shadow:0 0 0 4px rgba(255,181,71,.18)}
+.leg.on b{color:var(--amber)}
+.caption{margin-top:14px;font:500 12px var(--mono);color:var(--muted);min-height:20px}
+.caption b{color:var(--ink);font-weight:500}
+.sunline{margin-top:10px;font:12px/1.5 var(--mono);color:var(--muted);border-left:2px solid var(--amber);padding-left:10px}
+.sunline b{color:var(--amber);font-weight:500}
+.sunline a{color:var(--teal);text-decoration:none;border-bottom:1px dotted}
 
-/* projects */
-.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:20px}
-.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:26px;display:flex;flex-direction:column;gap:12px}
-.card.feature{grid-column:1/-1;display:grid;grid-template-columns:1.3fr 1fr;gap:28px;align-items:start}
-.card .kind{font:500 11px "IBM Plex Mono",monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--accent-2)}
-.card h3{font-family:"Fraunces",serif;font-size:23px;font-weight:650;line-height:1.2}
-.card p{color:var(--muted);font-size:15px}
-.card ul{list-style:none;display:flex;flex-direction:column;gap:7px;font-size:15px}
-.card li{padding-left:18px;position:relative}
-.card li::before{content:"";position:absolute;left:0;top:.62em;width:8px;height:1.5px;background:var(--accent)}
+/* ---------- body layout ---------- */
+.body{display:grid;grid-template-columns:220px 1fr;gap:48px;padding-top:20px}
+.layers{position:sticky;top:86px;align-self:start;font:500 12px var(--mono);border:1px solid var(--line);border-radius:8px;background:rgba(13,27,22,.7);overflow:hidden}
+.layers h6{font:600 10.5px var(--mono);letter-spacing:.12em;color:var(--dim);padding:12px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
+.layers a{display:flex;gap:10px;align-items:center;padding:9px 14px;color:var(--muted);text-decoration:none;border-bottom:1px solid rgba(28,48,41,.5)}
+.layers a:last-of-type{border-bottom:0}
+.layers a::before{content:"";width:11px;height:11px;border:1.5px solid var(--dim);border-radius:2px;flex:none}
+.layers a.on{color:var(--ink);background:var(--panel2)}
+.layers a.on::before{background:var(--teal);border-color:var(--teal);box-shadow:inset 0 0 0 2px var(--panel2)}
+.layers a span{margin-left:auto;color:var(--dim);font-size:10.5px}
+.layers .prog{height:2px;background:var(--line)}
+.layers .prog i{display:block;height:100%;width:0;background:var(--amber)}
+
+section{padding:56px 0 64px;border-top:1px solid var(--line)}
+section:first-child{border-top:0;padding-top:24px}
+.sh{margin-bottom:30px}
+.meta{font:500 11px var(--mono);color:var(--dim);letter-spacing:.06em;display:flex;flex-wrap:wrap;gap:6px 18px;text-transform:uppercase}
+.meta b{color:var(--teal);font-weight:500}
+h2{font:400 clamp(38px,4.2vw,56px)/1 var(--serif);letter-spacing:-.01em;margin-top:12px}
+h2 em{color:var(--teal)}
+.sub{color:var(--muted);margin-top:10px;max-width:640px}
+
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+.card{position:relative;background:linear-gradient(180deg,var(--panel),rgba(13,27,22,.6));border:1px solid var(--line);border-radius:10px;padding:24px;display:flex;flex-direction:column;gap:10px;transition:border-color .25s,transform .25s}
+.card:hover{border-color:var(--line2);transform:translateY(-2px)}
+.card .k{font:500 11px var(--mono);color:var(--amber);text-transform:uppercase;letter-spacing:.07em;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.card h3{font:600 19px/1.3 var(--sans)}
+.card p,.card li{color:#b5c5bd;font-size:14.5px}
+.card ul{padding-left:18px;display:flex;flex-direction:column;gap:5px}
+.card li::marker{color:var(--teal)}
+.card.wide{grid-column:1/-1;display:grid;grid-template-columns:1.1fr 1fr;gap:12px 32px}
+.card .xy{position:absolute;top:22px;right:22px;font:500 10.5px var(--mono);color:var(--dim)}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:6px}
-.tag{font:12px "IBM Plex Mono",monospace;background:var(--chip);border-radius:5px;padding:3px 8px;color:var(--muted)}
+.tag{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line2);border-radius:3px;padding:2px 7px}
+.lnk{font:500 12.5px var(--mono);color:var(--teal);text-decoration:none;display:inline-flex;gap:6px}
+.lnk:hover{text-decoration:underline}
+.pill{font:500 10px var(--mono);border-radius:999px;padding:1px 8px;border:1px solid}
+.pill.g{color:var(--teal);border-color:var(--teal2)} .pill.a{color:var(--amber);border-color:#7a5a24} .pill.b{color:var(--blue);border-color:#2f4c78}
+.ar{font-family:"Segoe UI",Tahoma,sans-serif;color:var(--teal);font-weight:500;margin-left:6px}
+.nda{margin-top:18px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;border:1px dashed var(--line2);border-radius:10px;padding:18px 22px;color:var(--muted)}
+.nda p{font-size:14.5px}
 
-.card img.shot{width:100%;aspect-ratio:16/9;object-fit:cover;object-position:top;border-radius:8px;border:1px solid var(--line);display:block}
-.card a.repo{font-weight:500;font-size:14px;color:var(--accent);text-decoration:none;margin-top:4px}
-.card a.repo:hover{text-decoration:underline}
+/* swipe */
+.swipe{position:relative;aspect-ratio:1/1;border-radius:8px;overflow:hidden;border:1px solid var(--line2);user-select:none;touch-action:pan-y;background:#000}
+.swipe img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.swipe .top{clip-path:inset(0 50% 0 0)}
+.swipe .handle{position:absolute;top:0;bottom:0;left:50%;width:2px;background:var(--amber);transform:translateX(-1px);pointer-events:none}
+.swipe .handle::after{content:"◀ ▶";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font:600 10px var(--mono);background:var(--amber);color:#1a1205;padding:6px 8px;border-radius:4px;white-space:nowrap}
+.swipe .lab{position:absolute;top:10px;font:600 10.5px var(--mono);padding:3px 7px;border-radius:3px;background:rgba(7,16,13,.82);letter-spacing:.04em;pointer-events:none}
+.swipe .lab.l{left:10px;color:var(--red)} .swipe .lab.r{right:10px;color:var(--teal)}
+.swipe input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+.shot{width:100%;border-radius:8px;border:1px solid var(--line2);display:block;aspect-ratio:1/1;object-fit:cover;object-position:top}
+.figcap{font:11px var(--mono);color:var(--dim);margin-top:-2px}
 
-.books{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
-.book{text-decoration:none;display:flex;flex-direction:column;gap:6px}
-.book:hover .cover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(0,0,0,.18)}
-.cover{aspect-ratio:2/3;border-radius:4px 8px 8px 4px;padding:18px 14px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;
-  box-shadow:0 4px 14px rgba(0,0,0,.14), inset 6px 0 0 rgba(0,0,0,.18);transition:transform .2s,box-shadow .2s;margin-bottom:8px}
-.cover .ct{font-family:"Fraunces",serif;font-weight:650;font-size:21px;line-height:1.15}
-.cover .ca{font:500 10px "IBM Plex Mono",monospace;letter-spacing:.14em;opacity:.85}
-.c1{background:linear-gradient(160deg,#2f6b5a,#163b31)}.c2{background:linear-gradient(160deg,#8a2f22,#3e140f)}
-.c3{background:linear-gradient(160deg,#b4782a,#5c3b12)}.c4{background:linear-gradient(160deg,#3d4a63,#1b2233)}
-.cover{position:relative;overflow:hidden}
-.cover img.real{position:absolute;inset:0;z-index:2;width:100%;height:100%;object-fit:cover;border-radius:inherit}
-.book .bk{font:500 11px "IBM Plex Mono",monospace;text-transform:uppercase;letter-spacing:.06em;color:var(--accent-2)}
-.book h4{font-family:"Fraunces",serif;font-size:18px;line-height:1.2;color:var(--ink)}
-.book p{font-size:13px;color:var(--muted);line-height:1.45}
+/* books */
+.books{display:grid;grid-template-columns:repeat(2,minmax(0,280px));gap:24px}
+.book{text-decoration:none;display:flex;flex-direction:column;gap:8px}
+.cover{aspect-ratio:2/3;border-radius:3px 8px 8px 3px;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:20px 18px;
+  box-shadow:inset 6px 0 0 rgba(0,0,0,.25),0 18px 40px -18px rgba(0,0,0,.8);transition:transform .3s}
+.book:hover .cover{transform:translateY(-4px) rotate(-.6deg)}
+.cover.c1{background:linear-gradient(160deg,#1f5c4b,#0d2b23)} .cover.c2{background:linear-gradient(160deg,#5a2a20,#1d0d0a)}
+.cover .real{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:2}
+.cover .ct{font:400 26px/1.05 var(--serif);color:#f3eee4}
+.cover .ca{font:600 10px var(--mono);letter-spacing:.14em;color:rgba(243,238,228,.7)}
+.book .bk{font:500 11px var(--mono);color:var(--amber);text-transform:uppercase;letter-spacing:.06em}
+.book h4{font:400 24px/1.1 var(--serif)}
+.book p{font-size:13.5px;color:var(--muted)}
 
-.card.private{border-style:dashed;border-color:var(--accent)}
-.lock{color:var(--accent);margin-left:8px}
-.card .note{font-size:14px;color:var(--muted);border-left:3px solid var(--accent);padding:4px 0 4px 12px}
-
-.card.prod{border-top:3px solid var(--accent)}
-.card .ar{font-family:inherit;font-weight:600;color:var(--accent);margin-left:6px}
-.private-note{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;margin-top:24px;padding:18px 22px;border:1px dashed var(--accent);border-radius:12px}
-.private-note p{color:var(--muted);font-size:15px}
-.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:40px}
-.summary div{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:18px}
-.summary b{display:block;font-family:"Fraunces",serif;font-size:20px;color:var(--accent);margin-bottom:6px}
+/* bands */
+.bands{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:6px}
+.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:26px}
+.summary div{border-top:2px solid var(--teal);padding-top:12px}
+.summary b{font:400 26px var(--serif);display:block}
 .summary span{font-size:14px;color:var(--muted)}
+.band{border:1px solid var(--line);border-radius:8px;padding:16px;background:var(--panel);position:relative;overflow:hidden}
+.band::before{content:"";position:absolute;left:0;top:0;right:0;height:3px;background:var(--c)}
+.band .bn{font:600 11px var(--mono);color:var(--c);letter-spacing:.06em;display:flex;justify-content:space-between}
+.band .bn span{color:var(--dim);font-weight:500}
+.band h4{font:600 15px var(--sans);margin:6px 0 10px}
+.band .tags{padding-top:0}
+.spectrum{height:8px;margin:4px 0 16px;border-radius:4px;position:relative;
+  background:linear-gradient(90deg,#3b2a8a,#2f6bd6 14%,#2fb8a0 28%,#7bd84c 38%,#e8d84a 46%,#e8833a 54%,#c43a3a 62%,#5a1f2e 72%,#3a2a24 86%,#241c1a);opacity:.9}
+.spectrum span{position:absolute;bottom:-17px;font:500 9.5px var(--mono);color:var(--dim);transform:translateX(-50%)}
 
-/* skills */
-.skills{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
-.skill h4{font-size:15px;font-weight:600;margin-bottom:12px;display:flex;align-items:center;gap:8px}
-.skill h4::before{content:"";width:10px;height:10px;border:2px solid var(--accent);border-radius:50%}
-.skill .tags{padding:0}
-
-/* timeline */
-.tl{position:relative;padding-left:28px}
-.tl::before{content:"";position:absolute;left:5px;top:6px;bottom:6px;width:1.5px;background:var(--line)}
-.job{position:relative;display:grid;grid-template-columns:180px 1fr;gap:24px;padding:18px 0}
-.job::before{content:"";position:absolute;left:-28px;top:25px;width:12px;height:12px;border-radius:50%;background:var(--bg);border:2px solid var(--accent-2)}
-.job.now::before{background:var(--accent);border-color:var(--accent)}
-.job .when{font:13px "IBM Plex Mono",monospace;color:var(--muted);padding-top:3px}
-.job h3{font-size:18px;font-weight:600}
-.job .where{color:var(--muted);font-size:14px}
-.job p{margin-top:6px;font-size:15px}
-
-/* certs */
-.certs{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
-.cert{border:1px solid var(--line);border-radius:12px;padding:22px;background:var(--paper)}
-.cert b{display:block;font-family:"Fraunces",serif;font-size:26px;color:var(--accent)}
-.cert span{color:var(--muted);font-size:14px}
+/* experience */
+.tl{position:relative;border-left:1px solid var(--line2);margin-left:6px}
+.job{display:grid;grid-template-columns:170px 1fr;gap:20px;padding:0 0 26px 26px;position:relative}
+.job::before{content:"";position:absolute;left:-6px;top:6px;width:11px;height:11px;border-radius:50%;background:var(--bg);border:1.5px solid var(--dim)}
+.job.now::before{background:var(--teal);border-color:var(--teal);box-shadow:0 0 0 5px rgba(95,224,183,.15)}
+.job .when{font:500 12.5px var(--mono);color:var(--muted);padding-top:2px}
+.job h3{font:600 18px var(--sans)}
+.job .where{font:500 12px var(--mono);color:var(--amber);margin:2px 0 6px}
+.job .where button{background:none;border:0;color:var(--dim);font:inherit;cursor:pointer;margin-left:6px;border-bottom:1px dotted var(--dim)}
+.job .where button:hover{color:var(--teal);border-color:var(--teal)}
+.job p{font-size:14.5px;color:#b5c5bd}
+.certs{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.cert{border:1px solid var(--line);border-radius:10px;padding:20px;background:var(--panel);display:flex;gap:16px;align-items:center}
+.cert b{font:400 34px/1 var(--serif);color:var(--teal)}
+.cert span{font-size:14px;color:var(--muted)}
 
 /* contact */
-.contact{text-align:left}
-.contact h2{font-size:clamp(32px,5vw,52px);max-width:760px}
-.contact .cta{margin-top:28px}
-footer{padding:28px 0 40px;font:12px "IBM Plex Mono",monospace;color:var(--muted)}
+.contact h2{max-width:780px}
+.term{margin-top:26px;border:1px solid var(--line2);border-radius:10px;background:#050c0a;font:13px/1.7 var(--mono);overflow:hidden;max-width:760px}
+.term .tb{display:flex;gap:6px;padding:9px 12px;border-bottom:1px solid var(--line);color:var(--dim);font-size:11px;align-items:center}
+.term .tb i{width:9px;height:9px;border-radius:50%;background:var(--line2)}
+.term .tb span{margin-left:8px}
+.term pre{padding:16px 18px;white-space:pre-wrap;color:var(--muted);min-height:150px;font:inherit}
+.term .p{color:var(--teal)} .term .o{color:var(--ink)} .term a{color:var(--amber)}
+.cur{display:inline-block;width:8px;height:15px;background:var(--teal);vertical-align:-2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+footer{border-top:1px solid var(--line);padding:26px 0 40px;margin-top:30px;font:11.5px/1.7 var(--mono);color:var(--dim)}
+footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
 
-@media (max-width:820px){
-  .links{display:none}
-  .grid,.skills,.certs,.summary{grid-template-columns:1fr}
-  .books{grid-template-columns:repeat(2,1fr);gap:16px}
-  .cover .ct{font-size:17px}
-  .card.feature{grid-template-columns:1fr}
-  .stats{grid-template-columns:repeat(2,1fr)}
-  .job{grid-template-columns:1fr;gap:4px}
-  section{padding:64px 0}
-  .wrap{padding:0 16px}
+/* palette */
+.pal{position:fixed;inset:0;z-index:100;background:rgba(3,8,6,.66);backdrop-filter:blur(4px);display:none;align-items:flex-start;justify-content:center;padding-top:14vh}
+.pal.open{display:flex}
+.pbox{width:min(600px,92vw);background:var(--panel);border:1px solid var(--line2);border-radius:12px;box-shadow:0 30px 80px rgba(0,0,0,.6);overflow:hidden}
+.pbox input{width:100%;background:transparent;border:0;border-bottom:1px solid var(--line);padding:16px 18px;color:var(--ink);font:15px var(--mono);outline:none}
+.pbox ul{list-style:none;max-height:340px;overflow:auto;padding:6px}
+.pbox li{padding:9px 12px;border-radius:6px;display:flex;justify-content:space-between;gap:12px;font:13px var(--mono);color:var(--muted);cursor:pointer}
+.pbox li b{color:var(--ink);font-weight:500}
+.pbox li span{color:var(--dim);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+.pbox li.on{background:var(--panel2)} .pbox li.on b{color:var(--teal)}
+.pbox .ph{padding:8px 18px;border-top:1px solid var(--line);font:11px var(--mono);color:var(--dim);display:flex;gap:14px}
+.toast{position:fixed;bottom:24px;left:50%;transform:translate(-50%,20px);opacity:0;background:var(--teal);color:#04120d;font:600 12px var(--mono);padding:9px 14px;border-radius:6px;z-index:120;transition:.25s;pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* reveal */
+.js .rv{opacity:0;transform:translateY(14px);transition:opacity .7s ease,transform .7s ease}
+.js .rv.in{opacity:1;transform:none}
+
+@media (max-width:1020px){
+  .hero .wrap{grid-template-columns:1fr}
+  .scope{max-width:520px}
+  .track{grid-column:1;max-width:520px}
+  .body{grid-template-columns:1fr}
+  .layers{display:none}
+  .bar nav{display:none}
+  .bands{grid-template-columns:repeat(2,1fr)}
 }
-@media print{nav,.theme,.hero svg{display:none}section{padding:28px 0}}
+@media (max-width:680px){
+  .wrap{padding:0 18px}
+  .hero{padding-top:76px}
+  .grid,.card.wide,.certs,.summary{grid-template-columns:1fr}
+  .stats{grid-template-columns:repeat(2,1fr)} .stat:nth-child(2){border-right:0} .stat:nth-child(-n+2){border-bottom:1px solid var(--line)}
+  .job{grid-template-columns:1fr;gap:4px}
+  .books{grid-template-columns:repeat(2,1fr);gap:14px}
+  .utc{display:none}
+  .leg{font-size:10px} .leg b{font-size:11px}
+  .bands{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .js .rv{opacity:1;transform:none;transition:none}
+  .cur{animation:none}
+}
+@media print{
+  .bar,.scope,.track,.layers,.pal,.term,.swipe input{display:none!important}
+  body{background:#fff;color:#000} body::before{display:none}
+  .hero{min-height:0;padding:20px 0}
+  .js .rv{opacity:1;transform:none}
+}
 </style>
 </head>
 <body>
 
-<nav>
+<header class="bar">
   <div class="wrap">
-    <a class="brand" href="#top">Kashif<span>.</span></a>
-    <div class="links">
-      <a href="#projects">Projects</a>
-      <a href="#products">Products</a>
-      <a href="#code">Code</a>
-      <a href="#books">Books</a>
-      <a href="#skills">Skills</a>
-      <a href="#experience">Experience</a>
-      <a href="#contact">Contact</a>
-    </div>
-    <button class="theme" id="themeBtn" aria-label="Toggle colour theme">◐ theme</button>
-  </div>
-</nav>
-
-<header class="hero" id="top">
-  <svg class="contours" viewBox="0 0 1200 640" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <g id="ct"></g>
-  </svg>
-  <div class="wrap">
-    <div class="coord mono">24.7136° N · 46.6753° E — RIYADH, SAUDI ARABIA</div>
-    <h1>Senior GIS Consultant<br>&amp; <em>Project Manager</em></h1>
-    <p class="lede">I deliver enterprise geospatial programmes — from satellite imagery and photogrammetry to Web GIS portals — for government, defence and national mapping agencies across Saudi Arabia, India and the UAE.</p>
-    <div class="cta">
-      <a class="btn primary" href="mailto:cartosat.kashif@gmail.com">✉ cartosat.kashif@gmail.com</a>
-      <a class="btn" href="#projects">View projects ↓</a>
-    </div>
-    <div class="stats">
-      <div class="stat"><b>2007</b><span>In geospatial since</span></div>
-      <div class="stat"><b>6</b><span>Organisations, 3 countries</span></div>
-      <div class="stat"><b>634</b><span>Imagery tiles — current mosaic programme</span></div>
-      <div class="stat"><b>PMP</b><span>+ PSM &amp; PSPO certified</span></div>
-    </div>
+    <a class="brand" href="#top"><i></i>KASHIF&nbsp;RAZI <b>// GEO</b></a>
+    <nav aria-label="Sections">
+      <a href="#projects">Work</a><a href="#products">Products</a><a href="#code">Code</a><a href="#books">Books</a><a href="#skills">Skills</a><a href="#experience">Career</a><a href="#contact">Contact</a>
+    </nav>
+    <button class="kbtn" id="palBtn" aria-label="Open command palette">Command <kbd>/</kbd></button>
+    <span class="utc" id="utc" aria-hidden="true">--:--:-- UTC</span>
   </div>
 </header>
 
-<main>
-<section id="projects">
+<div class="hero" id="top">
   <div class="wrap">
-    <div class="sec-head"><span class="n">01</span><h2>Selected work</h2></div>
-    <div class="grid">
-
-      <article class="card feature">
-        <div>
-          <div class="kind">National mapping · Current</div>
-          <h3>Government Project — National Mapping Programme</h3>
-          <p style="margin-top:10px">Supervisory-side geospatial QC on a national programme, delivered through Neo Space Group. I review supplier deliveries and hold vendors to specification.</p>
-        </div>
-        <ul>
-          <li>QC review of obstruction datasets delivered by the supplier</li>
-          <li>Structured issue reports back to the vendor, tracked to closure</li>
-          <li>Lead the multi-sensor imagery mosaic workstream (634 Pléiades, GeoEye and WorldView tiles): designed the production workflow and training programme, mentor and supervise the production team, and oversee quality of the final JPEG 2000 mosaic</li>
-        </ul>
-        <div class="tags" style="grid-column:1/-1"><span class="tag">ArcGIS Pro</span><span class="tag">Data QC</span><span class="tag">Obstruction data</span><span class="tag">Mosaicking</span><span class="tag">JP2</span></div>
-      </article>
-
-      <article class="card">
-        <div class="kind">Defence · Imagery</div>
-        <h3>Defence Project — Imagery Management</h3>
-        <p>Enterprise imagery management for a defence customer: cataloguing, serving and exploiting large satellite and aerial imagery holdings.</p>
-        <div class="tags"><span class="tag">ERDAS Apollo</span><span class="tag">ERDAS Imagine</span><span class="tag">Imagery catalogue</span></div>
-      </article>
-
-      <article class="card">
-        <div class="kind">Government · Public safety</div>
-        <h3>Government Project — Public Safety Systems</h3>
-        <p>Geospatial components of public safety systems for a government client in Saudi Arabia.</p>
-        <div class="tags"><span class="tag">ArcGIS Enterprise</span><span class="tag">Web GIS</span><span class="tag">Public safety</span></div>
-      </article>
-
-      <article class="card">
-        <div class="kind">Smart city · Web GIS</div>
-        <h3>Jammu Smart City — Geospatial Portal</h3>
-        <p>Web-based geospatial portal for the Jammu Smart City programme, India.</p>
-        <div class="tags"><span class="tag">Web GIS</span><span class="tag">Portal</span><span class="tag">Smart city</span></div>
-      </article>
-
-      <article class="card">
-        <div class="kind">Author · Technical textbook</div>
-        <h3><em>Remote Sensing Fundamentals</em> — Second Edition</h3>
-        <p>A practical guide to satellite imagery analysis and workflows, co-authored with Mazhar Hussain and published on Amazon. It includes 120 original figures and chapters on Google Earth Engine (JavaScript), UAV/drone remote sensing, and Python automation.</p>
-        <div class="tags"><span class="tag">GEE</span><span class="tag">GDAL</span><span class="tag">rasterio</span><span class="tag">scikit-learn</span><span class="tag">UAV</span></div>
-        <a class="repo" href="https://www.amazon.com/dp/B0H2433SD2" target="_blank" rel="noopener">View on Amazon ↗</a>
-      </article>
-
+    <div>
+      <div class="coord">24.7136° N · 46.6753° E — RIYADH</div>
+      <h1>Kashif<br><em>Razi</em></h1>
+      <div class="role">Senior GIS Consultant <span>&amp;</span> Project Manager <span>/ PMP · PSM · PSPO</span></div>
+      <p class="lede">I deliver enterprise geospatial programmes — from satellite imagery and photogrammetry to Web GIS portals — for government, defence and national mapping agencies across Saudi Arabia, India and the UAE.</p>
+      <div class="cta">
+        <a class="btn primary" href="mailto:cartosat.kashif@gmail.com">✉ cartosat.kashif@gmail.com</a>
+        <a class="btn" href="#projects">View work ↓</a>
+      </div>
+      <div class="stats">
+        <div class="stat"><b>2007</b><span>In geospatial since</span></div>
+        <div class="stat"><b>6</b><span>Organisations, 3 countries</span></div>
+        <div class="stat"><b>634</b><span>Imagery tiles — current mosaic</span></div>
+        <div class="stat"><b>PMP</b><span>+ PSM &amp; PSPO certified</span></div>
+      </div>
     </div>
+
+    <div class="scope" id="scope">
+      <canvas id="globe" role="img" aria-label="Interactive globe showing Kashif's career locations in Mumbai, Dubai, Noida and Riyadh, with live day and night shading. Drag to rotate."></canvas>
+      <div class="hud h-tl">WGS 84 · Orthographic<br>Center <b id="hCenter">—</b></div>
+      <div class="hud h-tr"><span class="t" id="hUtc">—</span><br>Subsolar <b id="hSub">—</b></div>
+      <div class="hud h-bl">Cursor <b id="hCur">drag · hover</b><br>Sun elev. <b id="hCurSun">—</b></div>
+      <div class="hud h-br">Land samples <b id="hPts">—</b><br><span class="a">◆</span> Imaging satellite</div>
+    </div>
+
+    <div class="track">
+      <div class="legs" id="legs" role="group" aria-label="Career route"></div>
+      <div class="caption" id="caption" aria-live="polite"></div>
+      <div class="sunline" id="sunline">Computing solar position for Riyadh…</div>
+    </div>
+  </div>
+</div>
+
+<main class="wrap body">
+  <aside class="layers" aria-label="Table of contents">
+    <h6><span>LAYERS</span><span id="pct">0%</span></h6>
+    <a href="#projects">Selected work<span>01</span></a>
+    <a href="#products">Products<span>02</span></a>
+    <a href="#code">Open source<span>03</span></a>
+    <a href="#books">Books<span>04</span></a>
+    <a href="#skills">Capabilities<span>05</span></a>
+    <a href="#experience">Career<span>06</span></a>
+    <a href="#certs">Certifications<span>07</span></a>
+    <a href="#contact">Contact<span>08</span></a>
+    <div class="prog"><i id="prog"></i></div>
+  </aside>
+
+  <div>
+<section id="projects">
+  <div class="sh rv">
+    <div class="meta"><span><b>LYR_01</b> selected_work</span><span>features: 5</span><span>extent: KSA · IN</span></div>
+    <h2>Selected <em>work</em></h2>
+  </div>
+  <div class="grid">
+    <article class="card wide rv">
+      <div>
+        <div class="k">National mapping <span class="pill g">● Current</span></div>
+        <h3>Government Project — National Mapping Programme</h3>
+        <p style="margin-top:8px">Supervisory-side geospatial QC on a national programme, delivered through Neo Space Group. I review supplier deliveries and hold vendors to specification.</p>
+        <div class="tags" style="margin-top:14px"><span class="tag">ArcGIS Pro</span><span class="tag">Data QC</span><span class="tag">Obstruction data</span><span class="tag">Mosaicking</span><span class="tag">JP2</span></div>
+      </div>
+      <ul>
+        <li>QC review of obstruction datasets delivered by the supplier</li>
+        <li>Structured issue reports back to the vendor, tracked to closure</li>
+        <li>Lead the multi-sensor imagery mosaic workstream (634 Pléiades, GeoEye and WorldView tiles): designed the production workflow and training programme, mentor and supervise the production team, and oversee quality of the final JPEG 2000 mosaic</li>
+      </ul>
+    </article>
+    <article class="card rv">
+      <div class="k">Defence · Imagery</div>
+      <h3>Defence Project — Imagery Management</h3>
+      <p>Enterprise imagery management for a defence customer: cataloguing, serving and exploiting large satellite and aerial imagery holdings.</p>
+      <div class="tags"><span class="tag">ERDAS Apollo</span><span class="tag">ERDAS Imagine</span><span class="tag">Imagery catalogue</span></div>
+    </article>
+    <article class="card rv">
+      <div class="k">Government · Public safety</div>
+      <h3>Government Project — Public Safety Systems</h3>
+      <p>Geospatial components of public safety systems for a government client in Saudi Arabia.</p>
+      <div class="tags"><span class="tag">ArcGIS Enterprise</span><span class="tag">Web GIS</span><span class="tag">Public safety</span></div>
+    </article>
+    <article class="card rv">
+      <div class="k">Smart city · Web GIS</div>
+      <h3>Jammu Smart City — Geospatial Portal</h3>
+      <p>Web-based geospatial portal for the Jammu Smart City programme, India.</p>
+      <div class="tags"><span class="tag">Web GIS</span><span class="tag">Portal</span><span class="tag">Smart city</span></div>
+      <button class="lnk" style="background:none;border:0;cursor:pointer;align-self:flex-start" data-fly="jammu">◎ Locate on globe</button>
+    </article>
+    <article class="card rv">
+      <div class="k">Author · Technical textbook</div>
+      <h3><em>Remote Sensing Fundamentals</em> — Second Edition</h3>
+      <p>A practical guide to satellite imagery analysis and workflows, co-authored with Mazhar Hussain and published on Amazon. It includes 120 original figures and chapters on Google Earth Engine (JavaScript), UAV/drone remote sensing, and Python automation.</p>
+      <div class="tags"><span class="tag">GEE</span><span class="tag">GDAL</span><span class="tag">rasterio</span><span class="tag">scikit-learn</span><span class="tag">UAV</span></div>
+      <a class="lnk" href="https://www.amazon.com/dp/B0H2433SD2" target="_blank" rel="noopener">View on Amazon ↗</a>
+    </article>
   </div>
 </section>
 
 <section id="products">
-  <div class="wrap">
-    <div class="sec-head"><span class="n">02</span><h2>Products I have built</h2></div>
-    <p class="lede" style="margin:-16px 0 32px;font-size:17px">Proprietary geospatial software I designed and developed. Source code, design and architecture are private.</p>
-    <div class="grid">
-      <article class="card prod">
-        <div class="kind">Municipal platform · by KS GeoTech <span class="lock">● Demo available</span></div>
-        <h3>NASAQ <span class="ar" lang="ar">نسق</span></h3>
-        <p>Municipal Geospatial Suite: one platform for city departments to run field operations, maps, citizen services and data quality.</p>
-        <ul><li><b>Nasaq Operations</b>: municipal work and field operations</li><li><b>Nasaq GIS</b>: web mapping and spatial data</li><li><b>Nasaq Services</b>: service requests and requesters</li><li><b>Nasaq GeoQC</b>: geospatial data quality control</li></ul>
-        <div class="tags"><span class="tag">Web GIS</span><span class="tag">Municipal</span><span class="tag">Government</span><span class="tag">Arabic / English</span></div>
-      </article>
-      <article class="card prod">
-        <div class="kind">Imagery data management <span class="lock">● Beta</span></div>
-        <h3>KS GeoHub</h3>
-        <p>A geospatial data manager and portal for large imagery holdings, built on open OGC standards.</p>
-        <ul><li>Registers multi-GB imagery (ECW, IMG, GeoTIFF) in place from existing storage</li><li>Searchable catalogue and map explorer</li><li>Publishes standard OGC services for ArcGIS Pro, ERDAS IMAGINE and other clients</li><li>Role-based user access</li></ul>
-        <div class="tags"><span class="tag">OGC</span><span class="tag">Imagery catalogue</span><span class="tag">Data portal</span><span class="tag">Windows</span></div>
-      </article>
-      <article class="card prod">
-        <div class="kind">Imagery exploitation <span class="lock">● In development</span></div>
-        <h3>KS Prism</h3>
-        <p>A fast, lightweight workspace for viewing and exploiting satellite and aerial imagery. Companion product to KS GeoHub.</p>
-        <ul><li>Image viewing and exploitation in one workspace</li><li>Works alongside KS GeoHub as one suite</li><li>Roadmap: train-by-example feature extraction</li><li>Roadmap: on-the-fly change detection</li></ul>
-        <div class="tags"><span class="tag">Remote sensing</span><span class="tag">Feature extraction</span><span class="tag">Change detection</span></div>
-      </article>
-      <article class="card prod">
-        <div class="kind">Photogrammetric measurement <span class="lock">● v3.9</span></div>
-        <h3>Shadow Height Batch</h3>
-        <p>Estimates object heights from their shadows in high-resolution satellite imagery, processed in batch.</p>
-        <ul><li>Object heights derived from shadow length and image geometry</li><li>Batch processing for large numbers of objects</li><li>Mature tool: version 3.9</li></ul>
-        <div class="tags"><span class="tag">Satellite imagery</span><span class="tag">Building heights</span><span class="tag">Batch processing</span></div>
-      </article>
-    </div>
-    <div class="private-note">
-      <p>Live demonstrations are available to employers and clients on request, under NDA.</p>
-      <a class="btn primary" href="mailto:cartosat.kashif@gmail.com?subject=Product%20demo%20request">Request a demo ✉</a>
-    </div>
+  <div class="sh rv">
+    <div class="meta"><span><b>LYR_02</b> products</span><span>features: 4</span><span>source: proprietary</span></div>
+    <h2>Products I have <em>built</em></h2>
+    <p class="sub">Proprietary geospatial software I designed and developed. Source code, design and architecture are private.</p>
+  </div>
+  <div class="grid">
+    <article class="card rv">
+      <div class="k">Municipal platform · by KS GeoTech <span class="pill g">● Demo available</span></div>
+      <h3>NASAQ <span class="ar" lang="ar">نسق</span></h3>
+      <p>Municipal Geospatial Suite: one platform for city departments to run field operations, maps, citizen services and data quality.</p>
+      <ul><li><b>Nasaq Operations</b>: municipal work and field operations</li><li><b>Nasaq GIS</b>: web mapping and spatial data</li><li><b>Nasaq Services</b>: service requests and requesters</li><li><b>Nasaq GeoQC</b>: geospatial data quality control</li></ul>
+      <div class="tags"><span class="tag">Web GIS</span><span class="tag">Municipal</span><span class="tag">Government</span><span class="tag">Arabic / English</span></div>
+    </article>
+    <article class="card rv">
+      <div class="k">Imagery data management <span class="pill b">● Beta</span></div>
+      <h3>KS GeoHub</h3>
+      <p>A geospatial data manager and portal for large imagery holdings, built on open OGC standards.</p>
+      <ul><li>Registers multi-GB imagery (ECW, IMG, GeoTIFF) in place from existing storage</li><li>Searchable catalogue and map explorer</li><li>Publishes standard OGC services for ArcGIS Pro, ERDAS IMAGINE and other clients</li><li>Role-based user access</li></ul>
+      <div class="tags"><span class="tag">OGC</span><span class="tag">Imagery catalogue</span><span class="tag">Data portal</span><span class="tag">Windows</span></div>
+    </article>
+    <article class="card rv">
+      <div class="k">Imagery exploitation <span class="pill a">● In development</span></div>
+      <h3>KS Prism</h3>
+      <p>A fast, lightweight workspace for viewing and exploiting satellite and aerial imagery. Companion product to KS GeoHub.</p>
+      <ul><li>Image viewing and exploitation in one workspace</li><li>Works alongside KS GeoHub as one suite</li><li>Roadmap: train-by-example feature extraction</li><li>Roadmap: on-the-fly change detection</li></ul>
+      <div class="tags"><span class="tag">Remote sensing</span><span class="tag">Feature extraction</span><span class="tag">Change detection</span></div>
+    </article>
+    <article class="card rv" id="shadowCard">
+      <div class="k">Photogrammetric measurement <span class="pill g">● v3.9</span></div>
+      <h3>Shadow Height Batch</h3>
+      <p>Estimates object heights from their shadows in high-resolution satellite imagery, processed in batch.</p>
+      <ul><li>Object heights derived from shadow length and image geometry</li><li>Batch processing for large numbers of objects</li><li>Mature tool: version 3.9</li></ul>
+      <div class="tags"><span class="tag">Satellite imagery</span><span class="tag">Building heights</span><span class="tag">Batch processing</span></div>
+    </article>
+  </div>
+  <div class="nda rv">
+    <p>Live demonstrations are available to employers and clients on request, under NDA.</p>
+    <a class="btn primary" href="mailto:cartosat.kashif@gmail.com?subject=Product%20demo%20request">Request a demo ✉</a>
   </div>
 </section>
 
 <section id="code">
-  <div class="wrap">
-    <div class="sec-head"><span class="n">03</span><h2>Open-source tools</h2></div>
-    <p class="lede" style="margin:-16px 0 32px;font-size:17px">Production workflows I use, rebuilt in open-source Python on synthetic data. Each one is tested automatically and documented.</p>
-    <div class="grid">
-      <article class="card">
-        <a href="https://github.com/kashifrazi338/imagery-mosaic-toolkit" target="_blank" rel="noopener"><img class="shot" src="assets/mosaic.jpg" alt="Raw multi-sensor mosaic with visible seams beside the colour-balanced, feathered result" loading="lazy"></a>
-        <div class="kind">Python · Imagery</div>
-        <h3>Imagery Mosaic Toolkit</h3>
-        <p>Inventory, global least-squares colour balancing, feathered mosaicking, lossless JPEG 2000 export and an automated seam QC report for multi-sensor tile sets. On the demo set, the mean seam difference falls from 21.5 to 0.3 DN.</p>
-        <div class="tags"><span class="tag">rasterio</span><span class="tag">GDAL</span><span class="tag">NumPy</span><span class="tag">JPEG 2000</span><span class="tag">pytest</span></div>
-        <a class="repo" href="https://github.com/kashifrazi338/imagery-mosaic-toolkit" target="_blank" rel="noopener">View on GitHub ↗</a>
-      </article>
-      <article class="card">
-        <a href="https://github.com/kashifrazi338/etod-obstacle-qc" target="_blank" rel="noopener"><img class="shot" src="assets/etod.jpg" alt="e-TOD QC report with verdict, issue counts by check and map of flagged obstacles" loading="lazy"></a>
-        <div class="kind">Python · Aeronautical data</div>
-        <h3>e-TOD Obstacle Data QC</h3>
-        <p>14 configurable checks for obstacle datasets: attributes, coverage-area accuracy, height consistency, duplicates and geometry. Outputs a vendor-ready Excel issue log, an acceptance verdict and a GeoJSON of flagged obstacles.</p>
-        <div class="tags"><span class="tag">Shapely</span><span class="tag">pyproj</span><span class="tag">openpyxl</span><span class="tag">ICAO e-TOD</span><span class="tag">pytest</span></div>
-        <a class="repo" href="https://github.com/kashifrazi338/etod-obstacle-qc" target="_blank" rel="noopener">View on GitHub ↗</a>
-      </article>
-    </div>
+  <div class="sh rv">
+    <div class="meta"><span><b>LYR_03</b> open_source</span><span>features: 2</span><span>tests: automated</span></div>
+    <h2>Open-source <em>tools</em></h2>
+    <p class="sub">Production workflows I use, rebuilt in open-source Python on synthetic data. Each one is tested automatically and documented.</p>
+  </div>
+  <div class="grid">
+    <article class="card rv">
+      <div class="swipe" id="swipe">
+        <img src="assets/mosaic-balanced.jpg" alt="Colour-balanced, feathered mosaic output">
+        <img class="top" src="assets/mosaic-raw.jpg" alt="Raw multi-sensor mosaic with visible seams">
+        <span class="lab l">RAW · 21.5 DN</span><span class="lab r">BALANCED · 0.3 DN</span>
+        <div class="handle"></div>
+        <input type="range" min="0" max="100" value="50" aria-label="Compare raw and balanced mosaic">
+      </div>
+      <div class="figcap">Drag to compare · mean seam difference, demo set</div>
+      <div class="k">Python · Imagery</div>
+      <h3>Imagery Mosaic Toolkit</h3>
+      <p>Inventory, global least-squares colour balancing, feathered mosaicking, lossless JPEG 2000 export and an automated seam QC report for multi-sensor tile sets. On the demo set, the mean seam difference falls from 21.5 to 0.3 DN.</p>
+      <div class="tags"><span class="tag">rasterio</span><span class="tag">GDAL</span><span class="tag">NumPy</span><span class="tag">JPEG 2000</span><span class="tag">pytest</span></div>
+      <a class="lnk" href="https://github.com/kashifrazi338/imagery-mosaic-toolkit" target="_blank" rel="noopener">View on GitHub ↗</a>
+    </article>
+    <article class="card rv">
+      <a href="https://github.com/kashifrazi338/etod-obstacle-qc" target="_blank" rel="noopener"><img class="shot" src="assets/etod.jpg" alt="e-TOD QC report with verdict, issue counts by check and map of flagged obstacles" loading="lazy"></a>
+      <div class="figcap">QC report output · verdict, issues by check, flagged obstacles</div>
+      <div class="k">Python · Aeronautical data</div>
+      <h3>e-TOD Obstacle Data QC</h3>
+      <p>14 configurable checks for obstacle datasets: attributes, coverage-area accuracy, height consistency, duplicates and geometry. Outputs a vendor-ready Excel issue log, an acceptance verdict and a GeoJSON of flagged obstacles.</p>
+      <div class="tags"><span class="tag">Shapely</span><span class="tag">pyproj</span><span class="tag">openpyxl</span><span class="tag">ICAO e-TOD</span><span class="tag">pytest</span></div>
+      <a class="lnk" href="https://github.com/kashifrazi338/etod-obstacle-qc" target="_blank" rel="noopener">View on GitHub ↗</a>
+    </article>
   </div>
 </section>
 
 <section id="books">
-  <div class="wrap">
-    <div class="sec-head"><span class="n">04</span><h2>Published books</h2></div>
-    <p class="lede" style="margin:-16px 0 32px;font-size:17px">Published on Amazon as <b>Kashif Razi</b>: a technical textbook and a work of historical non-fiction.</p>
-    <div class="books">
-      <a class="book" href="https://www.amazon.com/dp/B0H2433SD2" target="_blank" rel="noopener">
-        <div class="cover c1"><img class="real" src="https://m.media-amazon.com/images/P/B0H2433SD2.01._SCLZZZZZZZ_.jpg" alt="Book cover" loading="lazy" referrerpolicy="no-referrer" onload="if(this.naturalWidth<60)this.remove()" onerror="this.remove()"><span class="ct">Remote Sensing Fundamentals</span><span class="ca">KASHIF RAZI</span></div>
-        <div class="bk">Technical · with Mazhar Hussain</div>
-        <h4>Remote Sensing Fundamentals</h4>
-        <p>A Practical Guide to Satellite Imagery Analysis and Workflows — Second Edition</p>
-      </a>
-      <a class="book" href="https://www.amazon.com/dp/B0FRY76GK6" target="_blank" rel="noopener">
-        <div class="cover c2"><img class="real" src="https://m.media-amazon.com/images/P/B0FRY76GK6.01._SCLZZZZZZZ_.jpg" alt="Book cover" loading="lazy" referrerpolicy="no-referrer" onload="if(this.naturalWidth<60)this.remove()" onerror="this.remove()"><span class="ct">The Day Nepal Died</span><span class="ca">KASHIF RAZI</span></div>
-        <div class="bk">Non-fiction · History</div>
-        <h4>The Day Nepal Died</h4>
-        <p>The Conspiracy That Killed a King and a Country</p>
-      </a>
-    </div>
+  <div class="sh rv">
+    <div class="meta"><span><b>LYR_04</b> publications</span><span>features: 2</span><span>publisher: Amazon</span></div>
+    <h2>Published <em>books</em></h2>
+    <p class="sub">Published on Amazon as <b>Kashif Razi</b>: a technical textbook and a work of historical non-fiction.</p>
+  </div>
+  <div class="books rv">
+    <a class="book" href="https://www.amazon.com/dp/B0H2433SD2" target="_blank" rel="noopener">
+      <div class="cover c1"><img class="real" src="https://m.media-amazon.com/images/P/B0H2433SD2.01._SCLZZZZZZZ_.jpg" alt="Book cover" loading="lazy" referrerpolicy="no-referrer" onload="if(this.naturalWidth<60)this.remove()" onerror="this.remove()"><span class="ct">Remote Sensing Fundamentals</span><span class="ca">KASHIF RAZI</span></div>
+      <div class="bk">Technical · with Mazhar Hussain</div>
+      <h4>Remote Sensing Fundamentals</h4>
+      <p>A Practical Guide to Satellite Imagery Analysis and Workflows — Second Edition</p>
+    </a>
+    <a class="book" href="https://www.amazon.com/dp/B0FRY76GK6" target="_blank" rel="noopener">
+      <div class="cover c2"><img class="real" src="https://m.media-amazon.com/images/P/B0FRY76GK6.01._SCLZZZZZZZ_.jpg" alt="Book cover" loading="lazy" referrerpolicy="no-referrer" onload="if(this.naturalWidth<60)this.remove()" onerror="this.remove()"><span class="ct">The Day Nepal Died</span><span class="ca">KASHIF RAZI</span></div>
+      <div class="bk">Non-fiction · History</div>
+      <h4>The Day Nepal Died</h4>
+      <p>The Conspiracy That Killed a King and a Country</p>
+    </a>
   </div>
 </section>
 
 <section id="skills">
-  <div class="wrap">
-    <div class="sec-head"><span class="n">05</span><h2>Capabilities</h2></div>
-    <div class="summary">
-      <div><b>Deliver</b><span>Plan and run enterprise geospatial programmes for government, defence and national mapping (PMP, Scrum).</span></div>
-      <div><b>Process</b><span>Satellite and aerial imagery: photogrammetry, mosaicking, edge-matching and multi-sensor colour balancing.</span></div>
-      <div><b>Assure</b><span>QC of national datasets and supplier deliveries (DVOF, e-TOD) with clear, actionable issue reporting.</span></div>
-      <div><b>Build</b><span>Geospatial products and tools: municipal platforms, imagery portals, OGC services and Python automation.</span></div>
-    </div>
-    <div class="skills">
-      <div class="skill"><h4>Enterprise &amp; Web GIS</h4><div class="tags">
-        <span class="tag">ArcGIS Enterprise</span><span class="tag">ArcGIS Pro</span><span class="tag">Portal for ArcGIS</span><span class="tag">Web GIS</span><span class="tag">Geodatabases</span></div></div>
-      <div class="skill"><h4>Remote sensing &amp; imagery</h4><div class="tags">
-        <span class="tag">ERDAS Imagine</span><span class="tag">ERDAS Apollo</span><span class="tag">Photogrammetry</span><span class="tag">Mosaicking &amp; edge-matching</span><span class="tag">Pléiades / WorldView / GeoEye</span><span class="tag">UAV</span></div></div>
-      <div class="skill"><h4>Data quality &amp; aeronautical</h4><div class="tags">
-        <span class="tag">Geospatial QC</span><span class="tag">e-TOD</span><span class="tag">DVOF</span><span class="tag">Vendor acceptance</span><span class="tag">Issue reporting</span></div></div>
-      <div class="skill"><h4>Automation &amp; code</h4><div class="tags">
-        <span class="tag">Python</span><span class="tag">GDAL</span><span class="tag">rasterio</span><span class="tag">scikit-learn</span><span class="tag">Google Earth Engine (JS)</span><span class="tag">Node.js</span></div></div>
-      <div class="skill"><h4>Delivery &amp; leadership</h4><div class="tags">
-        <span class="tag">PMP</span><span class="tag">Scrum</span><span class="tag">Product ownership</span><span class="tag">Stakeholder mgmt</span><span class="tag">Team training</span></div></div>
-      <div class="skill"><h4>Product development</h4><div class="tags">
-        <span class="tag">Product design</span><span class="tag">Web GIS apps</span><span class="tag">OGC services</span><span class="tag">Desktop tools</span><span class="tag">Arabic / English UI</span></div></div>
-      <div class="skill"><h4>Sectors</h4><div class="tags">
-        <span class="tag">Defence</span><span class="tag">National mapping</span><span class="tag">Public safety</span><span class="tag">Smart cities</span><span class="tag">Municipalities</span></div></div>
-    </div>
+  <div class="sh rv">
+    <div class="meta"><span><b>LYR_05</b> capabilities</span><span>bands: 7</span><span>sensor: 19 years in the field</span></div>
+    <h2>Capability <em>bands</em></h2>
+    <p class="sub">Read like a multispectral sensor: each band captures one part of the work.</p>
+  </div>
+  <div class="summary rv">
+    <div><b>Deliver</b><span>Plan and run enterprise geospatial programmes for government, defence and national mapping (PMP, Scrum).</span></div>
+    <div><b>Process</b><span>Satellite and aerial imagery: photogrammetry, mosaicking, edge-matching and multi-sensor colour balancing.</span></div>
+    <div><b>Assure</b><span>QC of national datasets and supplier deliveries (DVOF, e-TOD) with clear, actionable issue reporting.</span></div>
+    <div><b>Build</b><span>Geospatial products and tools: municipal platforms, imagery portals, OGC services and Python automation.</span></div>
+  </div>
+  <div class="spectrum rv" aria-hidden="true"></div>
+  <div class="bands">
+    <div class="band rv" style="--c:#6f7bff"><div class="bn">B1<span>Enterprise</span></div><h4>Enterprise &amp; Web GIS</h4><div class="tags"><span class="tag">ArcGIS Enterprise</span><span class="tag">ArcGIS Pro</span><span class="tag">Portal for ArcGIS</span><span class="tag">Web GIS</span><span class="tag">Geodatabases</span></div></div>
+    <div class="band rv" style="--c:#3fa0f0"><div class="bn">B2<span>Imagery</span></div><h4>Remote sensing &amp; imagery</h4><div class="tags"><span class="tag">ERDAS Imagine</span><span class="tag">ERDAS Apollo</span><span class="tag">Photogrammetry</span><span class="tag">Mosaicking &amp; edge-matching</span><span class="tag">Pléiades / WorldView / GeoEye</span><span class="tag">UAV</span></div></div>
+    <div class="band rv" style="--c:#2fd0a8"><div class="bn">B3<span>Quality</span></div><h4>Data quality &amp; aeronautical</h4><div class="tags"><span class="tag">Geospatial QC</span><span class="tag">e-TOD</span><span class="tag">DVOF</span><span class="tag">Vendor acceptance</span><span class="tag">Issue reporting</span></div></div>
+    <div class="band rv" style="--c:#8ee05a"><div class="bn">B4<span>Code</span></div><h4>Automation &amp; code</h4><div class="tags"><span class="tag">Python</span><span class="tag">GDAL</span><span class="tag">rasterio</span><span class="tag">scikit-learn</span><span class="tag">Google Earth Engine (JS)</span><span class="tag">Node.js</span></div></div>
+    <div class="band rv" style="--c:#f0d84a"><div class="bn">B5<span>Delivery</span></div><h4>Delivery &amp; leadership</h4><div class="tags"><span class="tag">PMP</span><span class="tag">Scrum</span><span class="tag">Product ownership</span><span class="tag">Stakeholder mgmt</span><span class="tag">Team training</span></div></div>
+    <div class="band rv" style="--c:#f0903a"><div class="bn">B6<span>Product</span></div><h4>Product development</h4><div class="tags"><span class="tag">Product design</span><span class="tag">Web GIS apps</span><span class="tag">OGC services</span><span class="tag">Desktop tools</span><span class="tag">Arabic / English UI</span></div></div>
+    <div class="band rv" style="--c:#e05050"><div class="bn">B7<span>Sectors</span></div><h4>Sectors</h4><div class="tags"><span class="tag">Defence</span><span class="tag">National mapping</span><span class="tag">Public safety</span><span class="tag">Smart cities</span><span class="tag">Municipalities</span></div></div>
   </div>
 </section>
 
 <section id="experience">
-  <div class="wrap">
-    <div class="sec-head"><span class="n">06</span><h2>Experience</h2></div>
-    <div class="tl">
-      <div class="job now"><div class="when">Jun 2023 — Present</div><div>
-        <h3>Neo Space Group</h3><div class="where">Senior GIS Consultant &amp; Project Manager · Riyadh</div>
-        <p>Supervisory QC and delivery on a government national mapping programme; leads the multi-sensor imagery mosaic workstream.</p></div></div>
-      <div class="job"><div class="when">May 2022 — Aug 2023</div><div>
-        <h3>Hexagon India / Intergraph SG&amp;I</h3><div class="where">Noida, India</div>
-        <p>Retained at the company's request after resignation to see a project through to completion.</p></div></div>
-      <div class="job"><div class="when">Aug 2013 — Dec 2021</div><div>
-        <h3>Atheeb Intergraph</h3><div class="where">Riyadh, Saudi Arabia · 8+ years</div></div></div>
-      <div class="job"><div class="when">May 2011 — 2012</div><div>
-        <h3>Genesys International</h3><div class="where">Mumbai, India</div></div></div>
-      <div class="job"><div class="when">Feb 2009 — Apr 2011</div><div>
-        <h3>Gulf Computers</h3><div class="where">Dubai, UAE</div></div></div>
-      <div class="job"><div class="when">2007 — 2008</div><div>
-        <h3>Rolta India</h3><div class="where">Mumbai, India</div></div></div>
-    </div>
+  <div class="sh rv">
+    <div class="meta"><span><b>LYR_06</b> career_track</span><span>vertices: 6</span><span>2007 → present</span></div>
+    <h2>Career <em>track</em></h2>
+  </div>
+  <div class="tl">
+    <div class="job now rv"><div class="when">Jun 2023 — Present</div><div>
+      <h3>Neo Space Group</h3><div class="where">Senior GIS Consultant &amp; Project Manager · Riyadh<button data-leg="5">24.71°N 46.68°E</button></div>
+      <p>Supervisory QC and delivery on a government national mapping programme; leads the multi-sensor imagery mosaic workstream.</p></div></div>
+    <div class="job rv"><div class="when">May 2022 — Aug 2023</div><div>
+      <h3>Hexagon India / Intergraph SG&amp;I</h3><div class="where">Noida, India<button data-leg="4">28.54°N 77.39°E</button></div>
+      <p>Retained at the company's request after resignation to see a project through to completion.</p></div></div>
+    <div class="job rv"><div class="when">Aug 2013 — Dec 2021</div><div>
+      <h3>Atheeb Intergraph</h3><div class="where">Riyadh, Saudi Arabia · 8+ years<button data-leg="3">24.71°N 46.68°E</button></div></div></div>
+    <div class="job rv"><div class="when">May 2011 — 2012</div><div>
+      <h3>Genesys International</h3><div class="where">Mumbai, India<button data-leg="2">19.08°N 72.88°E</button></div></div></div>
+    <div class="job rv"><div class="when">Feb 2009 — Apr 2011</div><div>
+      <h3>Gulf Computers</h3><div class="where">Dubai, UAE<button data-leg="1">25.20°N 55.27°E</button></div></div></div>
+    <div class="job rv"><div class="when">2007 — 2008</div><div>
+      <h3>Rolta India</h3><div class="where">Mumbai, India<button data-leg="0">19.08°N 72.88°E</button></div></div></div>
   </div>
 </section>
 
 <section id="certs">
-  <div class="wrap">
-    <div class="sec-head"><span class="n">07</span><h2>Certifications</h2></div>
-    <div class="certs">
-      <div class="cert"><b>PMP</b><span>Project Management Professional — PMI</span></div>
-      <div class="cert"><b>PSM</b><span>Professional Scrum Master</span></div>
-      <div class="cert"><b>PSPO</b><span>Professional Scrum Product Owner</span></div>
-    </div>
+  <div class="sh rv">
+    <div class="meta"><span><b>LYR_07</b> certifications</span><span>features: 3</span></div>
+    <h2><em>Certifications</em></h2>
+  </div>
+  <div class="certs">
+    <div class="cert rv"><b>PMP</b><span>Project Management Professional — PMI</span></div>
+    <div class="cert rv"><b>PSM</b><span>Professional Scrum Master</span></div>
+    <div class="cert rv"><b>PSPO</b><span>Professional Scrum Product Owner</span></div>
   </div>
 </section>
 
-<section id="contact" class="contact" style="border-bottom:0">
-  <div class="wrap">
-    <div class="sec-head"><span class="n">08</span><span class="mono" style="color:var(--muted);font-size:13px">CONTACT</span></div>
-    <h2>Open to senior GIS, remote sensing and geospatial programme roles.</h2>
-    <div class="cta">
-      <a class="btn primary" href="mailto:cartosat.kashif@gmail.com">✉ Email me</a>
-      <a class="btn" href="https://github.com/kashifrazi338" target="_blank" rel="noopener">GitHub ↗</a>
-    </div>
+<section id="contact" class="contact">
+  <div class="sh rv">
+    <div class="meta"><span><b>LYR_08</b> contact</span><span>status: open to roles</span></div>
+    <h2>Open to senior GIS, remote sensing and geospatial <em>programme roles.</em></h2>
+  </div>
+  <div class="cta rv">
+    <a class="btn primary" href="mailto:cartosat.kashif@gmail.com">✉ Email me</a>
+    <a class="btn" href="https://github.com/kashifrazi338" target="_blank" rel="noopener">GitHub ↗</a>
+    <button class="btn" id="copyMail">⧉ Copy email</button>
+  </div>
+  <div class="term rv" aria-label="Contact details">
+    <div class="tb"><i></i><i></i><i></i><span>kashif@riyadh:~</span></div>
+<pre id="term"><span class="p">$</span> <span class="o">whoami</span>
+Kashif Razi — Senior GIS Consultant &amp; Project Manager
+<span class="p">$</span> <span class="o">locate --me</span>
+Riyadh, Saudi Arabia  24.7136°N 46.6753°E  (UTC+03:00)
+<span class="p">$</span> <span class="o">contact</span>
+<a href="mailto:cartosat.kashif@gmail.com">cartosat.kashif@gmail.com</a> · <a href="https://github.com/kashifrazi338" target="_blank" rel="noopener">github.com/kashifrazi338</a>
+<span class="p">$</span> <span class="cur"></span></pre>
   </div>
 </section>
+  </div>
 </main>
 
-<footer><div class="wrap">© <span id="yr">2026</span> Kashif · Riyadh · Built for GitHub Pages</div></footer>
+<footer>
+  <div class="wrap">
+    <span>© <span id="yr">2026</span> Kashif Razi · Riyadh</span>
+    <span>Rendered in the browser: Natural Earth land sampled to <span id="fPts">—</span> points · NOAA solar ephemeris · no frameworks, no tracking</span>
+  </div>
+</footer>
+
+<div class="pal" id="pal" role="dialog" aria-modal="true" aria-label="Command palette">
+  <div class="pbox">
+    <input id="palIn" placeholder="Type a command — e.g. fly riyadh, books, email…" autocomplete="off" spellcheck="false" aria-label="Command">
+    <ul id="palList" role="listbox"></ul>
+    <div class="ph"><span>↑↓ select</span><span>↵ run</span><span>esc close</span></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
 
 <script>
-// Procedural contour lines (topographic background)
+/* Land sample grid: Natural Earth 50m land, ~1.25° equal-spacing, lon*10,lat*10 */
+var LAND=[-687,-542,-367,-542,-741,-530,-720,-530,-699,-530,-750,-517,-730,-517,-710,-517,-690,-517,-589,-517,-739,-505,-719,-505,-700,-505,-747,-492,-728,-492,-708,-492,-689,-492,689,-492,-735,-480,-717,-480,-698,-480,-679,-480,-660,-480,-742,-467,-724,-467,-705,-467,-687,-467,-730,-455,-712,-455,-694,-455,-676,-455,1678,-455,1695,-455,-718,-442,-701,-442,-683,-442,-666,-442,1690,-442,1708,-442,-740,-430,-723,-430,-706,-430,-689,-430,-672,-430,-655,-430,1464,-430,1721,-430,-711,-417,-694,-417,-677,-417,-661,-417,1450,-417,1467,-417,1718,-417,1735,-417,-731,-405,-715,-405,-699,-405,-682,-405,-666,-405,-649,-405,-633,-405,-719,-392,-702,-392,-686,-392,-670,-392,-654,-392,-638,-392,1751,-392,1767,-392,-721,-380,-705,-380,-690,-380,-674,-380,-658,-380,-642,-380,-626,-380,-610,-380,-594,-380,-579,-380,1420,-380,1436,-380,1452,-380,1468,-380,1753,-380,1769,-380,-724,-367,-708,-367,-692,-367,-677,-367,-661,-367,-646,-367,-630,-367,-614,-367,-599,-367,-583,-367,-568,-367,1414,-367,1429,-367,1445,-367,1461,-367,1476,-367,1492,-367,1757,-367,-725,-355,-710,-355,-695,-355,-679,-355,-664,-355,-648,-355,-633,-355,-618,-355,-602,-355,-587,-355,-572,-355,1394,-355,1409,-355,1424,-355,1440,-355,1455,-355,1470,-355,1486,-355,1501,-355,-711,-342,-696,-342,-681,-342,-666,-342,-651,-342,-636,-342,-620,-342,-605,-342,-590,-342,-575,-342,-560,-342,-545,-342,196,-342,211,-342,1164,-342,1179,-342,1194,-342,1361,-342,1376,-342,1391,-342,1406,-342,1421,-342,1436,-342,1451,-342,1466,-342,1482,-342,1497,-342,-712,-330,-697,-330,-682,-330,-667,-330,-652,-330,-637,-330,-623,-330,-608,-330,-593,-330,-578,-330,-563,-330,-548,-330,-533,-330,182,-330,197,-330,212,-330,227,-330,242,-330,257,-330,272,-330,1166,-330,1181,-330,1196,-330,1211,-330,1226,-330,1241,-330,1345,-330,1360,-330,1375,-330,1390,-330,1404,-330,1419,-330,1434,-330,1449,-330,1464,-330,1479,-330,1494,-330,1509,-330,-712,-317,-698,-317,-683,-317,-668,-317,-653,-317,-639,-317,-624,-317,-609,-317,-595,-317,-580,-317,-565,-317,-551,-317,-536,-317,184,-317,199,-317,214,-317,229,-317,243,-317,258,-317,273,-317,287,-317,1169,-317,1184,-317,1199,-317,1213,-317,1228,-317,1243,-317,1258,-317,1272,-317,1287,-317,1331,-317,1346,-317,1360,-317,1375,-317,1390,-317,1405,-317,1419,-317,1434,-317,1449,-317,1463,-317,1478,-317,1493,-317,1507,-317,1522,-317,-712,-305,-697,-305,-683,-305,-668,-305,-654,-305,-639,-305,-625,-305,-610,-305,-596,-305,-581,-305,-567,-305,-552,-305,-538,-305,-523,-305,188,-305,202,-305,217,-305,231,-305,246,-305,260,-305,275,-305,289,-305,304,-305,1160,-305,1174,-305,1189,-305,1203,-305,1218,-305,1232,-305,1247,-305,1261,-305,1276,-305,1290,-305,1305,-305,1319,-305,1334,-305,1348,-305,1363,-305,1377,-305,1392,-305,1406,-305,1421,-305,1435,-305,1450,-305,1464,-305,1479,-305,1493,-305,1508,-305,1522,-305,-711,-292,-697,-292,-683,-292,-668,-292,-654,-292,-640,-292,-625,-292,-611,-292,-597,-292,-582,-292,-568,-292,-554,-292,-539,-292,-525,-292,-511,-292,177,-292,191,-292,206,-292,220,-292,234,-292,249,-292,263,-292,277,-292,292,-292,306,-292,1151,-292,1166,-292,1180,-292,1194,-292,1209,-292,1223,-292,1237,-292,1252,-292,1266,-292,1280,-292,1295,-292,1309,-292,1323,-292,1338,-292,1352,-292,1366,-292,1381,-292,1395,-292,1409,-292,1424,-292,1438,-292,1452,-292,1466,-292,1481,-292,1495,-292,1509,-292,1524,-292,-710,-280,-696,-280,-682,-280,-667,-280,-653,-280,-639,-280,-625,-280,-611,-280,-597,-280,-582,-280,-568,-280,-554,-280,-540,-280,-526,-280,-512,-280,-498,-280,168,-280,182,-280,196,-280,210,-280,224,-280,239,-280,253,-280,267,-280,281,-280,295,-280,309,-280,324,-280,1145,-280,1159,-280,1173,-280,1187,-280,1201,-280,1215,-280,1230,-280,1244,-280,1258,-280,1272,-280,1286,-280,1300,-280,1315,-280,1329,-280,1343,-280,1357,-280,1371,-280,1385,-280,1400,-280,1414,-280,1428,-280,1442,-280,1456,-280,1470,-280,1484,-280,1499,-280,1513,-280,1527,-280,-694,-267,-680,-267,-666,-267,-652,-267,-638,-267,-624,-267,-610,-267,-596,-267,-582,-267,-568,-267,-554,-267,-540,-267,-526,-267,-512,-267,-498,-267,160,-267,174,-267,188,-267,202,-267,216,-267,230,-267,244,-267,258,-267,272,-267,286,-267,300,-267,314,-267,328,-267,1140,-267,1154,-267,1168,-267,1182,-267,1196,-267,1210,-267,1224,-267,1238,-267,1252,-267,1266,-267,1280,-267,1294,-267,1308,-267,1322,-267,1336,-267,1350,-267,1364,-267,1378,-267,1392,-267,1406,-267,1420,-267,1434,-267,1448,-267,1462,-267,1476,-267,1490,-267,1504,-267,1518,-267,-692,-255,-678,-255,-664,-255,-651,-255,-637,-255,-623,-255,-609,-255,-595,-255,-581,-255,-567,-255,-554,-255,-540,-255,-526,-255,-512,-255,-498,-255,153,-255,167,-255,180,-255,194,-255,208,-255,222,-255,236,-255,250,-255,264,-255,277,-255,291,-255,305,-255,319,-255,1150,-255,1164,-255,1178,-255,1191,-255,1205,-255,1219,-255,1233,-255,1247,-255,1261,-255,1275,-255,1288,-255,1302,-255,1316,-255,1330,-255,1344,-255,1358,-255,1371,-255,1385,-255,1399,-255,1413,-255,1427,-255,1441,-255,1455,-255,1468,-255,1482,-255,1496,-255,1510,-255,1524,-255,-703,-242,-690,-242,-676,-242,-662,-242,-648,-242,-635,-242,-621,-242,-607,-242,-594,-242,-580,-242,-566,-242,-552,-242,-539,-242,-525,-242,-511,-242,-498,-242,-484,-242,-470,-242,147,-242,160,-242,174,-242,188,-242,202,-242,215,-242,229,-242,243,-242,256,-242,270,-242,284,-242,298,-242,311,-242,325,-242,339,-242,352,-242,448,-242,462,-242,1148,-242,1161,-242,1175,-242,1189,-242,1202,-242,1216,-242,1230,-242,1244,-242,1257,-242,1271,-242,1285,-242,1298,-242,1312,-242,1326,-242,1340,-242,1353,-242,1367,-242,1381,-242,1394,-242,1408,-242,1422,-242,1435,-242,1449,-242,1463,-242,1477,-242,1490,-242,1504,-242,1518,-242,-700,-230,-686,-230,-673,-230,-659,-230,-646,-230,-632,-230,-619,-230,-605,-230,-591,-230,-578,-230,-564,-230,-551,-230,-537,-230,-524,-230,-510,-230,-496,-230,-483,-230,-469,-230,-456,-230,-442,-230,155,-230,169,-230,183,-230,196,-230,210,-230,223,-230,237,-230,251,-230,264,-230,278,-230,291,-230,305,-230,318,-230,332,-230,346,-230,441,-230,454,-230,468,-230,1147,-230,1160,-230,1174,-230,1187,-230,1201,-230,1215,-230,1228,-230,1242,-230,1255,-230,1269,-230,1283,-230,1296,-230,1310,-230,1323,-230,1337,-230,1350,-230,1364,-230,1378,-230,1391,-230,1405,-230,1418,-230,1432,-230,1446,-230,1459,-230,1473,-230,1486,-230,1500,-230,-696,-217,-683,-217,-670,-217,-656,-217,-643,-217,-629,-217,-616,-217,-602,-217,-589,-217,-575,-217,-562,-217,-548,-217,-535,-217,-521,-217,-508,-217,-495,-217,-481,-217,-468,-217,-454,-217,-441,-217,-427,-217,-414,-217,151,-217,165,-217,178,-217,192,-217,205,-217,219,-217,232,-217,246,-217,259,-217,273,-217,286,-217,299,-217,313,-217,326,-217,340,-217,434,-217,448,-217,461,-217,474,-217,1161,-217,1174,-217,1188,-217,1201,-217,1215,-217,1228,-217,1242,-217,1255,-217,1268,-217,1282,-217,1295,-217,1309,-217,1322,-217,1336,-217,1349,-217,1363,-217,1376,-217,1390,-217,1403,-217,1416,-217,1430,-217,1443,-217,1457,-217,1470,-217,1484,-217,1659,-217,-692,-205,-679,-205,-666,-205,-652,-205,-639,-205,-626,-205,-612,-205,-599,-205,-586,-205,-572,-205,-559,-205,-546,-205,-532,-205,-519,-205,-506,-205,-492,-205,-479,-205,-465,-205,-452,-205,-439,-205,-425,-205,-412,-205,135,-205,148,-205,162,-205,175,-205,188,-205,202,-205,215,-205,228,-205,242,-205,255,-205,268,-205,282,-205,295,-205,309,-205,322,-205,335,-205,442,-205,455,-205,469,-205,482,-205,575,-205,1189,-205,1203,-205,1216,-205,1229,-205,1243,-205,1256,-205,1269,-205,1283,-205,1296,-205,1309,-205,1323,-205,1336,-205,1349,-205,1363,-205,1376,-205,1389,-205,1403,-205,1416,-205,1430,-205,1443,-205,1456,-205,1470,-205,1483,-205,1643,-205,-701,-192,-688,-192,-675,-192,-661,-192,-648,-192,-635,-192,-622,-192,-608,-192,-595,-192,-582,-192,-569,-192,-555,-192,-542,-192,-529,-192,-516,-192,-502,-192,-489,-192,-476,-192,-463,-192,-449,-192,-436,-192,-423,-192,-410,-192,133,-192,146,-192,160,-192,173,-192,186,-192,199,-192,213,-192,226,-192,239,-192,252,-192,265,-192,279,-192,292,-192,305,-192,318,-192,332,-192,345,-192,451,-192,464,-192,477,-192,1219,-192,1232,-192,1245,-192,1259,-192,1272,-192,1285,-192,1298,-192,1311,-192,1325,-192,1338,-192,1351,-192,1364,-192,1378,-192,1391,-192,1404,-192,1417,-192,1431,-192,1444,-192,1457,-192,-696,-180,-683,-180,-670,-180,-657,-180,-643,-180,-630,-180,-617,-180,-604,-180,-591,-180,-578,-180,-565,-180,-551,-180,-538,-180,-525,-180,-512,-180,-499,-180,-486,-180,-473,-180,-459,-180,-446,-180,-433,-180,-420,-180,-407,-180,119,-180,132,-180,145,-180,158,-180,171,-180,185,-180,198,-180,211,-180,224,-180,237,-180,250,-180,263,-180,277,-180,290,-180,303,-180,316,-180,329,-180,342,-180,355,-180,369,-180,448,-180,461,-180,474,-180,487,-180,1236,-180,1249,-180,1262,-180,1276,-180,1289,-180,1302,-180,1315,-180,1328,-180,1341,-180,1354,-180,1368,-180,1381,-180,1394,-180,1407,-180,1420,-180,1433,-180,1446,-180,1460,-180,1775,-180,-717,-167,-703,-167,-690,-167,-677,-167,-664,-167,-651,-167,-638,-167,-625,-167,-612,-167,-599,-167,-586,-167,-573,-167,-560,-167,-547,-167,-534,-167,-521,-167,-508,-167,-495,-167,-482,-167,-469,-167,-455,-167,-442,-167,-429,-167,-416,-167,-403,-167,119,-167,132,-167,145,-167,158,-167,171,-167,184,-167,197,-167,210,-167,223,-167,236,-167,249,-167,263,-167,276,-167,289,-167,302,-167,315,-167,328,-167,341,-167,354,-167,367,-167,380,-167,393,-167,445,-167,458,-167,471,-167,484,-167,1228,-167,1242,-167,1255,-167,1268,-167,1281,-167,1294,-167,1307,-167,1320,-167,1333,-167,1346,-167,1359,-167,1372,-167,1424,-167,1437,-167,1450,-167,1790,-167,-749,-155,-736,-155,-723,-155,-710,-155,-697,-155,-684,-155,-671,-155,-658,-155,-646,-155,-633,-155,-620,-155,-607,-155,-594,-155,-581,-155,-568,-155,-555,-155,-542,-155,-529,-155,-516,-155,-503,-155,-490,-155,-477,-155,-464,-155,-451,-155,-438,-155,-425,-155,-412,-155,-399,-155,133,-155,146,-155,159,-155,172,-155,185,-155,198,-155,211,-155,224,-155,237,-155,250,-155,263,-155,275,-155,288,-155,301,-155,314,-155,327,-155,340,-155,353,-155,366,-155,379,-155,392,-155,405,-155,470,-155,483,-155,496,-155,1248,-155,1261,-155,1274,-155,1287,-155,1300,-155,1313,-155,1326,-155,1339,-155,1352,-155,1417,-155,1430,-155,1443,-155,-755,-142,-742,-142,-730,-142,-717,-142,-704,-142,-691,-142,-678,-142,-665,-142,-652,-142,-639,-142,-626,-142,-613,-142,-601,-142,-588,-142,-575,-142,-562,-142,-549,-142,-536,-142,-523,-142,-510,-142,-497,-142,-485,-142,-472,-142,-459,-142,-446,-142,-433,-142,-420,-142,-407,-142,-394,-142,135,-142,147,-142,160,-142,173,-142,186,-142,199,-142,212,-142,225,-142,238,-142,251,-142,263,-142,276,-142,289,-142,302,-142,315,-142,328,-142,341,-142,354,-142,367,-142,380,-142,392,-142,405,-142,483,-142,496,-142,1269,-142,1295,-142,1308,-142,1321,-142,1334,-142,1347,-142,1424,-142,1437,-142,-761,-130,-748,-130,-735,-130,-722,-130,-710,-130,-697,-130,-684,-130,-671,-130,-658,-130,-645,-130,-633,-130,-620,-130,-607,-130,-594,-130,-581,-130,-568,-130,-556,-130,-543,-130,-530,-130,-517,-130,-504,-130,-491,-130,-479,-130,-466,-130,-453,-130,-440,-130,-427,-130,-414,-130,-402,-130,-389,-130,137,-130,150,-130,163,-130,176,-130,188,-130,201,-130,214,-130,227,-130,240,-130,253,-130,265,-130,278,-130,291,-130,304,-130,317,-130,330,-130,342,-130,355,-130,368,-130,381,-130,394,-130,496,-130,1305,-130,1317,-130,1330,-130,1343,-130,1356,-130,1420,-130,1433,-130,-766,-117,-753,-117,-740,-117,-728,-117,-715,-117,-702,-117,-689,-117,-676,-117,-664,-117,-651,-117,-638,-117,-625,-117,-613,-117,-600,-117,-587,-117,-574,-117,-562,-117,-549,-117,-536,-117,-523,-117,-510,-117,-498,-117,-485,-117,-472,-117,-459,-117,-447,-117,-434,-117,-421,-117,-408,-117,-396,-117,-383,-117,141,-117,153,-117,166,-117,179,-117,192,-117,205,-117,217,-117,230,-117,243,-117,256,-117,268,-117,281,-117,294,-117,307,-117,319,-117,332,-117,345,-117,358,-117,370,-117,383,-117,396,-117,434,-117,1303,-117,1328,-117,-770,-105,-758,-105,-745,-105,-732,-105,-719,-105,-707,-105,-694,-105,-681,-105,-669,-105,-656,-105,-643,-105,-630,-105,-618,-105,-605,-105,-592,-105,-580,-105,-567,-105,-554,-105,-541,-105,-529,-105,-516,-105,-503,-105,-491,-105,-478,-105,-465,-105,-452,-105,-440,-105,-427,-105,-414,-105,-402,-105,-389,-105,-376,-105,145,-105,158,-105,170,-105,183,-105,196,-105,209,-105,221,-105,234,-105,247,-105,259,-105,272,-105,285,-105,298,-105,310,-105,323,-105,336,-105,348,-105,361,-105,374,-105,387,-105,399,-105,1505,-105,1620,-105,-774,-92,-761,-92,-749,-92,-736,-92,-724,-92,-711,-92,-698,-92,-686,-92,-673,-92,-660,-92,-648,-92,-635,-92,-622,-92,-610,-92,-597,-92,-584,-92,-572,-92,-559,-92,-546,-92,-534,-92,-521,-92,-508,-92,-496,-92,-483,-92,-470,-92,-458,-92,-445,-92,-432,-92,-420,-92,-407,-92,-394,-92,-382,-92,-369,-92,-356,-92,138,-92,150,-92,163,-92,176,-92,188,-92,201,-92,214,-92,226,-92,239,-92,252,-92,264,-92,277,-92,290,-92,302,-92,315,-92,328,-92,340,-92,353,-92,366,-92,378,-92,391,-92,1252,-92,1480,-92,-790,-80,-778,-80,-765,-80,-752,-80,-740,-80,-727,-80,-714,-80,-702,-80,-689,-80,-677,-80,-664,-80,-651,-80,-639,-80,-626,-80,-613,-80,-601,-80,-588,-80,-576,-80,-563,-80,-550,-80,-538,-80,-525,-80,-512,-80,-500,-80,-487,-80,-475,-80,-462,-80,-449,-80,-437,-80,-424,-80,-411,-80,-399,-80,-386,-80,-374,-80,-361,-80,144,-80,157,-80,169,-80,182,-80,194,-80,207,-80,220,-80,232,-80,245,-80,258,-80,270,-80,283,-80,295,-80,308,-80,321,-80,333,-80,346,-80,359,-80,371,-80,384,-80,1103,-80,1116,-80,1128,-80,1141,-80,1381,-80,1394,-80,1406,-80,1419,-80,1431,-80,1469,-80,1570,-80,-793,-67,-780,-67,-768,-67,-755,-67,-743,-67,-730,-67,-717,-67,-705,-67,-692,-67,-680,-67,-667,-67,-655,-67,-642,-67,-629,-67,-617,-67,-604,-67,-592,-67,-579,-67,-566,-67,-554,-67,-541,-67,-529,-67,-516,-67,-504,-67,-491,-67,-478,-67,-466,-67,-453,-67,-441,-67,-428,-67,-415,-67,-403,-67,-390,-67,-378,-67,-365,-67,-352,-67,138,-67,151,-67,164,-67,176,-67,189,-67,201,-67,214,-67,227,-67,239,-67,252,-67,264,-67,277,-67,289,-67,302,-67,315,-67,327,-67,340,-67,352,-67,365,-67,378,-67,390,-67,1057,-67,1070,-67,1082,-67,1108,-67,1397,-67,1410,-67,1422,-67,1435,-67,1448,-67,1460,-67,-808,-55,-795,-55,-783,-55,-770,-55,-758,-55,-745,-55,-733,-55,-720,-55,-707,-55,-695,-55,-682,-55,-670,-55,-657,-55,-645,-55,-632,-55,-620,-55,-607,-55,-594,-55,-582,-55,-569,-55,-557,-55,-544,-55,-532,-55,-519,-55,-507,-55,-494,-55,-481,-55,-469,-55,-456,-55,-444,-55,-431,-55,-419,-55,-406,-55,-394,-55,-381,-55,-368,-55,-356,-55,134,-55,146,-55,159,-55,172,-55,184,-55,197,-55,209,-55,222,-55,234,-55,247,-55,259,-55,272,-55,285,-55,297,-55,310,-55,322,-55,335,-55,347,-55,360,-55,373,-55,385,-55,1051,-55,1201,-55,1226,-55,1390,-55,1402,-55,1415,-55,1427,-55,1440,-55,1452,-55,1490,-55,1515,-55,-810,-42,-797,-42,-785,-42,-772,-42,-760,-42,-747,-42,-735,-42,-722,-42,-710,-42,-697,-42,-684,-42,-672,-42,-659,-42,-647,-42,-634,-42,-622,-42,-609,-42,-597,-42,-584,-42,-572,-42,-559,-42,-547,-42,-534,-42,-521,-42,-509,-42,-496,-42,-484,-42,-471,-42,-459,-42,-446,-42,-434,-42,-421,-42,-409,-42,-396,-42,-384,-42,118,-42,130,-42,143,-42,155,-42,168,-42,180,-42,193,-42,206,-42,218,-42,231,-42,243,-42,256,-42,268,-42,281,-42,293,-42,306,-42,318,-42,331,-42,343,-42,356,-42,368,-42,381,-42,394,-42,1033,-42,1045,-42,1058,-42,1221,-42,1359,-42,1371,-42,1384,-42,1396,-42,1409,-42,1421,-42,1434,-42,1446,-42,-799,-30,-786,-30,-774,-30,-761,-30,-749,-30,-736,-30,-724,-30,-711,-30,-698,-30,-686,-30,-673,-30,-661,-30,-648,-30,-636,-30,-623,-30,-611,-30,-598,-30,-586,-30,-573,-30,-561,-30,-548,-30,-536,-30,-523,-30,-511,-30,-498,-30,-486,-30,-473,-30,-461,-30,-448,-30,-436,-30,-423,-30,-411,-30,-398,-30,115,-30,128,-30,140,-30,153,-30,165,-30,178,-30,190,-30,203,-30,215,-30,228,-30,240,-30,253,-30,265,-30,278,-30,290,-30,303,-30,315,-30,328,-30,340,-30,353,-30,365,-30,378,-30,391,-30,1004,-30,1016,-30,1029,-30,1041,-30,1054,-30,1066,-30,1079,-30,1129,-30,1142,-30,1154,-30,1192,-30,1217,-30,1279,-30,1292,-30,1329,-30,1342,-30,1367,-30,1379,-30,1392,-30,1404,-30,1417,-30,-800,-17,-787,-17,-775,-17,-762,-17,-750,-17,-737,-17,-724,-17,-712,-17,-699,-17,-687,-17,-674,-17,-662,-17,-649,-17,-637,-17,-624,-17,-612,-17,-599,-17,-587,-17,-574,-17,-562,-17,-549,-17,-537,-17,-524,-17,-512,-17,-487,-17,-474,-17,-462,-17,-449,-17,101,-17,113,-17,126,-17,138,-17,151,-17,163,-17,176,-17,188,-17,201,-17,213,-17,226,-17,238,-17,251,-17,263,-17,276,-17,288,-17,301,-17,313,-17,326,-17,338,-17,351,-17,364,-17,376,-17,389,-17,401,-17,414,-17,1014,-17,1026,-17,1039,-17,1101,-17,1114,-17,1126,-17,1139,-17,1151,-17,1201,-17,1214,-17,1251,-17,1301,-17,1326,-17,1339,-17,1364,-17,1376,-17,-800,-5,-787,-5,-775,-5,-762,-5,-750,-5,-737,-5,-725,-5,-712,-5,-700,-5,-687,-5,-675,-5,-662,-5,-650,-5,-637,-5,-625,-5,-612,-5,-600,-5,-587,-5,-575,-5,-562,-5,-550,-5,-537,-5,-525,-5,-500,-5,-487,-5,100,-5,113,-5,125,-5,138,-5,150,-5,163,-5,175,-5,188,-5,200,-5,213,-5,225,-5,238,-5,250,-5,263,-5,275,-5,288,-5,300,-5,313,-5,325,-5,338,-5,350,-5,363,-5,375,-5,388,-5,400,-5,413,-5,1013,-5,1025,-5,1100,-5,1113,-5,1125,-5,1138,-5,1150,-5,1163,-5,1175,-5,1200,-5,1275,-5,1325,-5,-800,8,-787,8,-775,8,-762,8,-750,8,-737,8,-725,8,-712,8,-700,8,-687,8,-675,8,-662,8,-650,8,-637,8,-625,8,-612,8,-600,8,-587,8,-575,8,-562,8,-550,8,-537,8,-525,8,-512,8,100,8,113,8,125,8,138,8,150,8,163,8,175,8,188,8,200,8,213,8,225,8,238,8,250,8,263,8,275,8,288,8,300,8,313,8,325,8,338,8,350,8,363,8,375,8,388,8,400,8,413,8,425,8,1000,8,1013,8,1025,8,1100,8,1113,8,1125,8,1138,8,1150,8,1163,8,1175,8,1213,8,1225,8,1238,8,-774,20,-762,20,-749,20,-737,20,-724,20,-712,20,-699,20,-687,20,-674,20,-662,20,-649,20,-637,20,-624,20,-612,20,-599,20,-587,20,-574,20,-562,20,-549,20,-537,20,-524,20,-512,20,101,20,114,20,126,20,139,20,151,20,164,20,176,20,189,20,201,20,214,20,226,20,239,20,251,20,264,20,276,20,289,20,301,20,314,20,326,20,339,20,351,20,364,20,376,20,389,20,401,20,414,20,426,20,439,20,451,20,989,20,1002,20,1014,20,1027,20,1039,20,1114,20,1127,20,1139,20,1152,20,1164,20,1177,20,-773,33,-761,33,-748,33,-736,33,-723,33,-711,33,-698,33,-686,33,-673,33,-661,33,-648,33,-636,33,-623,33,-611,33,-598,33,-586,33,-573,33,-561,33,-548,33,-535,33,-523,33,103,33,116,33,128,33,141,33,153,33,166,33,178,33,191,33,203,33,216,33,228,33,241,33,253,33,266,33,278,33,291,33,303,33,316,33,328,33,341,33,353,33,366,33,379,33,391,33,404,33,416,33,429,33,441,33,454,33,466,33,979,33,992,33,1017,33,1030,33,1142,33,1155,33,1167,33,-772,45,-759,45,-747,45,-734,45,-722,45,-709,45,-697,45,-684,45,-672,45,-659,45,-646,45,-634,45,-621,45,-609,45,-596,45,-584,45,-571,45,-559,45,-546,45,-534,45,-521,45,93,45,106,45,118,45,131,45,143,45,156,45,169,45,181,45,194,45,206,45,219,45,231,45,244,45,256,45,269,45,281,45,294,45,306,45,319,45,332,45,344,45,357,45,369,45,382,45,394,45,407,45,419,45,432,45,444,45,457,45,469,45,959,45,971,45,1009,45,1021,45,1034,45,1147,45,1159,45,1172,45,1184,45,-770,58,-757,58,-745,58,-732,58,-720,58,-707,58,-694,58,-682,58,-669,58,-657,58,-644,58,-632,58,-619,58,-606,58,-594,58,-581,58,-569,58,-556,58,-544,58,-91,58,-79,58,-66,58,-54,58,-41,58,-29,58,-16,58,-3,58,59,58,72,58,84,58,97,58,110,58,122,58,135,58,147,58,160,58,172,58,185,58,198,58,210,58,223,58,235,58,248,58,260,58,273,58,285,58,298,58,311,58,323,58,336,58,348,58,361,58,373,58,386,58,399,58,411,58,424,58,436,58,449,58,461,58,474,58,487,58,1014,58,1165,58,1177,58,1253,58,-767,70,-755,70,-742,70,-730,70,-717,70,-704,70,-692,70,-679,70,-667,70,-654,70,-641,70,-629,70,-616,70,-604,70,-591,70,-112,70,-100,70,-87,70,-75,70,-62,70,-49,70,-37,70,-24,70,-12,70,1,70,14,70,26,70,39,70,51,70,64,70,76,70,89,70,102,70,114,70,127,70,139,70,152,70,165,70,177,70,190,70,202,70,215,70,228,70,240,70,253,70,265,70,278,70,291,70,303,70,316,70,328,70,341,70,354,70,366,70,379,70,391,70,404,70,417,70,429,70,442,70,454,70,467,70,479,70,492,70,807,70,1248,70,1260,70,-815,83,-777,83,-764,83,-752,83,-739,83,-726,83,-714,83,-701,83,-688,83,-676,83,-663,83,-651,83,-638,83,-625,83,-613,83,-600,83,-120,83,-107,83,-95,83,-82,83,-70,83,-57,83,-44,83,-32,83,-19,83,-6,83,6,83,19,83,31,83,44,83,57,83,69,83,82,83,95,83,107,83,120,83,132,83,145,83,158,83,170,83,183,83,196,83,208,83,221,83,234,83,246,83,259,83,271,83,284,83,297,83,309,83,322,83,335,83,347,83,360,83,372,83,385,83,398,83,410,83,423,83,436,83,448,83,461,83,474,83,486,83,499,83,777,83,802,83,991,83,1231,83,1244,83,1257,83,-837,95,-748,95,-735,95,-723,95,-710,95,-697,95,-685,95,-672,95,-659,95,-647,95,-634,95,-621,95,-127,95,-114,95,-102,95,-89,95,-76,95,-64,95,-51,95,-38,95,-26,95,-13,95,0,95,12,95,25,95,38,95,50,95,63,95,76,95,88,95,101,95,114,95,126,95,139,95,152,95,164,95,177,95,190,95,202,95,215,95,228,95,240,95,253,95,266,95,279,95,291,95,304,95,317,95,329,95,342,95,355,95,367,95,380,95,393,95,405,95,418,95,431,95,443,95,456,95,469,95,481,95,494,95,507,95,773,95,785,95,988,95,1052,95,1229,95,1381,95,-846,108,-744,108,-731,108,-719,108,-706,108,-693,108,-133,108,-121,108,-108,108,-95,108,-82,108,-70,108,-57,108,-44,108,-31,108,-19,108,-6,108,7,108,19,108,32,108,45,108,58,108,70,108,83,108,96,108,108,108,121,108,134,108,147,108,159,108,172,108,185,108,198,108,210,108,223,108,236,108,248,108,261,108,274,108,287,108,299,108,312,108,325,108,338,108,350,108,363,108,376,108,388,108,401,108,414,108,427,108,477,108,490,108,503,108,770,108,783,108,796,108,986,108,1037,108,1050,108,1063,108,1075,108,-854,120,-842,120,-714,120,-701,120,-151,120,-139,120,-126,120,-113,120,-100,120,-88,120,-75,120,-62,120,-49,120,-36,120,-24,120,-11,120,2,120,15,120,27,120,40,120,53,120,66,120,79,120,91,120,104,120,117,120,130,120,142,120,155,120,168,120,181,120,194,120,206,120,219,120,232,120,245,120,257,120,270,120,283,120,296,120,309,120,321,120,334,120,347,120,360,120,372,120,385,120,398,120,411,120,424,120,756,120,769,120,781,120,794,120,999,120,1037,120,1050,120,1063,120,1075,120,1088,120,1254,120,-863,133,-850,133,-837,133,-156,133,-143,133,-131,133,-118,133,-105,133,-92,133,-79,133,-66,133,-54,133,-41,133,-28,133,-15,133,-2,133,11,133,24,133,36,133,49,133,62,133,75,133,88,133,101,133,113,133,126,133,139,133,152,133,165,133,178,133,190,133,203,133,216,133,229,133,242,133,255,133,268,133,280,133,293,133,306,133,319,133,332,133,345,133,357,133,370,133,383,133,396,133,409,133,422,133,434,133,447,133,756,133,768,133,781,133,794,133,987,133,1000,133,1012,133,1025,133,1038,133,1051,133,1064,133,1077,133,1089,133,-909,145,-896,145,-883,145,-870,145,-857,145,-845,145,-160,145,-147,145,-134,145,-122,145,-109,145,-96,145,-83,145,-70,145,-57,145,-44,145,-31,145,-18,145,-5,145,8,145,20,145,33,145,46,145,59,145,72,145,85,145,98,145,111,145,124,145,137,145,150,145,163,145,175,145,188,145,201,145,214,145,227,145,240,145,253,145,266,145,279,145,292,145,305,145,317,145,330,145,343,145,356,145,369,145,382,145,395,145,408,145,434,145,447,145,459,145,472,145,485,145,756,145,769,145,782,145,795,145,989,145,1002,145,1015,145,1028,145,1040,145,1053,145,1066,145,1079,145,-930,158,-917,158,-904,158,-891,158,-878,158,-865,158,-852,158,-164,158,-151,158,-138,158,-125,158,-112,158,-99,158,-86,158,-73,158,-60,158,-47,158,-34,158,-21,158,-8,158,5,158,18,158,31,158,44,158,57,158,70,158,83,158,96,158,109,158,122,158,135,158,148,158,161,158,174,158,187,158,200,158,213,158,226,158,239,158,252,158,265,158,278,158,291,158,304,158,317,158,330,158,343,158,356,158,369,158,382,158,434,158,447,158,460,158,473,158,486,158,499,158,512,158,746,158,759,158,772,158,785,158,798,158,953,158,979,158,992,158,1005,158,1018,158,1031,158,1044,158,1057,158,1070,158,1083,158,1200,158,1213,158,-1003,170,-990,170,-977,170,-963,170,-950,170,-937,170,-924,170,-911,170,-898,170,-885,170,-153,170,-140,170,-127,170,-114,170,-101,170,-88,170,-75,170,-62,170,-48,170,-35,170,-22,170,-9,170,4,170,17,170,30,170,43,170,56,170,69,170,82,170,95,170,108,170,121,170,135,170,148,170,161,170,174,170,187,170,200,170,213,170,226,170,239,170,252,170,265,170,278,170,291,170,304,170,318,170,331,170,344,170,357,170,370,170,383,170,435,170,448,170,461,170,474,170,487,170,501,170,514,170,527,170,540,170,736,170,749,170,762,170,775,170,788,170,801,170,814,170,945,170,958,170,984,170,997,170,1010,170,1023,170,1036,170,1050,170,1063,170,1206,170,1219,170,-1023,183,-1010,183,-997,183,-984,183,-971,183,-958,183,-931,183,-918,183,-905,183,-892,183,-773,183,-721,183,-668,183,-155,183,-142,183,-128,183,-115,183,-102,183,-89,183,-76,183,-63,183,-49,183,-36,183,-23,183,-10,183,3,183,16,183,30,183,43,183,56,183,69,183,82,183,95,183,108,183,122,183,135,183,148,183,161,183,174,183,187,183,201,183,214,183,227,183,240,183,253,183,266,183,280,183,293,183,306,183,319,183,332,183,345,183,359,183,372,183,424,183,438,183,451,183,464,183,477,183,490,183,503,183,517,183,530,183,543,183,556,183,740,183,753,183,767,183,780,183,793,183,806,183,819,183,832,183,951,183,964,183,977,183,990,183,1004,183,1017,183,1030,183,1043,183,1056,183,1096,183,1214,183,-1044,195,-1031,195,-1018,195,-1004,195,-991,195,-978,195,-965,195,-898,195,-885,195,-726,195,-713,195,-699,195,-156,195,-142,195,-129,195,-116,195,-103,195,-89,195,-76,195,-63,195,-50,195,-36,195,-23,195,-10,195,3,195,17,195,30,195,43,195,56,195,70,195,83,195,96,195,110,195,123,195,136,195,149,195,163,195,176,195,189,195,202,195,216,195,229,195,242,195,255,195,269,195,282,195,295,195,308,195,322,195,335,195,348,195,361,195,415,195,428,195,441,195,454,195,468,195,481,195,494,195,507,195,521,195,534,195,547,195,560,195,574,195,733,195,746,195,759,195,773,195,786,195,799,195,812,195,826,195,839,195,852,195,945,195,958,195,971,195,985,195,998,195,1011,195,1025,195,1038,195,1051,195,1091,195,1104,195,-1051,208,-1038,208,-1025,208,-1011,208,-998,208,-985,208,-891,208,-878,208,-771,208,-156,208,-142,208,-129,208,-116,208,-102,208,-89,208,-76,208,-62,208,-49,208,-36,208,-22,208,-9,208,5,208,18,208,31,208,45,208,58,208,71,208,85,208,98,208,111,208,125,208,138,208,152,208,165,208,178,208,192,208,205,208,218,208,232,208,245,208,259,208,272,208,285,208,299,208,312,208,325,208,339,208,352,208,365,208,406,208,419,208,432,208,446,208,459,208,472,208,486,208,499,208,512,208,526,208,539,208,553,208,566,208,579,208,740,208,753,208,766,208,780,208,793,208,807,208,820,208,833,208,847,208,860,208,927,208,940,208,954,208,967,208,980,208,994,208,1007,208,1020,208,1034,208,1047,208,1061,208,1101,208,-1045,220,-1032,220,-1018,220,-1005,220,-991,220,-978,220,-843,220,-802,220,-789,220,-169,220,-155,220,-142,220,-128,220,-115,220,-101,220,-88,220,-74,220,-61,220,-47,220,-34,220,-20,220,-7,220,7,220,20,220,34,220,47,220,60,220,74,220,87,220,101,220,114,220,128,220,141,220,155,220,168,220,182,220,195,220,209,220,222,220,236,220,249,220,263,220,276,220,290,220,303,220,317,220,330,220,344,220,357,220,398,220,411,220,424,220,438,220,451,220,465,220,478,220,492,220,505,220,519,220,532,220,546,220,559,220,573,220,586,220,694,220,708,220,721,220,735,220,748,220,762,220,775,220,788,220,802,220,815,220,829,220,842,220,856,220,869,220,883,220,896,220,923,220,937,220,950,220,964,220,977,220,991,220,1004,220,1018,220,1031,220,1045,220,1058,220,1072,220,1085,220,1099,220,1112,220,1126,220,-1052,233,-1038,233,-1025,233,-1011,233,-997,233,-984,233,-154,233,-140,233,-127,233,-113,233,-99,233,-86,233,-72,233,-59,233,-45,233,-31,233,-18,233,-4,233,9,233,23,233,37,233,50,233,64,233,77,233,91,233,105,233,118,233,132,233,145,233,159,233,173,233,186,233,200,233,214,233,227,233,241,233,254,233,268,233,282,233,295,233,309,233,322,233,336,233,350,233,390,233,404,233,418,233,431,233,445,233,458,233,472,233,486,233,499,233,513,233,526,233,540,233,554,233,567,233,581,233,690,233,703,233,717,233,730,233,744,233,758,233,771,233,785,233,799,233,812,233,826,233,839,233,853,233,867,233,880,233,894,233,907,233,921,233,935,233,948,233,962,233,975,233,989,233,1003,233,1016,233,1030,233,1043,233,1057,233,1071,233,1084,233,1098,233,1111,233,1125,233,1139,233,1152,233,1166,233,1207,233,-1113,245,-1072,245,-1058,245,-1044,245,-1031,245,-1017,245,-1003,245,-990,245,-756,245,-138,245,-124,245,-110,245,-97,245,-83,245,-69,245,-55,245,-42,245,-28,245,-14,245,0,245,13,245,27,245,41,245,54,245,68,245,82,245,96,245,109,245,123,245,137,245,151,245,164,245,178,245,192,245,206,245,219,245,233,245,247,245,261,245,274,245,288,245,302,245,315,245,329,245,343,245,384,245,398,245,412,245,425,245,439,245,453,245,467,245,480,245,494,245,508,245,549,245,563,245,673,245,686,245,700,245,714,245,728,245,741,245,755,245,769,245,783,245,796,245,810,245,824,245,837,245,851,245,865,245,879,245,892,245,906,245,920,245,934,245,947,245,961,245,975,245,989,245,1002,245,1016,245,1030,245,1044,245,1057,245,1071,245,1085,245,1098,245,1112,245,1126,245,1140,245,1153,245,1167,245,1181,245,1208,245,-1120,258,-1092,258,-1078,258,-1064,258,-1051,258,-1037,258,-1023,258,-1009,258,-995,258,-981,258,-135,258,-121,258,-107,258,-93,258,-79,258,-65,258,-51,258,-37,258,-24,258,-10,258,4,258,18,258,32,258,46,258,60,258,74,258,87,258,101,258,115,258,129,258,143,258,157,258,171,258,185,258,198,258,212,258,226,258,240,258,254,258,268,258,282,258,296,258,309,258,323,258,337,258,379,258,393,258,407,258,420,258,434,258,448,258,462,258,476,258,490,258,559,258,587,258,601,258,615,258,629,258,643,258,656,258,670,258,684,258,698,258,712,258,726,258,740,258,754,258,767,258,781,258,795,258,809,258,823,258,837,258,851,258,865,258,878,258,892,258,906,258,920,258,934,258,948,258,962,258,976,258,990,258,1003,258,1017,258,1031,258,1045,258,1059,258,1073,258,1087,258,1101,258,1114,258,1128,258,1142,258,1156,258,1170,258,1184,258,-1127,270,-1099,270,-1085,270,-1070,270,-1056,270,-1042,270,-1028,270,-1014,270,-1000,270,-986,270,-818,270,-804,270,-131,270,-117,270,-102,270,-88,270,-74,270,-60,270,-46,270,-32,270,-18,270,-4,270,10,270,24,270,38,270,52,270,66,270,80,270,94,270,108,270,122,270,136,270,150,270,164,270,178,270,192,270,206,270,220,270,234,270,248,270,262,270,276,270,290,270,304,270,318,270,332,270,360,270,375,270,389,270,403,270,417,270,431,270,445,270,459,270,473,270,487,270,543,270,557,270,571,270,585,270,599,270,613,270,627,270,641,270,655,270,669,270,683,270,697,270,711,270,725,270,739,270,753,270,767,270,781,270,795,270,809,270,823,270,837,270,851,270,866,270,880,270,894,270,908,270,922,270,936,270,950,270,964,270,978,270,992,270,1006,270,1020,270,1034,270,1048,270,1062,270,1076,270,1090,270,1104,270,1118,270,1132,270,1146,270,1160,270,1174,270,1188,270,-1133,283,-1105,283,-1090,283,-1076,283,-1062,283,-1048,283,-1034,283,-1020,283,-1005,283,-991,283,-977,283,-821,283,-168,283,-140,283,-111,283,-97,283,-83,283,-69,283,-55,283,-40,283,-26,283,-12,283,2,283,16,283,31,283,45,283,59,283,73,283,87,283,101,283,116,283,130,283,144,283,158,283,172,283,187,283,201,283,215,283,229,283,243,283,258,283,272,283,286,283,300,283,314,283,329,283,343,283,357,283,371,283,385,283,399,283,414,283,428,283,442,283,456,283,470,283,485,283,513,283,527,283,541,283,556,283,570,283,584,283,598,283,612,283,627,283,641,283,655,283,669,283,683,283,697,283,712,283,726,283,740,283,754,283,768,283,783,283,797,283,811,283,825,283,839,283,854,283,868,283,882,283,896,283,910,283,925,283,939,283,953,283,967,283,981,283,995,283,1010,283,1024,283,1038,283,1052,283,1066,283,1081,283,1095,283,1109,283,1123,283,1137,283,1152,283,1166,283,1180,283,1194,283,1208,283,1293,283,-1139,295,-1111,295,-1096,295,-1082,295,-1068,295,-1053,295,-1039,295,-1024,295,-1010,295,-996,295,-981,295,-967,295,-953,295,-910,295,-823,295,-91,295,-77,295,-62,295,-48,295,-33,295,-19,295,-5,295,10,295,24,295,38,295,53,295,67,295,81,295,96,295,110,295,125,295,139,295,153,295,168,295,182,295,196,295,211,295,225,295,239,295,254,295,268,295,282,295,297,295,311,295,340,295,354,295,369,295,383,295,397,295,412,295,426,295,440,295,455,295,469,295,512,295,527,295,541,295,555,295,570,295,584,295,598,295,613,295,627,295,642,295,656,295,670,295,685,295,699,295,713,295,728,295,742,295,756,295,771,295,785,295,800,295,814,295,828,295,843,295,857,295,871,295,886,295,900,295,914,295,929,295,943,295,957,295,972,295,986,295,1001,295,1015,295,1029,295,1044,295,1058,295,1072,295,1087,295,1101,295,1115,295,1130,295,1144,295,1159,295,1173,295,1187,295,1202,295,-1160,308,-1131,308,-1116,308,-1102,308,-1087,308,-1073,308,-1058,308,-1044,308,-1029,308,-1015,308,-1000,308,-985,308,-971,308,-956,308,-942,308,-927,308,-913,308,-898,308,-884,308,-869,308,-855,308,-840,308,-825,308,-98,308,-84,308,-69,308,-55,308,-40,308,-26,308,-11,308,4,308,18,308,33,308,47,308,62,308,76,308,91,308,105,308,120,308,134,308,149,308,164,308,178,308,207,308,222,308,236,308,251,308,265,308,280,308,294,308,309,308,324,308,338,308,353,308,367,308,382,308,396,308,411,308,425,308,440,308,454,308,469,308,484,308,498,308,513,308,527,308,542,308,556,308,571,308,585,308,600,308,614,308,629,308,644,308,658,308,673,308,687,308,702,308,716,308,731,308,745,308,760,308,774,308,789,308,804,308,818,308,833,308,847,308,862,308,876,308,891,308,905,308,920,308,934,308,949,308,964,308,978,308,993,308,1007,308,1022,308,1036,308,1051,308,1065,308,1080,308,1094,308,1109,308,1124,308,1138,308,1153,308,1167,308,1182,308,1196,308,1211,308,-1166,320,-1151,320,-1137,320,-1122,320,-1107,320,-1092,320,-1078,320,-1063,320,-1048,320,-1034,320,-1019,320,-1004,320,-989,320,-975,320,-960,320,-945,320,-930,320,-916,320,-901,320,-886,320,-871,320,-857,320,-842,320,-827,320,-812,320,-90,320,-75,320,-61,320,-46,320,-31,320,-16,320,-2,320,13,320,28,320,42,320,57,320,72,320,87,320,101,320,116,320,131,320,146,320,205,320,219,320,234,320,352,320,367,320,381,320,396,320,411,320,426,320,440,320,455,320,470,320,485,320,499,320,514,320,529,320,544,320,558,320,573,320,588,320,603,320,617,320,632,320,647,320,662,320,676,320,691,320,706,320,720,320,735,320,750,320,765,320,779,320,794,320,809,320,824,320,838,320,853,320,868,320,883,320,897,320,912,320,927,320,942,320,956,320,971,320,986,320,1001,320,1015,320,1030,320,1045,320,1060,320,1074,320,1089,320,1104,320,1118,320,1133,320,1148,320,1163,320,1177,320,1192,320,1310,320,-1172,333,-1157,333,-1142,333,-1127,333,-1112,333,-1097,333,-1083,333,-1068,333,-1053,333,-1038,333,-1023,333,-1008,333,-993,333,-978,333,-963,333,-948,333,-933,333,-918,333,-903,333,-888,333,-873,333,-858,333,-843,333,-828,333,-813,333,-799,333,-81,333,-66,333,-51,333,-36,333,-21,333,-6,333,9,333,24,333,38,333,53,333,68,333,83,333,98,333,352,333,367,333,382,333,397,333,412,333,427,333,442,333,457,333,472,333,487,333,502,333,517,333,532,333,547,333,562,333,577,333,592,333,606,333,621,333,636,333,651,333,666,333,681,333,696,333,711,333,726,333,741,333,756,333,771,333,786,333,801,333,816,333,831,333,846,333,861,333,876,333,890,333,905,333,920,333,935,333,950,333,965,333,980,333,995,333,1010,333,1025,333,1040,333,1055,333,1070,333,1085,333,1100,333,1115,333,1130,333,1145,333,1160,333,1174,333,1189,333,1204,333,1264,333,1309,333,-1193,345,-1178,345,-1163,345,-1148,345,-1133,345,-1117,345,-1102,345,-1087,345,-1072,345,-1057,345,-1042,345,-1026,345,-1011,345,-996,345,-981,345,-966,345,-951,345,-935,345,-920,345,-905,345,-890,345,-875,345,-860,345,-844,345,-829,345,-814,345,-799,345,-784,345,-56,345,-41,345,-25,345,-10,345,5,345,20,345,35,345,50,345,66,345,81,345,96,345,369,345,384,345,399,345,414,345,430,345,445,345,460,345,475,345,490,345,505,345,521,345,536,345,551,345,566,345,581,345,596,345,612,345,627,345,642,345,657,345,672,345,687,345,703,345,718,345,733,345,748,345,763,345,778,345,794,345,809,345,824,345,839,345,854,345,869,345,885,345,900,345,915,345,930,345,945,345,960,345,976,345,991,345,1006,345,1021,345,1036,345,1052,345,1067,345,1082,345,1097,345,1112,345,1127,345,1143,345,1158,345,1173,345,1188,345,1294,345,1325,345,1355,345,-1199,358,-1184,358,-1169,358,-1153,358,-1138,358,-1122,358,-1107,358,-1092,358,-1076,358,-1061,358,-1045,358,-1030,358,-1014,358,-999,358,-984,358,-968,358,-953,358,-937,358,-922,358,-907,358,-891,358,-876,358,-860,358,-845,358,-830,358,-814,358,-799,358,-783,358,-768,358,2,358,17,358,33,358,48,358,64,358,79,358,94,358,372,358,387,358,403,358,418,358,433,358,449,358,464,358,480,358,495,358,510,358,526,358,541,358,557,358,572,358,587,358,603,358,618,358,634,358,649,358,664,358,680,358,695,358,711,358,726,358,741,358,757,358,772,358,788,358,803,358,818,358,834,358,849,358,865,358,880,358,895,358,911,358,926,358,942,358,957,358,972,358,988,358,1003,358,1019,358,1034,358,1049,358,1065,358,1080,358,1096,358,1111,358,1126,358,1142,358,1157,358,1173,358,1188,358,1280,358,1373,358,1388,358,1404,358,-1221,370,-1205,370,-1190,370,-1174,370,-1158,370,-1143,370,-1127,370,-1111,370,-1096,370,-1080,370,-1064,370,-1049,370,-1033,370,-1017,370,-1002,370,-986,370,-970,370,-955,370,-939,370,-924,370,-908,370,-892,370,-877,370,-861,370,-845,370,-830,370,-814,370,-798,370,-783,370,-767,370,-250,370,-63,370,-47,370,-31,370,94,370,110,370,219,370,297,370,313,370,329,370,344,370,360,370,376,370,391,370,407,370,423,370,438,370,454,370,469,370,485,370,501,370,548,370,563,370,579,370,595,370,610,370,626,370,642,370,657,370,673,370,689,370,704,370,720,370,736,370,751,370,767,370,783,370,798,370,814,370,829,370,845,370,861,370,876,370,892,370,908,370,923,370,939,370,955,370,970,370,986,370,1002,370,1017,370,1033,370,1049,370,1064,370,1080,370,1096,370,1111,370,1127,370,1143,370,1158,370,1174,370,1189,370,1205,370,1221,370,1283,370,1377,370,1393,370,1409,370,-1227,383,-1211,383,-1195,383,-1179,383,-1163,383,-1147,383,-1131,383,-1116,383,-1100,383,-1084,383,-1068,383,-1052,383,-1036,383,-1020,383,-1004,383,-988,383,-972,383,-956,383,-940,383,-925,383,-909,383,-893,383,-877,383,-861,383,-845,383,-829,383,-813,383,-797,383,-781,383,-765,383,-81,383,-65,383,-49,383,-33,383,-17,383,158,383,206,383,237,383,269,383,285,383,301,383,317,383,333,383,349,383,365,383,381,383,397,383,412,383,428,383,444,383,460,383,476,383,540,383,556,383,572,383,588,383,603,383,619,383,635,383,651,383,667,383,683,383,699,383,715,383,731,383,747,383,763,383,779,383,794,383,810,383,826,383,842,383,858,383,874,383,890,383,906,383,922,383,938,383,954,383,970,383,985,383,1001,383,1017,383,1033,383,1049,383,1065,383,1081,383,1097,383,1113,383,1129,383,1145,383,1161,383,1177,383,1256,383,1272,383,1399,383,-1233,395,-1217,395,-1201,395,-1184,395,-1168,395,-1152,395,-1136,395,-1120,395,-1103,395,-1087,395,-1071,395,-1055,395,-1039,395,-1022,395,-1006,395,-990,395,-974,395,-958,395,-941,395,-925,395,-909,395,-893,395,-877,395,-860,395,-844,395,-828,395,-812,395,-796,395,-779,395,-763,395,-747,395,-83,395,-67,395,-50,395,-34,395,-18,395,31,395,95,395,160,395,209,395,225,395,274,395,290,395,306,395,322,395,338,395,355,395,371,395,387,395,403,395,419,395,436,395,452,395,468,395,484,395,533,395,549,395,565,395,581,395,598,395,614,395,630,395,646,395,662,395,679,395,695,395,711,395,727,395,743,395,760,395,776,395,792,395,808,395,824,395,841,395,857,395,873,395,889,395,905,395,922,395,938,395,954,395,970,395,986,395,1003,395,1019,395,1035,395,1051,395,1067,395,1084,395,1100,395,1116,395,1132,395,1148,395,1165,395,1181,395,1213,395,1262,395,1408,395,-1239,408,-1222,408,-1206,408,-1189,408,-1173,408,-1156,408,-1140,408,-1123,408,-1107,408,-1090,408,-1074,408,-1057,408,-1041,408,-1024,408,-1008,408,-991,408,-975,408,-958,408,-942,408,-925,408,-909,408,-892,408,-876,408,-859,408,-843,408,-826,408,-810,408,-793,408,-777,408,-760,408,-744,408,-84,408,-67,408,-51,408,-34,408,-18,408,-1,408,147,408,164,408,197,408,213,408,230,408,246,408,263,408,312,408,329,408,345,408,362,408,378,408,395,408,411,408,428,408,444,408,461,408,477,408,494,408,560,408,576,408,593,408,609,408,626,408,642,408,659,408,675,408,692,408,708,408,725,408,741,408,758,408,774,408,791,408,807,408,824,408,840,408,857,408,873,408,890,408,906,408,923,408,939,408,956,408,972,408,989,408,1005,408,1022,408,1038,408,1055,408,1071,408,1088,408,1104,408,1121,408,1137,408,1154,408,1170,408,1187,408,1203,408,1236,408,1253,408,1269,408,1286,408,-1228,420,-1211,420,-1194,420,-1178,420,-1161,420,-1144,420,-1127,420,-1110,420,-1094,420,-1077,420,-1060,420,-1043,420,-1026,420,-1009,420,-993,420,-976,420,-959,420,-942,420,-925,420,-909,420,-892,420,-875,420,-858,420,-841,420,-824,420,-808,420,-791,420,-774,420,-757,420,-740,420,-723,420,-707,420,-84,420,-67,420,-51,420,-34,420,-17,420,0,420,17,420,134,420,202,420,218,420,235,420,252,420,269,420,336,420,420,420,437,420,454,420,471,420,555,420,572,420,588,420,605,420,622,420,639,420,656,420,673,420,689,420,706,420,723,420,740,420,757,420,774,420,790,420,807,420,824,420,841,420,858,420,874,420,891,420,908,420,925,420,942,420,959,420,975,420,992,420,1009,420,1026,420,1043,420,1059,420,1076,420,1093,420,1110,420,1127,420,1144,420,1160,420,1177,420,1194,420,1211,420,1228,420,1244,420,1261,420,1278,420,1295,420,-1234,433,-1217,433,-1199,433,-1182,433,-1165,433,-1148,433,-1131,433,-1114,433,-1096,433,-1079,433,-1062,433,-1045,433,-1028,433,-1011,433,-993,433,-976,433,-959,433,-942,433,-925,433,-908,433,-890,433,-873,433,-856,433,-839,433,-822,433,-805,433,-787,433,-770,433,-753,433,-736,433,-719,433,-84,433,-67,433,-50,433,-32,433,-15,433,2,433,19,433,122,433,174,433,191,433,208,433,225,433,242,433,259,433,277,433,414,433,431,433,448,433,465,433,517,433,534,433,551,433,568,433,585,433,603,433,620,433,637,433,654,433,671,433,688,433,706,433,723,433,740,433,757,433,774,433,791,433,809,433,826,433,843,433,860,433,877,433,894,433,912,433,929,433,946,433,963,433,980,433,997,433,1014,433,1032,433,1049,433,1066,433,1083,433,1100,433,1117,433,1135,433,1152,433,1169,433,1186,433,1203,433,1220,433,1238,433,1255,433,1272,433,1289,433,1306,433,1323,433,1341,433,1426,433,1444,433,-1239,445,-1222,445,-1204,445,-1187,445,-1169,445,-1152,445,-1134,445,-1117,445,-1099,445,-1081,445,-1064,445,-1046,445,-1029,445,-1011,445,-994,445,-976,445,-959,445,-941,445,-924,445,-906,445,-889,445,-871,445,-854,445,-836,445,-819,445,-801,445,-784,445,-766,445,-748,445,-731,445,-713,445,-696,445,-661,445,-643,445,-12,445,5,445,23,445,40,445,58,445,75,445,93,445,110,445,163,445,180,445,198,445,215,445,233,445,250,445,268,445,286,445,338,445,391,445,408,445,426,445,443,445,461,445,513,445,531,445,548,445,566,445,583,445,601,445,619,445,636,445,654,445,671,445,689,445,706,445,724,445,741,445,759,445,776,445,794,445,811,445,829,445,846,445,864,445,881,445,899,445,916,445,934,445,951,445,969,445,987,445,1004,445,1022,445,1039,445,1057,445,1074,445,1092,445,1109,445,1127,445,1144,445,1162,445,1179,445,1197,445,1214,445,1232,445,1249,445,1267,445,1284,445,1302,445,1320,445,1337,445,1355,445,1425,445,-1227,458,-1209,458,-1191,458,-1173,458,-1155,458,-1137,458,-1119,458,-1101,458,-1083,458,-1066,458,-1048,458,-1030,458,-1012,458,-994,458,-976,458,-958,458,-940,458,-922,458,-904,458,-886,458,-868,458,-851,458,-833,458,-815,458,-797,458,-779,458,-761,458,-743,458,-725,458,-707,458,-689,458,-671,458,-654,458,-636,458,-9,458,9,458,27,458,45,458,63,458,81,458,99,458,117,458,135,458,153,458,171,458,188,458,206,458,224,458,242,458,260,458,278,458,296,458,332,458,350,458,385,458,403,458,421,458,439,458,457,458,475,458,529,458,547,458,565,458,583,458,600,458,618,458,636,458,654,458,672,458,690,458,708,458,726,458,744,458,762,458,780,458,797,458,815,458,833,458,851,458,869,458,887,458,905,458,923,458,941,458,959,458,977,458,995,458,1012,458,1030,458,1048,458,1066,458,1084,458,1102,458,1120,458,1138,458,1156,458,1174,458,1192,458,1209,458,1227,458,1245,458,1263,458,1281,458,1299,458,1317,458,1335,458,1353,458,1371,458,1496,458,-1232,470,-1213,470,-1195,470,-1177,470,-1159,470,-1140,470,-1122,470,-1104,470,-1085,470,-1067,470,-1049,470,-1030,470,-1012,470,-994,470,-975,470,-957,470,-939,470,-920,470,-902,470,-884,470,-865,470,-847,470,-829,470,-810,470,-792,470,-774,470,-755,470,-737,470,-719,470,-700,470,-682,470,-664,470,-554,470,-535,470,-4,470,15,470,33,470,51,470,70,470,88,470,106,470,124,470,143,470,161,470,179,470,198,470,216,470,234,470,253,470,271,470,289,470,308,470,326,470,344,470,363,470,399,470,418,470,436,470,454,470,473,470,491,470,528,470,546,470,564,470,583,470,601,470,619,470,638,470,656,470,674,470,693,470,711,470,729,470,748,470,766,470,784,470,803,470,821,470,839,470,858,470,876,470,894,470,913,470,931,470,949,470,968,470,986,470,1004,470,1023,470,1041,470,1059,470,1078,470,1096,470,1114,470,1133,470,1151,470,1169,470,1188,470,1206,470,1224,470,1243,470,1261,470,1279,470,1298,470,1316,470,1334,470,1353,470,1371,470,1426,470,-1218,483,-1199,483,-1181,483,-1162,483,-1143,483,-1124,483,-1105,483,-1087,483,-1068,483,-1049,483,-1030,483,-1012,483,-993,483,-974,483,-955,483,-936,483,-918,483,-899,483,-880,483,-861,483,-843,483,-824,483,-805,483,-786,483,-768,483,-749,483,-730,483,-711,483,-674,483,-655,483,-580,483,-561,483,-542,483,-35,483,-17,483,2,483,21,483,40,483,58,483,77,483,96,483,115,483,134,483,152,483,171,483,190,483,209,483,227,483,246,483,265,483,284,483,302,483,321,483,340,483,359,483,378,483,396,483,415,483,434,483,453,483,471,483,490,483,509,483,528,483,547,483,565,483,584,483,603,483,622,483,640,483,659,483,678,483,697,483,715,483,734,483,753,483,772,483,791,483,809,483,828,483,847,483,866,483,884,483,903,483,922,483,941,483,959,483,978,483,997,483,1016,483,1035,483,1053,483,1072,483,1091,483,1110,483,1128,483,1147,483,1166,483,1185,483,1204,483,1222,483,1241,483,1260,483,1279,483,1297,483,1316,483,1335,483,1354,483,1372,483,1391,483,-1261,495,-1223,495,-1203,495,-1184,495,-1165,495,-1146,495,-1126,495,-1107,495,-1088,495,-1069,495,-1049,495,-1030,495,-1011,495,-992,495,-972,495,-953,495,-934,495,-915,495,-895,495,-876,495,-857,495,-838,495,-818,495,-799,495,-780,495,-761,495,-741,495,-722,495,-703,495,-684,495,-626,495,-568,495,9,495,28,495,48,495,67,495,86,495,105,495,125,495,144,495,163,495,182,495,202,495,221,495,240,495,259,495,279,495,298,495,317,495,336,495,356,495,375,495,394,495,413,495,433,495,452,495,471,495,490,495,510,495,529,495,548,495,567,495,587,495,606,495,625,495,644,495,664,495,683,495,702,495,721,495,741,495,760,495,779,495,798,495,818,495,837,495,856,495,875,495,895,495,914,495,933,495,952,495,972,495,991,495,1010,495,1029,495,1049,495,1068,495,1087,495,1106,495,1126,495,1145,495,1164,495,1183,495,1203,495,1222,495,1241,495,1260,495,1280,495,1299,495,1318,495,1337,495,1357,495,1376,495,1395,495,1434,495,-1247,508,-1227,508,-1207,508,-1188,508,-1168,508,-1148,508,-1128,508,-1109,508,-1089,508,-1069,508,-1049,508,-1029,508,-1010,508,-990,508,-970,508,-950,508,-931,508,-911,508,-891,508,-871,508,-852,508,-832,508,-812,508,-792,508,-773,508,-753,508,-733,508,-713,508,-694,508,-674,508,-654,508,-634,508,-615,508,-595,508,-555,508,-42,508,-22,508,18,508,37,508,57,508,77,508,97,508,116,508,136,508,156,508,176,508,195,508,215,508,235,508,255,508,274,508,294,508,314,508,334,508,353,508,373,508,393,508,413,508,432,508,452,508,472,508,492,508,512,508,531,508,551,508,571,508,591,508,610,508,630,508,650,508,670,508,689,508,709,508,729,508,749,508,768,508,788,508,808,508,828,508,847,508,867,508,887,508,907,508,926,508,946,508,966,508,986,508,1005,508,1025,508,1045,508,1065,508,1084,508,1104,508,1124,508,1144,508,1163,508,1183,508,1203,508,1223,508,1242,508,1262,508,1282,508,1302,508,1322,508,1341,508,1361,508,1381,508,1401,508,-1272,520,-1252,520,-1232,520,-1211,520,-1191,520,-1171,520,-1150,520,-1130,520,-1110,520,-1089,520,-1069,520,-1049,520,-1028,520,-1008,520,-988,520,-968,520,-947,520,-927,520,-907,520,-886,520,-866,520,-846,520,-825,520,-785,520,-765,520,-744,520,-724,520,-704,520,-683,520,-663,520,-643,520,-622,520,-602,520,-582,520,-561,520,-95,520,-34,520,-13,520,7,520,48,520,68,520,88,520,109,520,129,520,149,520,169,520,190,520,210,520,230,520,251,520,271,520,291,520,312,520,332,520,352,520,372,520,393,520,413,520,433,520,454,520,474,520,494,520,515,520,535,520,555,520,575,520,596,520,616,520,636,520,657,520,677,520,697,520,718,520,738,520,758,520,779,520,799,520,819,520,839,520,860,520,880,520,900,520,921,520,941,520,961,520,982,520,1002,520,1022,520,1042,520,1063,520,1083,520,1103,520,1124,520,1144,520,1164,520,1185,520,1205,520,1225,520,1246,520,1266,520,1286,520,1306,520,1327,520,1347,520,1367,520,1388,520,1408,520,1428,520,1570,520,-1299,533,-1278,533,-1257,533,-1236,533,-1215,533,-1194,533,-1173,533,-1152,533,-1131,533,-1111,533,-1090,533,-1069,533,-1048,533,-1027,533,-1006,533,-985,533,-964,533,-943,533,-923,533,-902,533,-881,533,-860,533,-839,533,-776,533,-755,533,-735,533,-714,533,-693,533,-672,533,-651,533,-630,533,-609,533,-588,533,-567,533,-87,533,-66,533,-45,533,-24,533,-3,533,59,533,80,533,101,533,122,533,143,533,164,533,185,533,206,533,226,533,247,533,268,533,289,533,310,533,331,533,352,533,373,533,394,533,415,533,435,533,456,533,477,533,498,533,519,533,540,533,561,533,582,533,603,533,623,533,644,533,665,533,686,533,707,533,728,533,749,533,770,533,791,533,811,533,832,533,853,533,874,533,895,533,916,533,937,533,958,533,979,533,999,533,1020,533,1041,533,1062,533,1083,533,1104,533,1125,533,1146,533,1167,533,1188,533,1208,533,1229,533,1250,533,1271,533,1292,533,1313,533,1334,533,1355,533,1376,533,1396,533,1564,533,1584,533,-1283,545,-1262,545,-1240,545,-1219,545,-1197,545,-1176,545,-1154,545,-1133,545,-1111,545,-1090,545,-1068,545,-1047,545,-1025,545,-1004,545,-982,545,-961,545,-939,545,-917,545,-896,545,-874,545,-853,545,-831,545,-788,545,-767,545,-745,545,-724,545,-702,545,-681,545,-659,545,-638,545,-616,545,-595,545,-78,545,-35,545,-13,545,94,545,180,545,202,545,223,545,245,545,266,545,288,545,310,545,331,545,353,545,374,545,396,545,417,545,439,545,460,545,482,545,503,545,525,545,546,545,568,545,589,545,611,545,632,545,654,545,675,545,697,545,718,545,740,545,762,545,783,545,805,545,826,545,848,545,869,545,891,545,912,545,934,545,955,545,977,545,998,545,1020,545,1041,545,1063,545,1084,545,1106,545,1127,545,1149,545,1171,545,1192,545,1214,545,1235,545,1257,545,1278,545,1300,545,1321,545,1343,545,1364,545,1558,545,1580,545,1601,545,-1334,558,-1311,558,-1289,558,-1267,558,-1245,558,-1223,558,-1200,558,-1178,558,-1156,558,-1134,558,-1111,558,-1089,558,-1067,558,-1045,558,-1023,558,-1000,558,-978,558,-956,558,-934,558,-912,558,-889,558,-867,558,-756,558,-734,558,-712,558,-689,558,-667,558,-645,558,-623,558,-45,558,-23,558,88,558,132,558,221,558,243,558,266,558,288,558,310,558,332,558,354,558,377,558,399,558,421,558,443,558,465,558,488,558,510,558,532,558,554,558,576,558,599,558,621,558,643,558,665,558,688,558,710,558,732,558,754,558,776,558,799,558,821,558,843,558,865,558,887,558,910,558,932,558,954,558,976,558,998,558,1021,558,1043,558,1065,558,1087,558,1110,558,1132,558,1154,558,1176,558,1198,558,1221,558,1243,558,1265,558,1287,558,1309,558,1332,558,1354,558,1576,558,1598,558,-1570,570,-1318,570,-1295,570,-1272,570,-1249,570,-1226,570,-1203,570,-1180,570,-1157,570,-1134,570,-1111,570,-1089,570,-1066,570,-1043,570,-1020,570,-997,570,-974,570,-951,570,-928,570,-905,570,-744,570,-721,570,-698,570,-675,570,-652,570,-629,570,-56,570,-33,570,128,570,151,570,220,570,243,570,266,570,289,570,311,570,334,570,357,570,380,570,403,570,426,570,449,570,472,570,495,570,518,570,541,570,564,570,587,570,610,570,633,570,656,570,679,570,702,570,725,570,748,570,771,570,793,570,816,570,839,570,862,570,885,570,908,570,931,570,954,570,977,570,1000,570,1023,570,1046,570,1069,570,1092,570,1115,570,1138,570,1161,570,1184,570,1207,570,1230,570,1252,570,1275,570,1298,570,1321,570,1344,570,1367,570,1574,570,1597,570,1620,570,-1562,583,-1349,583,-1325,583,-1301,583,-1277,583,-1254,583,-1230,583,-1206,583,-1182,583,-1159,583,-1135,583,-1111,583,-1087,583,-1064,583,-1040,583,-1016,583,-992,583,-969,583,-945,583,-755,583,-731,583,-707,583,-684,583,-660,583,-636,583,-66,583,-42,583,77,583,124,583,148,583,267,583,290,583,314,583,338,583,362,583,385,583,409,583,433,583,457,583,480,583,504,583,528,583,552,583,575,583,599,583,623,583,647,583,670,583,694,583,718,583,742,583,765,583,789,583,813,583,837,583,861,583,884,583,908,583,932,583,956,583,979,583,1003,583,1027,583,1051,583,1074,583,1098,583,1122,583,1146,583,1169,583,1193,583,1217,583,1241,583,1264,583,1288,583,1312,583,1336,583,1359,583,1383,583,1407,583,1597,583,-1603,595,-1578,595,-1554,595,-1381,595,-1357,595,-1332,595,-1307,595,-1283,595,-1258,595,-1234,595,-1209,595,-1184,595,-1160,595,-1135,595,-1110,595,-1086,595,-1061,595,-1037,595,-1012,595,-987,595,-963,595,-766,595,-741,595,-716,595,-642,595,72,595,96,595,121,595,146,595,170,595,293,595,318,595,343,595,367,595,392,595,417,595,441,595,466,595,490,595,515,595,540,595,564,595,589,595,614,595,638,595,663,595,687,595,712,595,737,595,761,595,786,595,811,595,835,595,860,595,885,595,909,595,934,595,958,595,983,595,1008,595,1032,595,1057,595,1082,595,1106,595,1131,595,1155,595,1180,595,1205,595,1229,595,1254,595,1279,595,1303,595,1328,595,1352,595,1377,595,1402,595,1426,595,1451,595,1476,595,1525,595,1623,595,-1647,608,-1621,608,-1595,608,-1570,608,-1544,608,-1519,608,-1493,608,-1442,608,-1416,608,-1391,608,-1365,608,-1340,608,-1314,608,-1288,608,-1263,608,-1237,608,-1212,608,-1186,608,-1160,608,-1135,608,-1109,608,-1084,608,-1058,608,-1033,608,-1007,608,-981,608,-956,608,-777,608,-751,608,-726,608,-700,608,-444,608,-9,608,67,608,93,608,119,608,144,608,170,608,221,608,247,608,272,608,298,608,323,608,349,608,374,608,400,608,426,608,451,608,477,608,502,608,528,608,554,608,579,608,605,608,630,608,656,608,681,608,707,608,733,608,758,608,784,608,809,608,835,608,861,608,886,608,912,608,937,608,963,608,988,608,1014,608,1040,608,1065,608,1091,608,1116,608,1142,608,1168,608,1193,608,1219,608,1244,608,1270,608,1295,608,1321,608,1347,608,1372,608,1398,608,1423,608,1449,608,1475,608,1500,608,1526,608,1551,608,1602,608,1654,608,1679,608,1705,608,-1640,620,-1614,620,-1587,620,-1560,620,-1534,620,-1507,620,-1480,620,-1454,620,-1427,620,-1401,620,-1374,620,-1347,620,-1321,620,-1294,620,-1267,620,-1241,620,-1214,620,-1188,620,-1161,620,-1134,620,-1108,620,-1081,620,-1054,620,-1028,620,-1001,620,-975,620,-948,620,-762,620,-735,620,-469,620,-442,620,64,620,90,620,117,620,144,620,170,620,224,620,250,620,277,620,303,620,330,620,357,620,383,620,410,620,437,620,463,620,490,620,516,620,543,620,570,620,596,620,623,620,650,620,676,620,703,620,729,620,756,620,783,620,809,620,836,620,863,620,889,620,916,620,942,620,969,620,996,620,1022,620,1049,620,1076,620,1102,620,1129,620,1155,620,1182,620,1209,620,1235,620,1262,620,1289,620,1315,620,1342,620,1368,620,1395,620,1422,620,1448,620,1475,620,1502,620,1528,620,1555,620,1581,620,1608,620,1661,620,1688,620,1715,620,1741,620,-1689,633,-1606,633,-1578,633,-1550,633,-1522,633,-1495,633,-1467,633,-1439,633,-1411,633,-1383,633,-1356,633,-1328,633,-1300,633,-1272,633,-1245,633,-1217,633,-1189,633,-1161,633,-1133,633,-1106,633,-1078,633,-1050,633,-1022,633,-995,633,-967,633,-939,633,-911,633,-717,633,-689,633,-661,633,-495,633,-467,633,-439,633,-411,633,88,633,116,633,144,633,172,633,227,633,255,633,283,633,311,633,338,633,366,633,394,633,422,633,450,633,477,633,505,633,533,633,561,633,588,633,616,633,644,633,672,633,699,633,727,633,755,633,783,633,811,633,838,633,866,633,894,633,922,633,949,633,977,633,1005,633,1033,633,1060,633,1088,633,1116,633,1144,633,1172,633,1199,633,1227,633,1255,633,1283,633,1310,633,1338,633,1366,633,1394,633,1422,633,1449,633,1477,633,1505,633,1533,633,1560,633,1588,633,1616,633,1644,633,1671,633,1699,633,1727,633,1755,633,1783,633,-1626,645,-1597,645,-1568,645,-1539,645,-1510,645,-1481,645,-1452,645,-1423,645,-1394,645,-1364,645,-1335,645,-1306,645,-1277,645,-1248,645,-1219,645,-1190,645,-1161,645,-1132,645,-1103,645,-1074,645,-1045,645,-1016,645,-987,645,-958,645,-929,645,-900,645,-842,645,-726,645,-697,645,-668,645,-493,645,-464,645,-435,645,-406,645,-203,645,-174,645,-145,645,116,645,145,645,174,645,203,645,262,645,291,645,320,645,349,645,378,645,407,645,436,645,465,645,494,645,523,645,552,645,581,645,610,645,639,645,668,645,697,645,726,645,755,645,784,645,813,645,842,645,871,645,900,645,929,645,958,645,987,645,1016,645,1045,645,1074,645,1104,645,1133,645,1162,645,1191,645,1220,645,1249,645,1278,645,1307,645,1336,645,1365,645,1394,645,1423,645,1452,645,1481,645,1510,645,1539,645,1568,645,1597,645,1626,645,1655,645,1684,645,1713,645,1742,645,1771,645,-1800,658,-1770,658,-1739,658,-1709,658,-1648,658,-1617,658,-1587,658,-1557,658,-1526,658,-1496,658,-1465,658,-1435,658,-1404,658,-1374,658,-1343,658,-1313,658,-1283,658,-1252,658,-1222,658,-1191,658,-1161,658,-1130,658,-1100,658,-1070,658,-1039,658,-1009,658,-978,658,-948,658,-917,658,-887,658,-857,658,-735,658,-704,658,-643,658,-522,658,-491,658,-461,658,-430,658,-400,658,-217,658,-187,658,-157,658,148,658,178,658,209,658,270,658,300,658,330,658,422,658,452,658,483,658,513,658,543,658,574,658,604,658,635,658,665,658,696,658,726,658,756,658,787,658,817,658,848,658,878,658,909,658,939,658,970,658,1000,658,1030,658,1061,658,1091,658,1122,658,1152,658,1183,658,1213,658,1243,658,1274,658,1304,658,1335,658,1365,658,1396,658,1426,658,1456,658,1487,658,1517,658,1548,658,1578,658,1609,658,1639,658,1670,658,1700,658,1730,658,1761,658,1791,658,-1800,670,-1768,670,-1736,670,-1608,670,-1576,670,-1544,670,-1512,670,-1480,670,-1448,670,-1416,670,-1384,670,-1352,670,-1320,670,-1288,670,-1256,670,-1224,670,-1192,670,-1160,670,-1128,670,-1096,670,-1064,670,-1032,670,-1000,670,-968,670,-936,670,-904,670,-872,670,-840,670,-712,670,-680,670,-648,670,-520,670,-488,670,-456,670,-424,670,-392,670,-360,670,151,670,183,670,215,670,247,670,279,670,311,670,343,670,375,670,407,670,503,670,535,670,567,670,599,670,631,670,663,670,695,670,759,670,791,670,823,670,855,670,887,670,919,670,951,670,983,670,1015,670,1047,670,1079,670,1111,670,1143,670,1175,670,1207,670,1239,670,1271,670,1303,670,1335,670,1367,670,1399,670,1431,670,1463,670,1495,670,1527,670,1559,670,1591,670,1623,670,1655,670,1687,670,1719,670,1751,670,1783,670,-1800,683,-1631,683,-1598,683,-1564,683,-1530,683,-1496,683,-1463,683,-1429,683,-1395,683,-1361,683,-1328,683,-1294,683,-1260,683,-1227,683,-1193,683,-1159,683,-1058,683,-923,683,-889,683,-855,683,-754,683,-721,683,-687,683,-484,683,-451,683,-417,683,-383,683,-349,683,-316,683,190,683,224,683,258,683,291,683,325,683,359,683,460,683,528,683,561,683,595,683,629,683,663,683,696,683,730,683,764,683,797,683,831,683,865,683,899,683,932,683,966,683,1000,683,1034,683,1067,683,1101,683,1135,683,1169,683,1202,683,1236,683,1270,683,1303,683,1337,683,1371,683,1405,683,1438,683,1472,683,1506,683,1540,683,1573,683,1607,683,1641,683,1674,683,1708,683,1742,683,1776,683,-1622,695,-1586,695,-1550,695,-1514,695,-1479,695,-1443,695,-1407,695,-1300,695,-1265,695,-1229,695,-1158,695,-1122,695,-1086,695,-1050,695,-979,695,-943,695,-908,695,-836,695,-765,695,-729,695,-694,695,-479,695,-444,695,-408,695,-372,695,-337,695,-301,695,-265,695,199,695,235,695,270,695,306,695,627,695,699,695,770,695,806,695,841,695,877,695,913,695,948,695,984,695,1020,695,1055,695,1091,695,1127,695,1163,695,1198,695,1234,695,1270,695,1305,695,1341,695,1377,695,1412,695,1448,695,1484,695,1519,695,1555,695,1591,695,1627,695,1662,695,1734,695,1769,695,-1573,708,-1535,708,-1155,708,-1118,708,-1080,708,-1042,708,-928,708,-890,708,-852,708,-814,708,-776,708,-738,708,-700,708,-511,708,-473,708,-435,708,-397,708,-359,708,-321,708,-283,708,247,708,551,708,664,708,702,708,778,708,816,708,854,708,892,708,930,708,968,708,1006,708,1044,708,1081,708,1119,708,1157,708,1195,708,1233,708,1271,708,1309,708,1347,708,1385,708,1423,708,1461,708,1499,708,1536,708,1574,708,-1234,720,-1153,720,-1112,720,-1072,720,-991,720,-870,720,-829,720,-748,720,-546,720,-506,720,-465,720,-425,720,-384,720,-344,720,-303,720,-263,720,546,720,708,720,748,720,789,720,829,720,870,720,910,720,951,720,991,720,1032,720,1072,720,1112,720,1153,720,1193,720,1234,720,1274,720,1436,720,1477,720,-1236,733,-1193,733,-1149,733,-933,733,-889,733,-846,733,-802,733,-542,733,-499,733,-455,733,-412,733,-369,733,-325,733,-282,733,-239,733,542,733,716,733,846,733,889,733,933,733,976,733,1019,733,1106,733,1149,733,1236,733,1279,733,-818,745,-537,745,-490,745,-444,745,-397,745,-350,745,-303,745,-256,745,-210,745,586,745,913,745,960,745,1006,745,1053,745,1100,745,-1191,758,-1140,758,-1089,758,-987,758,-835,758,-581,758,-530,758,-480,758,-429,758,-378,758,-327,758,-277,758,-226,758,587,758,638,758,942,758,993,758,1044,758,1095,758,1399,758,-1189,770,-855,770,-800,770,-689,770,-633,770,-578,770,-522,770,-466,770,-411,770,-355,770,-300,770,-244,770,-189,770,1034,770,-1002,783,-818,783,-757,783,-695,783,-634,783,-572,783,-511,783,-450,783,-388,783,-327,783,-265,783,164,783,1024,783,-925,795,-862,795,-800,795,-737,795,-612,795,-550,795,-487,795,-425,795,-362,795,-300,795,-237,795,950,795,-925,808,-862,808,-737,808,-612,808,-550,808,-487,808,-425,808,-362,808,-300,808,-237,808,-175,808,513,808,575,808,638,808,950,808,-862,820,-737,820,-675,820,-550,820,-487,820,-425,820,-362,820,-300,820,-362,833,-300,833];
+</script>
+<script>
 (function(){
-  var g=document.getElementById('ct'); if(!g) return;
-  var peaks=[[950,180,1],[780,470,.7],[1150,520,.55]];
-  function h(x,y){var s=0;peaks.forEach(function(p){var dx=x-p[0],dy=y-p[1];s+=p[2]*Math.exp(-(dx*dx+dy*dy)/(2*190*190));});return s;}
-  var ns='http://www.w3.org/2000/svg', step=10, W=1200, H=640;
-  for(var lv=.12;lv<1.05;lv+=.07){
-    var d='';
-    for(var y=0;y<H;y+=step){for(var x=0;x<W;x+=step){
-      var a=h(x,y)>lv,b=h(x+step,y)>lv,c=h(x+step,y+step)>lv,e=h(x,y+step)>lv;
-      var idx=(a?8:0)|(b?4:0)|(c?2:0)|(e?1:0); if(idx===0||idx===15) continue;
-      var T=[x+step/2,y],R=[x+step,y+step/2],B=[x+step/2,y+step],L=[x,y+step/2];
-      var segs={1:[L,B],2:[B,R],3:[L,R],4:[T,R],5:[L,T,B,R],6:[T,B],7:[L,T],8:[L,T],9:[T,B],10:[T,R,L,B],11:[T,R],12:[L,R],13:[B,R],14:[L,B]}[idx];
-      for(var i=0;i<segs.length;i+=2) d+='M'+segs[i][0]+' '+segs[i][1]+'L'+segs[i+1][0]+' '+segs[i+1][1];
-    }}
-    var p=document.createElementNS(ns,'path'); p.setAttribute('d',d); g.appendChild(p);
+"use strict";
+var D=Math.PI/180, R2D=180/Math.PI;
+var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+var $=function(id){return document.getElementById(id)};
+
+/* ================= Solar ephemeris (NOAA approximation) ================= */
+function sun(date){
+  var start=Date.UTC(date.getUTCFullYear(),0,1);
+  var doy=Math.floor((date-start)/864e5)+1;
+  var hr=date.getUTCHours()+date.getUTCMinutes()/60+date.getUTCSeconds()/3600;
+  var g=2*Math.PI/365*(doy-1+(hr-12)/24);
+  var eqt=229.18*(0.000075+0.001868*Math.cos(g)-0.032077*Math.sin(g)-0.014615*Math.cos(2*g)-0.040849*Math.sin(2*g));
+  var decl=0.006918-0.399912*Math.cos(g)+0.070257*Math.sin(g)-0.006758*Math.cos(2*g)+0.000907*Math.sin(2*g)-0.002697*Math.cos(3*g)+0.00148*Math.sin(3*g);
+  var lon=-15*(hr-12+eqt/60); lon=((lon+540)%360)-180;
+  return {lat:decl*R2D, lon:lon};
+}
+function vec(lon,lat){var cl=Math.cos(lat*D);return [cl*Math.cos(lon*D),cl*Math.sin(lon*D),Math.sin(lat*D)];}
+function elevAz(lon,lat,s){
+  var S=vec(s.lon,s.lat), l=lon*D, p=lat*D;
+  var U=[Math.cos(p)*Math.cos(l),Math.cos(p)*Math.sin(l),Math.sin(p)];
+  var E=[-Math.sin(l),Math.cos(l),0];
+  var N=[-Math.sin(p)*Math.cos(l),-Math.sin(p)*Math.sin(l),Math.cos(p)];
+  var u=S[0]*U[0]+S[1]*U[1]+S[2]*U[2], e=S[0]*E[0]+S[1]*E[1], n=S[0]*N[0]+S[1]*N[1]+S[2]*N[2];
+  var az=Math.atan2(e,n)*R2D; if(az<0) az+=360;
+  return {el:Math.asin(Math.max(-1,Math.min(1,u)))*R2D, az:az};
+}
+window.__sun={sun:sun,elevAz:elevAz};
+
+function fmtLat(v){return Math.abs(v).toFixed(2)+'°'+(v>=0?'N':'S')}
+function fmtLon(v){return Math.abs(v).toFixed(2)+'°'+(v>=0?'E':'W')}
+
+/* ================= Places & career ================= */
+var P={mumbai:[72.8777,19.0760,'Mumbai'],dubai:[55.2708,25.2048,'Dubai'],riyadh:[46.6753,24.7136,'Riyadh'],noida:[77.3910,28.5355,'Noida'],jammu:[74.8570,32.7266,'Jammu']};
+var LEGS=[
+  {y:'2007',p:'mumbai',org:'Rolta India',city:'Mumbai, India'},
+  {y:'2009',p:'dubai',org:'Gulf Computers',city:'Dubai, UAE'},
+  {y:'2011',p:'mumbai',org:'Genesys International',city:'Mumbai, India'},
+  {y:'2013',p:'riyadh',org:'Atheeb Intergraph',city:'Riyadh, Saudi Arabia'},
+  {y:'2022',p:'noida',org:'Hexagon India / Intergraph SG&I',city:'Noida, India'},
+  {y:'2023',p:'riyadh',org:'Neo Space Group',city:'Riyadh, Saudi Arabia · now'}
+];
+
+/* ================= Globe ================= */
+var cv=$('globe'), ctx=cv.getContext('2d'), W=0, H=0, Rr=0, cx=0, cy=0, dpr=1;
+var n=LAND.length/2, LX=new Float32Array(n), LY=new Float32Array(n), LZ=new Float32Array(n), LLON=new Float32Array(n), LLAT=new Float32Array(n);
+for(var i=0;i<n;i++){var lo=LAND[2*i]/10, la=LAND[2*i+1]/10, v=vec(lo,la);LX[i]=v[0];LY[i]=v[1];LZ[i]=v[2];LLON[i]=lo;LLAT[i]=la;}
+LAND=null;
+$('hPts').textContent=n.toLocaleString('en'); $('fPts').textContent=n.toLocaleString('en');
+
+var view={lon:60,lat:18}, vel={lon:0,lat:0}, dragging=false, auto=!reduce, fly=null, lastInteract=0;
+var activeLeg=-1, legT=1, showSat=true, showTerm=true, mouse=null, s=sun(new Date()), sunV=vec(s.lon,s.lat);
+
+function resize(){
+  var r=cv.getBoundingClientRect(); dpr=Math.min(window.devicePixelRatio||1,2);
+  W=r.width; H=r.height; cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0); Rr=Math.min(W,H)*0.40; cx=W/2; cy=H/2;
+}
+/* rotation: world vector -> view (x right, y up, z toward viewer) */
+var m=[1,0,0,0,1,0,0,0,1];
+function setRot(){
+  var l=view.lon*D, p=view.lat*D, cl=Math.cos(l), sl=Math.sin(l), cp=Math.cos(p), sp=Math.sin(p);
+  // x' = -sin l * X + cos l * Y ; y' = -sp cl X - sp sl Y + cp Z ; z' = cp cl X + cp sl Y + sp Z
+  m=[-sl,cl,0, -sp*cl,-sp*sl,cp, cp*cl,cp*sl,sp];
+}
+function proj(X,Y,Z,out){
+  out[0]=m[0]*X+m[1]*Y+m[2]*Z; out[1]=m[3]*X+m[4]*Y+m[5]*Z; out[2]=m[6]*X+m[7]*Y+m[8]*Z; return out;
+}
+function invert(px,py){
+  var x=(px-cx)/Rr, y=-(py-cy)/Rr, r2=x*x+y*y; if(r2>1) return null;
+  var z=Math.sqrt(1-r2);
+  // inverse rotation = transpose
+  var X=m[0]*x+m[3]*y+m[6]*z, Y=m[1]*x+m[4]*y+m[7]*z, Z=m[2]*x+m[5]*y+m[8]*z;
+  return [Math.atan2(Y,X)*R2D, Math.asin(Z)*R2D];
+}
+function slerp(a,b,t){
+  var d=Math.acos(Math.max(-1,Math.min(1,a[0]*b[0]+a[1]*b[1]+a[2]*b[2])));
+  if(d<1e-6) return a.slice();
+  var s1=Math.sin((1-t)*d)/Math.sin(d), s2=Math.sin(t*d)/Math.sin(d);
+  return [a[0]*s1+b[0]*s2,a[1]*s1+b[1]*s2,a[2]*s1+b[2]*s2];
+}
+var tmp=[0,0,0];
+var BUCK=10, bx=[], by=[]; for(var b=0;b<BUCK;b++){bx.push([]);by.push([]);}
+var sat={u:0,raan:40,trail:[]};
+
+function draw(t){
+  ctx.clearRect(0,0,W,H);
+  // atmosphere glow
+  var gl=ctx.createRadialGradient(cx,cy,Rr*0.9,cx,cy,Rr*1.25);
+  gl.addColorStop(0,'rgba(95,224,183,0.16)'); gl.addColorStop(1,'rgba(95,224,183,0)');
+  ctx.fillStyle=gl; ctx.beginPath(); ctx.arc(cx,cy,Rr*1.25,0,7); ctx.fill();
+  // ocean
+  var oc=ctx.createRadialGradient(cx-Rr*.35,cy-Rr*.35,Rr*.1,cx,cy,Rr);
+  oc.addColorStop(0,'#0f2a22'); oc.addColorStop(1,'#061210');
+  ctx.fillStyle=oc; ctx.beginPath(); ctx.arc(cx,cy,Rr,0,7); ctx.fill();
+  ctx.strokeStyle='rgba(95,224,183,0.35)'; ctx.lineWidth=1; ctx.stroke();
+
+  // graticule
+  ctx.strokeStyle='rgba(95,224,183,0.09)'; ctx.lineWidth=0.8; ctx.beginPath();
+  var lo,la,v,pen;
+  for(lo=-180;lo<180;lo+=15){pen=false;for(la=-90;la<=90;la+=3){v=vec(lo,la);proj(v[0],v[1],v[2],tmp);
+    if(tmp[2]>0){var X1=cx+tmp[0]*Rr,Y1=cy-tmp[1]*Rr; if(pen) ctx.lineTo(X1,Y1); else ctx.moveTo(X1,Y1); pen=true;} else pen=false;}}
+  for(la=-75;la<=75;la+=15){pen=false;for(lo=-180;lo<=180;lo+=3){v=vec(lo,la);proj(v[0],v[1],v[2],tmp);
+    if(tmp[2]>0){var X2=cx+tmp[0]*Rr,Y2=cy-tmp[1]*Rr; if(pen) ctx.lineTo(X2,Y2); else ctx.moveTo(X2,Y2); pen=true;} else pen=false;}}
+  ctx.stroke();
+
+  // land dots, bucketed by illumination * limb
+  for(b=0;b<BUCK;b++){bx[b].length=0;by[b].length=0;}
+  var sx=sunV[0], sy=sunV[1], sz=sunV[2];
+  for(var i=0;i<n;i++){
+    var X=LX[i],Y=LY[i],Z=LZ[i];
+    var z=m[6]*X+m[7]*Y+m[8]*Z; if(z<=0.02) continue;
+    var x=m[0]*X+m[1]*Y+m[2]*Z, y=m[3]*X+m[4]*Y+m[5]*Z;
+    var d=X*sx+Y*sy+Z*sz, day=(d+0.08)/0.16; day=day<0?0:day>1?1:day;
+    var lv=(0.28+0.72*day)*(0.35+0.65*z);
+    var k=Math.min(BUCK-1,Math.floor(lv*BUCK));
+    bx[k].push(cx+x*Rr); by[k].push(cy-y*Rr);
   }
+  var ds=Math.max(1.6,Rr/150);
+  for(b=0;b<BUCK;b++){
+    var a=(b+0.5)/BUCK; if(!bx[b].length) continue;
+    // night = cool teal, day = warm mint
+    ctx.fillStyle='rgba('+Math.round(60+150*a)+','+Math.round(120+110*a)+','+Math.round(110+70*a)+','+(0.35+0.65*a).toFixed(2)+')';
+    ctx.beginPath(); var X3=bx[b],Y3=by[b];
+    for(var j=0;j<X3.length;j++) ctx.rect(X3[j]-ds/2,Y3[j]-ds/2,ds,ds);
+    ctx.fill();
+  }
+
+  // terminator (great circle 90° from subsolar point)
+  if(showTerm){
+    var ax=sunV, ref=Math.abs(ax[2])<0.9?[0,0,1]:[1,0,0];
+    var u1=[ax[1]*ref[2]-ax[2]*ref[1],ax[2]*ref[0]-ax[0]*ref[2],ax[0]*ref[1]-ax[1]*ref[0]], ul=Math.hypot(u1[0],u1[1],u1[2]); u1=[u1[0]/ul,u1[1]/ul,u1[2]/ul];
+    var u2=[ax[1]*u1[2]-ax[2]*u1[1],ax[2]*u1[0]-ax[0]*u1[2],ax[0]*u1[1]-ax[1]*u1[0]];
+    ctx.strokeStyle='rgba(255,181,71,0.55)'; ctx.setLineDash([3,4]); ctx.lineWidth=1; ctx.beginPath(); pen=false;
+    for(var q=0;q<=360;q+=2){var c=Math.cos(q*D),sn=Math.sin(q*D);proj(u1[0]*c+u2[0]*sn,u1[1]*c+u2[1]*sn,u1[2]*c+u2[2]*sn,tmp);
+      if(tmp[2]>0){var X4=cx+tmp[0]*Rr,Y4=cy-tmp[1]*Rr; if(pen) ctx.lineTo(X4,Y4); else ctx.moveTo(X4,Y4); pen=true;} else pen=false;}
+    ctx.stroke(); ctx.setLineDash([]);
+    proj(sunV[0],sunV[1],sunV[2],tmp);
+    if(tmp[2]>0){var sxp=cx+tmp[0]*Rr, syp=cy-tmp[1]*Rr;
+      ctx.fillStyle='rgba(255,181,71,0.95)'; ctx.beginPath(); ctx.arc(sxp,syp,3.5,0,7); ctx.fill();
+      ctx.strokeStyle='rgba(255,181,71,0.5)'; ctx.beginPath(); ctx.arc(sxp,syp,8+2*Math.sin(t/400),0,7); ctx.stroke();}
+  }
+
+  // career arcs
+  for(var L=1;L<LEGS.length;L++){
+    var A=P[LEGS[L-1].p], B=P[LEGS[L].p]; if(A===B) continue;
+    var va=vec(A[0],A[1]), vb=vec(B[0],B[1]);
+    var ang=Math.acos(va[0]*vb[0]+va[1]*vb[1]+va[2]*vb[2]);
+    var lit=L<activeLeg?1:(L===activeLeg?legT:0);
+    var steps=48;
+    // base faint full arc
+    ctx.lineWidth=1.2; ctx.strokeStyle='rgba(255,181,71,0.18)'; arcPath(va,vb,ang,0,1,steps); ctx.stroke();
+    if(lit>0){ctx.lineWidth=2; ctx.strokeStyle=L===activeLeg&&legT<1?'#ffb547':'rgba(255,181,71,0.75)'; arcPath(va,vb,ang,0,lit,Math.ceil(steps*lit)+1); ctx.stroke();
+      if(L===activeLeg&&legT<1){var pp=liftPt(va,vb,ang,lit);proj(pp[0],pp[1],pp[2],tmp); if(tmp[2]>0||tmp[0]*tmp[0]+tmp[1]*tmp[1]>1){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(cx+tmp[0]*Rr,cy-tmp[1]*Rr,3,0,7);ctx.fill();}}}
+  }
+  // places
+  ctx.font='500 10.5px "IBM Plex Mono",monospace';
+  var cur=activeLeg>=0?LEGS[activeLeg].p:null;
+  for(var key in P){
+    var pl=P[key]; v=vec(pl[0],pl[1]); proj(v[0],v[1],v[2],tmp); if(tmp[2]<=0.05) continue;
+    var px=cx+tmp[0]*Rr, py=cy-tmp[1]*Rr, on=key===cur, proj_=key==='jammu';
+    var pulse=(t/1400+(key.length*0.17))%1;
+    ctx.strokeStyle=on?'rgba(255,181,71,'+(1-pulse)+')':'rgba(95,224,183,'+(0.7*(1-pulse))+')';
+    ctx.lineWidth=1.2; ctx.beginPath(); ctx.arc(px,py,4+pulse*14,0,7); ctx.stroke();
+    ctx.fillStyle=on?'#ffb547':(proj_?'#6aa8ff':'#5fe0b7');
+    if(proj_){ctx.fillRect(px-3,py-3,6,6);} else {ctx.beginPath();ctx.arc(px,py,3.6,0,7);ctx.fill();}
+    var lx=px+9, ly=py-7, label=pl[2].toUpperCase()+(proj_?' · PROJECT':'');
+    if(key==='mumbai') ly=py+15; if(key==='noida'){ly=py+4;} if(key==='jammu'){lx=px-ctx.measureText(label).width/2;ly=py-11;} if(key==='riyadh'){lx=px-ctx.measureText(label).width-10;}
+    ctx.fillStyle='rgba(7,16,13,0.75)'; var tw=ctx.measureText(label).width; ctx.fillRect(lx-3,ly-10,tw+6,14);
+    ctx.fillStyle=on?'#ffb547':'#e4ece7'; ctx.fillText(label,lx,ly);
+  }
+
+  // imaging satellite: sun-synchronous-like polar orbit with ground track and swath
+  if(showSat){
+    var inc=98*D, rN=sat.raan*D, uu=sat.u, rad=1.13;
+    var ox=Math.cos(uu), oy=Math.sin(uu)*Math.cos(inc), oz=Math.sin(uu)*Math.sin(inc);
+    var SX=ox*Math.cos(rN)-oy*Math.sin(rN), SY=ox*Math.sin(rN)+oy*Math.cos(rN), SZ=oz;
+    sat.trail.push([SX,SY,SZ]); if(sat.trail.length>140) sat.trail.shift();
+    // ground track
+    ctx.lineWidth=1; pen=false; ctx.beginPath();
+    for(var tr=0;tr<sat.trail.length;tr++){var g0=sat.trail[tr];proj(g0[0],g0[1],g0[2],tmp);
+      if(tmp[2]>0){var X5=cx+tmp[0]*Rr,Y5=cy-tmp[1]*Rr; if(pen) ctx.lineTo(X5,Y5); else ctx.moveTo(X5,Y5); pen=true;} else pen=false;}
+    ctx.strokeStyle='rgba(106,168,255,0.45)'; ctx.stroke();
+    proj(SX,SY,SZ,tmp); var gz=tmp[2], gx=cx+tmp[0]*Rr, gy=cy-tmp[1]*Rr;
+    proj(SX*rad,SY*rad,SZ*rad,tmp); var vis=tmp[2]>0||(tmp[0]*tmp[0]+tmp[1]*tmp[1])>1;
+    if(vis){var qx=cx+tmp[0]*Rr, qy=cy-tmp[1]*Rr;
+      if(gz>0){ctx.fillStyle='rgba(106,168,255,0.12)';ctx.strokeStyle='rgba(106,168,255,0.5)';ctx.beginPath();ctx.moveTo(qx,qy);ctx.lineTo(gx-9,gy);ctx.lineTo(gx+9,gy);ctx.closePath();ctx.fill();ctx.stroke();}
+      ctx.save();ctx.translate(qx,qy);ctx.rotate(Math.PI/4);ctx.fillStyle='#ffb547';ctx.fillRect(-3.5,-3.5,7,7);ctx.restore();
+      ctx.strokeStyle='#ffb547';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(qx-11,qy);ctx.lineTo(qx-5,qy);ctx.moveTo(qx+5,qy);ctx.lineTo(qx+11,qy);ctx.stroke();}
+  }
+}
+function liftPt(va,vb,ang,t){var p=slerp(va,vb,t), h=1+Math.min(0.22,ang*0.35)*Math.sin(Math.PI*t);return [p[0]*h,p[1]*h,p[2]*h];}
+function arcPath(va,vb,ang,t0,t1,steps){
+  ctx.beginPath(); var pen=false;
+  for(var k=0;k<=steps;k++){var t=t0+(t1-t0)*k/steps, p=liftPt(va,vb,ang,t); proj(p[0],p[1],p[2],tmp);
+    var ok=tmp[2]>0||(tmp[0]*tmp[0]+tmp[1]*tmp[1])>1;
+    if(ok){var X=cx+tmp[0]*Rr,Y=cy-tmp[1]*Rr; if(pen) ctx.lineTo(X,Y); else ctx.moveTo(X,Y); pen=true;} else pen=false;}
+}
+
+/* HUD */
+function updHud(){
+  $('hCenter').textContent=fmtLat(view.lat)+' '+fmtLon(((view.lon+540)%360)-180);
+  if(mouse){var ll=invert(mouse[0],mouse[1]);
+    if(ll){$('hCur').textContent=fmtLat(ll[1])+' '+fmtLon(ll[0]); var e=elevAz(ll[0],ll[1],s); $('hCurSun').textContent=e.el.toFixed(1)+'° '+(e.el>0?'day':'night');}
+    else {$('hCur').textContent='off-globe'; $('hCurSun').textContent='—';}}
+}
+function updSun(){
+  var now=new Date(); s=sun(now); sunV=vec(s.lon,s.lat);
+  var hh=('0'+now.getUTCHours()).slice(-2)+':'+('0'+now.getUTCMinutes()).slice(-2)+':'+('0'+now.getUTCSeconds()).slice(-2)+' UTC';
+  $('utc').textContent=hh; $('hUtc').textContent=hh;
+  $('hSub').textContent=fmtLat(s.lat)+' '+fmtLon(s.lon);
+  var r=elevAz(P.riyadh[0],P.riyadh[1],s), txt;
+  if(r.el>0.5){var sh=10/Math.tan(r.el*D);
+    txt='Riyadh right now: sun at <b>'+r.el.toFixed(1)+'°</b> elevation, azimuth <b>'+r.az.toFixed(0)+'°</b>. A 10 m mast casts a <b>'+sh.toFixed(1)+' m</b> shadow. That relationship, run in reverse, is how <a href="#shadowCard">Shadow Height Batch</a> measures buildings.';}
+  else txt='Riyadh right now: the sun is <b>'+Math.abs(r.el).toFixed(1)+'°</b> below the horizon, so nothing casts a shadow. In daylight, <a href="#shadowCard">Shadow Height Batch</a> turns shadow length and sun angle into building heights.';
+  $('sunline').innerHTML=txt;
+}
+
+/* Career tour */
+var legBox=$('legs');
+LEGS.forEach(function(L,i){var bt=document.createElement('button');bt.className='leg';bt.type='button';
+  bt.innerHTML='<i></i><b>'+L.y+'</b>'+P[L.p][2];bt.setAttribute('aria-label',L.y+': '+L.org+', '+L.city);
+  bt.addEventListener('click',function(){stopTour();goLeg(i,true);});legBox.appendChild(bt);});
+function goLeg(i,user){
+  activeLeg=i; legT=0; var pl=P[LEGS[i].p];
+  flyTo(pl[0]-8,pl[1]-6,user?1100:1500);
+  [].forEach.call(legBox.children,function(c,k){c.classList.toggle('on',k===i)});
+  $('caption').innerHTML='<b>'+LEGS[i].y+(i===LEGS.length-1?' → present':'')+'</b> · '+LEGS[i].org.replace('&','&amp;')+' · '+LEGS[i].city;
+}
+var tourTimer=null;
+function tour(i){ if(i>=LEGS.length){tourTimer=null;return;} goLeg(i,false); tourTimer=setTimeout(function(){tour(i+1)},i===0?2200:2400); }
+function stopTour(){if(tourTimer){clearTimeout(tourTimer);tourTimer=null;}}
+
+function flyTo(lon,lat,ms){
+  var dl=((lon-view.lon+540)%360)-180;
+  fly={l0:view.lon,p0:view.lat,dl:dl,dp:lat-view.lat,t0:performance.now(),ms:reduce?1:ms};
+  auto=false; vel.lon=vel.lat=0;
+}
+
+/* Interaction */
+var last=null;
+cv.addEventListener('pointerdown',function(e){dragging=true;last=[e.clientX,e.clientY,performance.now()];cv.setPointerCapture(e.pointerId);cv.classList.add('drag');fly=null;auto=false;stopTour();});
+cv.addEventListener('pointermove',function(e){
+  var r=cv.getBoundingClientRect(); mouse=[e.clientX-r.left,e.clientY-r.top];
+  if(!dragging) return;
+  var k=90/Rr, dx=e.clientX-last[0], dy=e.clientY-last[1];
+  view.lon-=dx*k; view.lat=Math.max(-80,Math.min(80,view.lat+dy*k));
+  var dt=Math.max(16,performance.now()-last[2]); vel.lon=-dx*k*16/dt; vel.lat=dy*k*16/dt;
+  last=[e.clientX,e.clientY,performance.now()]; lastInteract=performance.now();
+});
+function endDrag(){if(!dragging)return;dragging=false;cv.classList.remove('drag');lastInteract=performance.now();}
+cv.addEventListener('pointerup',endDrag); cv.addEventListener('pointercancel',endDrag);
+cv.addEventListener('pointerleave',function(){mouse=null;$('hCur').textContent='drag · hover';$('hCurSun').textContent='—';});
+
+var lastT=performance.now(), visible=true;
+new IntersectionObserver(function(es){visible=es[0].isIntersecting}).observe(cv);
+function frame(t){
+  var dt=Math.min(50,t-lastT); lastT=t;
+  if(visible){
+    if(fly){var k=Math.min(1,(t-fly.t0)/fly.ms), e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+      view.lon=fly.l0+fly.dl*e; view.lat=fly.p0+fly.dp*e; if(k>=1) fly=null;}
+    else if(!dragging){
+      view.lon+=vel.lon; view.lat=Math.max(-80,Math.min(80,view.lat+vel.lat)); vel.lon*=0.94; vel.lat*=0.94;
+      if(!auto&&!tourTimer&&!reduce&&t-lastInteract>9000&&Math.abs(vel.lon)<0.01) auto=true;
+      if(auto) view.lon+=dt*0.004;
+    }
+    if(activeLeg>=0&&legT<1) legT=Math.min(1,legT+dt/(reduce?1:1300));
+    if(!reduce){sat.u+=dt*0.00042; sat.raan-=dt*0.0006;}
+    setRot(); draw(t); updHud();
+  }
+  requestAnimationFrame(frame);
+}
+resize(); setRot(); updSun(); setInterval(updSun,1000);
+window.addEventListener('resize',resize);
+if(reduce){for(var w=0;w<140;w++){sat.u+=0.012;} goLeg(LEGS.length-1,true);} else setTimeout(function(){tour(0)},700);
+requestAnimationFrame(frame);
+window.__globe={view:view,flyTo:flyTo,goLeg:goLeg,P:P};
+
+/* fly buttons */
+document.addEventListener('click',function(e){
+  var f=e.target.closest('[data-fly]'), g=e.target.closest('[data-leg]');
+  if(f){var p=P[f.getAttribute('data-fly')];stopTour();activeLeg=-1;[].forEach.call(legBox.children,function(c){c.classList.remove('on')});
+    $('caption').innerHTML='<b>'+p[2]+'</b> · Jammu Smart City geospatial portal';flyTo(p[0]-6,p[1]-8,1100);scrollTo({top:0,behavior:reduce?'auto':'smooth'});}
+  if(g){stopTour();goLeg(+g.getAttribute('data-leg'),true);scrollTo({top:0,behavior:reduce?'auto':'smooth'});}
+});
+
+/* ================= Swipe comparator ================= */
+(function(){var sw=$('swipe'), top=sw.querySelector('.top'), h=sw.querySelector('.handle'), inp=sw.querySelector('input');
+  function set(v){top.style.clipPath='inset(0 '+(100-v)+'% 0 0)';h.style.left=v+'%';}
+  inp.addEventListener('input',function(){set(+inp.value)}); set(50);
+  if(!reduce){var io=new IntersectionObserver(function(es){if(es[0].isIntersecting){io.disconnect();var t0=performance.now();
+    (function an(t){var k=Math.min(1,(t-t0)/1800);var v=50+35*Math.sin(k*Math.PI*2)*(1-k);set(v);inp.value=v;if(k<1)requestAnimationFrame(an);})(t0);}},{threshold:.6});io.observe(sw);}
 })();
-// Theme toggle
-(function(){
-  var r=document.documentElement,btn=document.getElementById('themeBtn');
-  try{var s=localStorage.getItem('theme'); if(s) r.setAttribute('data-theme',s);}catch(e){}
-  btn.addEventListener('click',function(){
-    var cur=r.getAttribute('data-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
-    var n=cur==='dark'?'light':'dark'; r.setAttribute('data-theme',n);
-    try{localStorage.setItem('theme',n);}catch(e){}
-  });
-  document.getElementById('yr').textContent=new Date().getFullYear();
+
+/* ================= Layers panel / scroll spy / reveal ================= */
+var secs=['projects','products','code','books','skills','experience','certs','contact'].map(function(id){return document.getElementById(id)});
+var lnks=document.querySelectorAll('.layers a, .bar nav a');
+function spy(){
+  var y=scrollY+innerHeight*0.35, cur=null;
+  secs.forEach(function(s){if(s.getBoundingClientRect().top+scrollY<=y) cur=s.id;});
+  lnks.forEach(function(a){var h=a.getAttribute('href').slice(1);a.classList.toggle('on',h===cur||(cur==='certs'&&h==='experience'&&a.parentNode.tagName==='NAV'));});
+  var max=document.documentElement.scrollHeight-innerHeight, pc=Math.round(Math.max(0,Math.min(1,scrollY/max))*100);
+  $('pct').textContent=pc+'%'; $('prog').style.width=pc+'%';
+}
+addEventListener('scroll',spy,{passive:true}); spy();
+if(!reduce&&'IntersectionObserver' in window){
+  var ro=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');ro.unobserve(e.target);}})},{rootMargin:'0px 0px -8% 0px'});
+  document.querySelectorAll('.rv').forEach(function(el){ro.observe(el)});
+} else document.querySelectorAll('.rv').forEach(function(el){el.classList.add('in')});
+
+/* ================= Command palette ================= */
+function toast(msg){var t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(function(){t.classList.remove('show')},1800);}
+function go(id){closePal();var el=$(id);if(el) el.scrollIntoView({behavior:reduce?'auto':'smooth'});}
+function copyMail(){var m='cartosat.kashif@gmail.com';
+  (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(m):Promise.reject()).then(function(){toast('Copied '+m)},function(){toast(m)});}
+$('copyMail').addEventListener('click',copyMail);
+function flyCmd(k){return function(){closePal();stopTour();var idx=-1;for(var i=LEGS.length-1;i>=0;i--) if(LEGS[i].p===k){idx=i;break;}
+  scrollTo({top:0,behavior:reduce?'auto':'smooth'}); if(idx>=0) goLeg(idx,true); else {var p=P[k];flyTo(p[0]-6,p[1]-8,1100);}}}
+var CMDS=[
+  ['Selected work','go',function(){go('projects')}],['Products','go',function(){go('products')}],['Open-source tools','go',function(){go('code')}],
+  ['Books','go',function(){go('books')}],['Capabilities','go',function(){go('skills')}],['Career track','go',function(){go('experience')}],
+  ['Certifications','go',function(){go('certs')}],['Contact','go',function(){go('contact')}],
+  ['fly riyadh','globe',flyCmd('riyadh')],['fly dubai','globe',flyCmd('dubai')],['fly mumbai','globe',flyCmd('mumbai')],['fly noida','globe',flyCmd('noida')],['fly jammu','globe',flyCmd('jammu')],
+  ['play career tour','globe',function(){closePal();scrollTo({top:0,behavior:reduce?'auto':'smooth'});stopTour();tour(0);}],
+  ['toggle satellite','globe',function(){closePal();showSat=!showSat;sat.trail=[];toast('Satellite '+(showSat?'on':'off'))}],
+  ['toggle day/night terminator','globe',function(){closePal();showTerm=!showTerm;toast('Terminator '+(showTerm?'on':'off'))}],
+  ['email Kashif','contact',function(){closePal();location.href='mailto:cartosat.kashif@gmail.com'}],
+  ['copy email','contact',function(){closePal();copyMail()}],
+  ['open GitHub','contact',function(){closePal();open('https://github.com/kashifrazi338','_blank','noopener')}],
+  ['request product demo','contact',function(){closePal();location.href='mailto:cartosat.kashif@gmail.com?subject=Product%20demo%20request'}]
+];
+var pal=$('pal'), pin=$('palIn'), plist=$('palList'), sel=0, shown=[], prevFocus=null;
+function render(){
+  var q=pin.value.trim().toLowerCase();
+  shown=CMDS.filter(function(c){if(!q) return true; var h=(c[0]+' '+c[1]).toLowerCase(), i=0;
+    if(h.indexOf(q)>=0) return true; for(var k=0;k<h.length&&i<q.length;k++) if(h[k]===q[i]) i++; return i===q.length;});
+  sel=Math.min(sel,Math.max(0,shown.length-1));
+  plist.innerHTML=shown.length?shown.map(function(c,i){return '<li role="option" data-i="'+i+'" class="'+(i===sel?'on':'')+'" aria-selected="'+(i===sel)+'"><b>'+c[0]+'</b><span>'+c[1]+'</span></li>'}).join(''):'<li><b>No match</b><span>try “fly”</span></li>';
+}
+function openPal(){prevFocus=document.activeElement;pal.classList.add('open');pin.value='';sel=0;render();pin.focus();}
+function closePal(){pal.classList.remove('open');if(prevFocus&&prevFocus.focus) prevFocus.focus();}
+$('palBtn').addEventListener('click',openPal);
+pin.addEventListener('input',function(){sel=0;render()});
+plist.addEventListener('click',function(e){var li=e.target.closest('li[data-i]');if(li) shown[+li.dataset.i][2]();});
+pal.addEventListener('click',function(e){if(e.target===pal) closePal();});
+document.addEventListener('keydown',function(e){
+  var typing=/INPUT|TEXTAREA/.test(document.activeElement.tagName)&&document.activeElement!==pin;
+  if(!pal.classList.contains('open')){
+    if(((e.key==='k'||e.key==='K')&&(e.ctrlKey||e.metaKey))||(e.key==='/'&&!typing)){e.preventDefault();openPal();}
+    return;}
+  if(e.key==='Escape'){closePal();}
+  else if(e.key==='ArrowDown'){e.preventDefault();sel=Math.min(shown.length-1,sel+1);render();}
+  else if(e.key==='ArrowUp'){e.preventDefault();sel=Math.max(0,sel-1);render();}
+  else if(e.key==='Enter'){e.preventDefault();if(shown[sel]) shown[sel][2]();}
+  else if(e.key==='Tab'){e.preventDefault();}
+});
+
+$('yr').textContent=new Date().getFullYear();
+try{console.log('%c KASHIF RAZI // GEO ','background:#5fe0b7;color:#07100d;font:600 12px monospace;padding:4px','\nOrthographic globe, NOAA solar ephemeris and orbit drawn on <canvas> in vanilla JS.\nPress "/" for the command palette.');}catch(e){}
 })();
 </script>
 </body>
