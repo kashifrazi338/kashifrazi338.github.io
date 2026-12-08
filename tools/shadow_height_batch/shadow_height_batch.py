@@ -87,7 +87,7 @@ import shapefile
 from PIL import Image, ImageDraw, ImageFont
 
 APP = "Shadow Height Batch"
-VERSION = "3.11.1"
+VERSION = "3.12"
 D2R, R2D = math.pi / 180.0, 180.0 / math.pi
 FT = 3.28084
 # automatic modes: minaret / mast shadows are 1.4-2.5 m wide; gaps between buildings and kerb lines are thinner
@@ -553,6 +553,23 @@ def run_batch(opt, log=print, progress=lambda f: None):
         p["meta"] = meta.summary_at(p["lat"], p["lon"]) if meta and p["inside"] else None
         sh_p = p["meta"][1] if p["meta"] and p["meta"][1] is not None else shaz
         p["streak"] = find_streak(img, p["col"], p["row"], sh_p, opt["search_m"], opt["max_shadow_m"]) if p["inside"] else None
+    opt["_calib"] = known_object_calibration(
+        img, opt, lambda la_, lo_: ((meta.summary_at(la_, lo_) or (0, None))[1] if meta else None) or shaz, log)
+    if opt["_calib"]:                     # the points are the objects: measure each shadow from its foot, in the calibrated direction
+        cal_ = opt["_calib"]; n_cl = 0
+        for p in pts:
+            if not p["inside"]:
+                continue
+            az_l = _local_az(cal_, p["lat"], p["lon"])
+            m = measure_anchored(img, p["col"], p["row"], az_l, opt["max_shadow_m"], spread=12)
+            if m and m["score"] >= 15 and m["side"] <= 0.45:
+                L_ = m["length_m"] / img.pm
+                p["streak"] = dict(length_m=m["length_m"], az=m["az"], start=(p["col"], p["row"]), width_m=1.5, start_dist_m=0.0, anchored=True,
+                                   end=(p["col"] + L_ * math.sin(m["az"] * D2R), p["row"] - L_ * math.cos(m["az"] * D2R)))
+                n_cl += 1
+            elif p["streak"] is not None:
+                p["streak"]["start_dist_m"] = max(p["streak"].get("start_dist_m", 0.0), 0.61 * opt["search_m"])  # -> 'check'
+        log(f"  {n_cl} of {sum(1 for p in pts if p['inside'])} points: clean shadow from the object's foot in the calibrated direction")
     if meta:
         from collections import Counter
         for src_, n_ in Counter(p["meta"][2] for p in pts if p.get("meta")).most_common():
@@ -612,7 +629,7 @@ def run_batch(opt, log=print, progress=lambda f: None):
         med = float(np.median(hs))
         for r, p in rows:
             h = r.get("height_m")
-            if h is not None and (h > 2 * med or h > 60) and r["status"] == "ok":
+            if h is not None and (h > 2 * med or h > 60) and r["status"] == "ok" and not (p["streak"] or {}).get("anchored"):
                 r["status"] = "check: unusually long shadow - verify on review sheet"
             elif h is not None and p["streak"]["start_dist_m"] > 0.6 * opt["search_m"] and r["status"] == "ok":
                 r["status"] = "check: shadow starts far from the point - verify on review sheet"
@@ -1515,6 +1532,222 @@ def use_metadata(o, path, log=print, view_correction=True):
     return o
 
 
+# ======================================================================= sun calibration from objects of known height
+# Objects whose height is known (nDSM = DSM - DTM features, or points with a known height) are found in the image, their
+# own shadow is measured from their foot, and each gives the sun of its place: tan(sun) = height / shadow. Only clean
+# shadows count (a narrow dark band with lit ground on both sides - not a building's shadow or a street). Every other object
+# then gets the median sun of the 4 nearest calibration objects with the same shadow direction (same acquisition), so a
+# mosaic of strips is handled without knowing where the seamlines are. Each calibration object is also predicted from the
+# others (leave-one-out): that is the accuracy to expect for the other objects.
+def measure_anchored(img, c, r, az0, s_max, spread=15, base_tol=3.0, gap=1.5, half_w=0.75, side=2.5):
+    """Shadow of the object standing at pixel (c, r): the dark band that starts within base_tol m of it, along az0 +- spread.
+    Returns dict(length_m, az, score, side, fill) or None. side = darkness beside the band (high = a wall / street shadow)."""
+    pm = img.pm
+    half = int((s_max + side + 6) / pm) + 2
+    a, c0, r0 = img.read(c, r, half)
+    if a is None:
+        return None
+    L = a[:3].mean(0).astype(np.float32) if a.shape[0] >= 3 else a[0].astype(np.float32)
+    bg = cv2.GaussianBlur(L, (0, 0), 6.0 / pm)
+    dark = (L < 0.72 * bg).astype(np.float32)
+    cx, cy = c - c0, r - r0
+    ds = np.arange(0, s_max, 0.25) / pm
+    offs = np.arange(-half_w, half_w + 1e-6, 0.25) / pm
+    nb, g = int(base_tol / 0.25), int(gap / 0.25)
+    best = None
+    for az in np.arange(az0 - spread, az0 + spread + 0.1, 1.0):
+        ux, uy = math.sin(az * D2R), -math.cos(az * D2R)
+        vx, vy = -uy, ux
+
+        def band(o_):
+            X = (cx + ds[None, :] * ux + o_[:, None] * vx).astype(np.float32)
+            Y = (cy + ds[None, :] * uy + o_[:, None] * vy).astype(np.float32)
+            return cv2.remap(dark, X, Y, cv2.INTER_LINEAR, borderValue=0).mean(0)
+        f = band(offs)
+        fs = np.maximum(band(offs + side / pm), band(offs - side / pm))
+        on = f >= 0.5
+        if not on[:nb + 1].any():
+            continue
+        last, miss = None, 0
+        for i in range(int(np.argmax(on[:nb + 1])), len(on)):
+            if on[i]:
+                last, miss = i, 0
+            else:
+                miss += 1
+                if miss > g:
+                    break
+        if last is None:
+            continue
+        sc = float(np.sum((f - fs)[:last + 1]))
+        if best is None or sc > best[0]:
+            best = (sc, last * 0.25, float(az), float(np.mean(fs[:last + 1])), float(np.mean(f[:last + 1])))
+    if not best or best[1] < 2:
+        return None
+    return dict(length_m=best[1], az=best[2] % 360, score=best[0], side=best[3], fill=best[4])
+
+
+def known_objects(opt, img, log=print, min_h=12.0, max_foot=150.0):
+    """Objects of known height inside the image: nDSM features (points / polygons) and points with a known height."""
+    objs = []
+    src = opt.get("ndsm")
+    if src and is_ndsm_vector(src):
+        arr, col = read_ndsm_vector(src, log=lambda *a: None)
+        for i, (la, lo, h, foot) in enumerate(arr):
+            objs.append(dict(name=f"nDSM-{i + 1}", lat=float(la), lon=float(lo), h=float(h), foot=float(foot), src="nDSM"))
+    if opt.get("points") and opt.get("use_known", True):
+        try:
+            for p in read_points(opt["points"]):
+                if p.get("known_height"):
+                    objs.append(dict(name=p["name"], lat=p["lat"], lon=p["lon"], h=float(p["known_height"]), foot=0.0, src="points"))
+        except Exception:
+            pass
+    out = []
+    for o in objs:
+        if o["h"] < min_h or o["foot"] > max_foot:
+            continue                                   # buildings: their shadow is not a thin band from one foot point
+        try:
+            c, r = img.to_pixel(o["lat"], o["lon"])
+        except Exception:
+            continue
+        if 0 <= c < img.ds.width and 0 <= r < img.ds.height:
+            o["col"], o["row"] = c, r
+            out.append(o)
+    return out
+
+
+def known_object_calibration(img, opt, shaz_at, log=print, progress=lambda f: None, stop=lambda: False):
+    """Measure the shadows of the known-height objects in the image -> local sun table (or None)."""
+    if not opt.get("calibrate_known", True):
+        return None
+    objs = known_objects(opt, img, log)
+    if len(objs) < 3:
+        if opt.get("ndsm") and is_ndsm_vector(opt["ndsm"]):
+            log(f"Sun calibration: only {len(objs)} slender objects of known height (>= 12 m, footprint <= 150 m2) in the image - not used")
+        return None
+    log(f"STEP Sun calibration from {len(objs)} objects of known height in the image")
+    def _clean(o, m):
+        if not m:
+            return "no shadow from its foot"
+        if m["score"] < 15:
+            return "shadow not clear"
+        if m["side"] > 0.45:
+            return "shadow runs along a wall / street shadow"
+        el_ = math.degrees(math.atan(o["h"] / m["length_m"]))
+        return "" if 30 <= el_ <= 85 else f"implies sun {el_:.0f} deg - not plausible"
+    # pass 1: a wide fan around the expected direction; the clean shadows give the real direction(s)
+    for i, o in enumerate(objs):
+        if stop():
+            raise ValueError("Stopped by user.")
+        progress(0.1 * i / len(objs))
+        o["az0"] = shaz_at(o["lat"], o["lon"])
+        o["m"] = measure_anchored(img, o["col"], o["row"], o["az0"], o["h"] / math.tan(30 * D2R) + 5, spread=30)
+    c1 = [o for o in objs if not _clean(o, o["m"])]
+    for o in c1:
+        o["az_p1"] = o["m"]["az"]
+    for o in objs:                                  # pass 2: +-12 deg around the direction of the clean shadows nearby
+        near = sorted(c1, key=lambda q: (q["lat"] - o["lat"]) ** 2 + ((q["lon"] - o["lon"]) * math.cos(o["lat"] * D2R)) ** 2)[:7]
+        near = [q for q in near if abs((q["az0"] - o["az0"] + 180) % 360 - 180) <= 15] or near
+        if len(near) >= 3:
+            v = np.exp(1j * np.radians([q["az_p1"] for q in near])).sum()
+            o["az1"] = math.degrees(math.atan2(v.imag, v.real)) % 360
+            o["m"] = measure_anchored(img, o["col"], o["row"], o["az1"], o["h"] / math.tan(30 * D2R) + 5, spread=12)
+    for i, o in enumerate(objs):
+        progress(0.1 + 0.05 * i / len(objs))
+        m = o["m"]
+        o["why"] = _clean(o, m)
+    good = [o for o in objs if not o["why"]]
+    if len(good) >= 4:                               # one wrong shadow must not move the sun: drop values far off the others
+        els_ = np.array([math.degrees(math.atan(o["h"] / o["m"]["length_m"])) for o in good])
+        med_, mad_ = float(np.median(els_)), float(np.median(np.abs(els_ - np.median(els_))))
+        lim_ = max(6.0, 3.0 * 1.4826 * mad_)
+        for o, e_ in zip(good, els_):
+            if abs(e_ - med_) > lim_:
+                o["why"] = f"implies sun {e_:.0f} deg, far from the others ({med_:.0f})"
+        good = [o for o in objs if not o["why"]]
+    if len(good) < 3:
+        log(f"  only {len(good)} of {len(objs)} have a clean shadow - sun calibration not used")
+        return None
+    P = np.array([(o["lat"], o["lon"], o["h"] / o["m"]["length_m"], o["m"]["az"]) for o in good], float)
+    cal = dict(P=P, k=4, radius_km=5.0, az_tol=12.0, median_tan=float(np.median(P[:, 2])))
+    errs = []
+    for i, o in enumerate(good):                       # leave-one-out: each one predicted from the others
+        t_ = _local_tan(cal, o["lat"], o["lon"], o["m"]["az"], exclude=i)
+        o["loo_h"] = o["m"]["length_m"] * t_
+        errs.append(o["loo_h"] - o["h"])
+    errs = np.array(errs)
+    cal["loo_rms"] = float(np.sqrt(np.mean(errs ** 2))); cal["loo_med"] = float(np.median(np.abs(errs))); cal["n"] = len(good)
+    el_med = math.degrees(math.atan(cal["median_tan"]))
+    els = [math.degrees(math.atan(t_)) for t_ in P[:, 2]]
+    log(f"  {len(good)} of {len(objs)} with a clean shadow: sun {el_med:.1f} deg (local values {min(els):.1f}-{max(els):.1f})")
+    log(f"  check - each calibration object predicted from the others: {cal['loo_med']:.1f} m typical, {cal['loo_rms']:.1f} m RMS")
+    from collections import Counter
+    for w_, n_ in Counter(o["why"] for o in objs if o["why"]).most_common():
+        log(f"  not used: {n_} - {w_}")
+    try:
+        os.makedirs(opt["out_dir"], exist_ok=True)
+        cp = os.path.join(opt["out_dir"], opt.get("out_name", "shadow_heights") + "_sun_calibration.csv")
+        with open(cp, "w", newline="", encoding="utf-8-sig") as f:
+            w = csv.writer(f)
+            w.writerow(["object", "source", "lat", "lon", "known_height_m", "footprint_m2", "shadow_m", "shadow_az", "sun_from_this_object",
+                        "used", "height_from_other_objects_m", "difference_m"])
+            for o in objs:
+                m = o.get("m")
+                w.writerow([o["name"], o["src"], round(o["lat"], 7), round(o["lon"], 7), round(o["h"], 1), round(o["foot"], 1),
+                            round(m["length_m"], 2) if m else "", round(m["az"], 1) if m else "",
+                            round(math.degrees(math.atan(o["h"] / m["length_m"])), 2) if m and m["length_m"] > 0 else "",
+                            "yes" if not o["why"] else "no: " + o["why"],
+                            round(o["loo_h"], 1) if "loo_h" in o else "", round(o["loo_h"] - o["h"], 1) if "loo_h" in o else ""])
+        log(f"  table: {os.path.basename(cp)}")
+    except Exception as ex:
+        log(f"  (calibration table not written: {ex})")
+    return cal
+
+
+def _local_tan(cal, lat, lon, az=None, exclude=None):
+    P = cal["P"]
+    idx = np.arange(len(P))
+    if exclude is not None:
+        idx = idx[idx != exclude]
+    if az is not None:
+        same = idx[np.abs((P[idx, 3] - az + 180) % 360 - 180) <= cal["az_tol"]]
+        if len(same) >= 3:
+            idx = same
+    d = np.hypot((P[idx, 0] - lat) * 110.7, (P[idx, 1] - lon) * 111.32 * math.cos(lat * D2R))
+    near = idx[np.argsort(d)[:cal["k"]]]
+    near = near[np.hypot((P[near, 0] - lat) * 110.7, (P[near, 1] - lon) * 111.32 * math.cos(lat * D2R)) <= cal["radius_km"]]
+    if len(near) < 2:
+        return float(np.median(P[idx, 2]))
+    return float(np.median(P[near, 2]))
+
+
+def _local_az(cal, lat, lon):
+    P = cal["P"]
+    d = np.hypot((P[:, 0] - lat) * 110.7, (P[:, 1] - lon) * 111.32 * math.cos(lat * D2R))
+    near = np.argsort(d)[:cal["k"] + 2]
+    v = np.exp(1j * np.radians(P[near, 3])).sum()
+    return math.degrees(math.atan2(v.imag, v.real)) % 360
+
+
+def apply_local_calibration(rows, opt, log=print):
+    cal = opt.get("_calib")
+    if not cal:
+        return
+    n = 0
+    for r, p in rows:
+        if r.get("_lc") or not _cal_ok(r):
+            continue
+        r["_lc"] = True
+        az = _fnum(r.get("shadow_az"))
+        t_ = _local_tan(cal, _fnum(r["lat"]), _fnum(r["lon"]), az)
+        s = _fnum(r["shadow_m"]); el = math.degrees(math.atan(t_)); h = s * t_
+        r.update(height_m=round(h, 1), height_ft=round(h * FT, 1), sun_elev=round(el, 2),
+                 height_low_m=round(max(0.0, (s - 1) * math.tan((el - 2) * D2R)), 1), height_high_m=round((s + 1) * math.tan((el + 2) * D2R), 1))
+        r["sun_source"] = f"calibrated from {cal['n']} objects of known height nearby (check {cal['loo_rms']:.1f} m RMS)"
+        n += 1
+    if n:
+        log(f"Sun calibration applied to {n} results (each with the sun of the nearest calibration objects)")
+
+
 def apply_ndsm(rows, opt, log=print):
     """nDSM height next to every shadow height (NDSM_M); with no reference file, the solid objects whose nDSM height is
     reliable (footprint >= 25 m2 at 70% of the height - tanks, solid towers, wide minarets) correct the shadow heights."""
@@ -1537,7 +1770,7 @@ def apply_ndsm(rows, opt, log=print):
                 refs.append((r, dict(name=f"nDSM@{r.get('name')}", lat=_fnum(r["lat"]), lon=_fnum(r["lon"]), h=v["h"]), 0.0))
     n_ = sum(1 for (r, _), v in zip(todo, nd) if v and v["h"] > 0.5)
     log(f"nDSM: height at {n_} of {len(todo)} results (highest cell within {opt.get('ndsm_match_m', 6.0):g} m of the shadow base) -> NDSM_M")
-    if opt.get("ref_heights") or not opt.get("ndsm_correct", True):
+    if opt.get("ref_heights") or not opt.get("ndsm_correct", True) or opt.get("_calib"):
         return
     if len(refs) >= 4:
         log(f"  {len(refs)} solid objects with a reliable nDSM height - used as reference heights for all shadow heights")
@@ -1549,6 +1782,7 @@ def apply_ndsm(rows, opt, log=print):
 
 
 def finalize_heights(rows, opt, log=print):
+    apply_local_calibration(rows, opt, log)
     apply_view_correction(rows, opt, log)
     apply_ndsm(rows, opt, log)
     if opt.get("ref_heights"):
@@ -1651,7 +1885,7 @@ def write_outputs(rows, img, opt, shaz, el, el_src, log):
             log(f"No candidate reached 'possible' - the best candidate of each site ({len(rows)}) is kept in the results as 'low confidence'. "
                 "Check them on the review page; training with your Yes/No improves this.")
     cols = ["name", "status", "height_m", "height_low_m", "height_high_m", "height_ft", "dms", "lat", "lon", "shadow_m", "shadow_az",
-            "sun_elev", "known_height_m", "error_vs_known_m", "tip_lat", "tip_lon", "input_lat", "input_lon", "width_m", "mosque_lat", "mosque_lon", "model_score", "h2_m", "second_check", "second_date", "confirm", "sat_az", "sat_elev", "view_corr_m", "sun_source"]
+            "sun_elev", "known_height_m", "error_vs_known_m", "tip_lat", "tip_lon", "input_lat", "input_lon", "width_m", "mosque_lat", "mosque_lon", "model_score", "h2_m", "second_check", "second_date", "confirm", "sat_az", "sat_elev", "view_corr_m", "ndsm_height_m", "sun_source"]
     with open(base + ".csv", "w", newline="", encoding="utf-8-sig") as f:
         w = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore"); w.writeheader()
         for r, _ in rows:
@@ -4513,6 +4747,7 @@ def run_scan(opt, log=print, progress=lambda f: None, stop=lambda: False):
     if acq.active:
         log("Image metadata footprints - each part gets the sun of its own strip:" if acq.meta is not None else "Several acquisitions in this area - each part gets the sun of its own acquisition:")
         acq.prepare([(la_, lo_, min(C1, c + T // 2), min(R1, r + T // 2)) for (la_, lo_), (c, r) in zip(tile_ll, tiles)])
+    opt["_calib"] = known_object_calibration(img, opt, lambda la_, lo_: acq.at(la_, lo_)[1], log, stop=stop)
     log(f"STEP Scanning for thin shadows ({len(tiles)} tiles)")
     t0 = time.time(); t_log = t0
     for ti, (c, r) in enumerate(tiles):
@@ -4837,6 +5072,7 @@ def run_structures(opt, log=print, progress=lambda f: None, stop=lambda: False):
     if acq.active:
         log("Image metadata footprints - each structure gets the sun of its own strip:" if acq.meta is not None else "Several acquisitions in this area - each structure gets the sun of its own acquisition:")
         acq.prepare([(x["lat"], x["lon"], c, r) for x, c, r in inside])
+    opt["_calib"] = known_object_calibration(img, opt, lambda la_, lo_: acq.at(la_, lo_)[1], log, stop=stop)
     sun_at = acq.at
     log(f"Sun elevation used: {el:.2f} deg  ({el_src})")
     min_h = opt.get("min_height") or 0.0
@@ -4973,6 +5209,7 @@ def run_mosques(opt, log=print, progress=lambda f: None, stop=lambda: False):
         log("Image metadata footprints - each mosque gets the sun of its own strip:" if acq.meta is not None else "Several acquisitions in this area - each mosque gets the sun of its own acquisition:")
         acq.prepare([(la, lo, c, r) for la, lo, rad, c, r in inside])
         spread = opt.get("spread", 20)               # direction measured per acquisition: a narrower fan
+    opt["_calib"] = known_object_calibration(img, opt, lambda la_, lo_: acq.at(la_, lo_)[1], log, stop=stop)
     tan = math.tan(el * D2R)
     min_h = opt.get("min_height") or 0.0
     min_len = max(4.0, 0.9 * min_h / tan)
@@ -5269,6 +5506,28 @@ def selftest(folder):
         ok = ok and ok_l
     except Exception as ex:
         print("Light files test FAILED:", ex); traceback.print_exc(); ok = False
+    # sun calibration from objects of known height: 4 towers with their nDSM height, wrong provisional sun (58 instead of 50);
+    # the shadows of the 4 give the sun, the other 2 towers must come out right
+    try:
+        kc = os.path.join(folder, "selftest_known_ndsm.csv")
+        with open(kc, "w", newline="") as f:
+            w = csv.writer(f); w.writerow(["obj", "lat", "lon", "height_m"])
+            for i, ((c, r_, h), la, lo) in enumerate(zip(towers, lats, lons), 1):
+                if i <= 4:
+                    w.writerow([f"K{i}", la, lo, h])
+        o7 = dict(image=tif, points=pcsv, out_dir=os.path.join(folder, "selftest_suncal"), search_m=8, max_shadow_m=80, sun_elev=58.0,
+                  shadow_az=None, min_height=None, ndsm=kc, use_known=False, _ref_state={})
+        rows7 = run_batch(o7, log=print)
+        cal7 = o7.get("_calib")
+        e7 = max(abs(r["height_m"] - h) for (c, r_, h), r in list(zip(towers, rows7))[4:])
+        el7 = math.degrees(math.atan(cal7["median_tan"])) if cal7 else 0
+        # (the test image draws each shadow 2 m away from the tower centre, so the sun from the foot is ~47; the calibration
+        #  absorbs that, which is what matters: the other towers come out right)
+        ok7 = bool(cal7) and abs(el7 - 50) < 4 and e7 <= 2.0 and os.path.exists(os.path.join(folder, "selftest_suncal", "shadow_heights_sun_calibration.csv"))
+        print(f"Sun calibration from known heights: sun {el7:.1f} deg (true 50, entered 58); other towers max error {e7:.1f} m", "OK" if ok7 else "FAILED")
+        ok = ok and ok7
+    except Exception as ex:
+        print("Sun calibration test FAILED:", ex); traceback.print_exc(); ok = False
     # automatic modes on the same image: must find exactly the 6 towers
     try:
         mcsv = os.path.join(folder, "selftest_mosques.csv")
@@ -5682,6 +5941,9 @@ def gui():
     ttk.Label(nf, text="points mode: height = highest nDSM (DSM - DTM) cell within").pack(side="left")
     ttk.Entry(nf, textvariable=v["ndsmr"], width=5).pack(side="left", padx=4)
     ttk.Label(nf, text="m of each point; the shadow is the cross-check. Image may be blank.").pack(side="left")
+    cal_known = tk.BooleanVar(value=True)
+    ttk.Checkbutton(frm, variable=cal_known, text="nDSM objects (shapefile / CSV of points or polygons): measure their shadows and calibrate the sun "
+                    "from them, per area").grid(row=19, column=1, columnspan=2, sticky="w")
     row(14, "Reference heights (optional)", v["ref"], lambda: v["ref"].set(filedialog.askopenfilename(filetypes=[("Points with heights", "*.shp *.csv *.txt"), ("All", "*.*")])))
     ttk.Label(frm, foreground="#555", wraplength=760, text="Objects whose correct height you know (eTOD / survey obstacles, or a result where you typed ACTUAL_H): "
               "3 or more inside the area. The heights of all results are corrected to match them (sun error and shadow-length error).").grid(row=15, column=1, columnspan=2, sticky="w")
@@ -5789,7 +6051,7 @@ def gui():
                      mosques=v["mosques"].get().strip() or None, area=v["area"].get().strip() or None,
                      second=v["second"].get().strip() or None, second_token=v["token"].get().strip() or None,
                      second_elev=num("elev2"), second_az=num("az2"), ge_view=v["geview"].get().strip() or None, ge_gsd=num("gegsd"),
-                     show_unlikely=show_unl.get(), ndsm=v["ndsm"].get().strip() or None, ndsm_radius=num("ndsmr", 15),
+                     show_unlikely=show_unl.get(), ndsm=v["ndsm"].get().strip() or None, ndsm_radius=num("ndsmr", 15), calibrate_known=cal_known.get(),
                      keep_image=keep_img.get(), ref_heights=v["ref"].get().strip() or None, _ref_state={})
             if v["meta"].get().strip():
                 use_metadata(o, v["meta"].get().strip(), log, view_correction=view_corr.get())
@@ -6109,6 +6371,7 @@ def main():
     ap.add_argument("--mosques-auto", action="store_true", help="find minarets around mosques of the built-in OpenStreetMap list")
     ap.add_argument("--mosques", help="your own mosques file (points or outlines: CSV/SHP/KML) for the minaret search")
     ap.add_argument("--metadata", help="image footprints (shapefile / GeoJSON; several separated by ;) with sun elevation, sun azimuth, satellite angles")
+    ap.add_argument("--no-sun-calibration", action="store_true", help="do not calibrate the sun from the nDSM objects / known heights")
     ap.add_argument("--peak-min", type=float, default=8.0, help="with --make-light: lowest slender object kept in the _peaks.geojson (m)")
     ap.add_argument("--make-light", action="store_true", help="make light files of --ndsm (raster or raster inside a .gdb) and --metadata, and exit")
     ap.add_argument("--no-view-correction", action="store_true", help="with --metadata: do not correct for the shadow part hidden by the leaning object")
@@ -6147,7 +6410,7 @@ def main():
         o["date"] = dt.date.fromisoformat(a.date)
         if a.time:
             hh, mm = a.time.split(":")[:2]; o["time"] = dt.time(int(hh), int(mm))
-    o.update(ge_view=a.ge_view, ge_fov=a.ge_fov, ge_gsd=a.ge_gsd, show_unlikely=a.show_unlikely, ndsm=a.ndsm, ndsm_radius=a.ndsm_radius, keep_image=a.keep_image)
+    o.update(ge_view=a.ge_view, ge_fov=a.ge_fov, ge_gsd=a.ge_gsd, show_unlikely=a.show_unlikely, ndsm=a.ndsm, ndsm_radius=a.ndsm_radius, keep_image=a.keep_image, calibrate_known=not a.no_sun_calibration)
     if a.metadata:
         use_metadata(o, a.metadata, view_correction=not a.no_view_correction)
     if a.points and a.ndsm and not a.image:

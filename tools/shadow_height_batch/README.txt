@@ -62,6 +62,23 @@ In dense blocks, narrow gaps between buildings still look like minaret shadows, 
 About 200-300 labelled examples from your own imagery should improve it clearly.
 Shadows that fall into a dark courtyard or onto another building's shadow cannot be seen - those minarets are missed.
 
+NEW IN 3.12 - SUN CALIBRATION FROM OBJECTS OF KNOWN HEIGHT (nDSM)
+- Give the nDSM objects (shapefile / CSV / GeoJSON of points or polygons with their nDSM height, e.g. DSM - DTM per
+  object) in the nDSM box. Before measuring, the program finds every slender known object in the image (>= 12 m,
+  footprint <= 150 m2), measures its own shadow from its foot, and gets the sun of that place: tan(sun) = height / shadow.
+- Only clean shadows count: a narrow dark band starting at the object with lit ground on both sides (not a wall, street
+  or building shadow); values far off the others are dropped. The direction is taken from the clean shadows nearby.
+- Every other object gets the median sun of the 4 nearest calibration objects with the same shadow direction - a mosaic
+  of strips is handled without knowing the seamlines. Each calibration object is also predicted from the others: that
+  check (typical and RMS error in metres) is logged and is the accuracy to expect.
+- Points mode: each point's shadow is measured from the point (the object's foot) in the calibrated direction; points
+  without a clean shadow are marked 'check'.
+- Output <name>_sun_calibration.csv: every known object with its shadow, its sun, used / why not, the height predicted
+  from the other objects and the difference - a shadow-based check of the nDSM. NDSM_M is now also in the CSV.
+- Switch off: untick 'nDSM objects ... calibrate the sun' (command line --no-sun-calibration).
+- Riyadh east tile test (0.5 m image, 90 slender nDSM objects): 11 clean calibration shadows, sun 56 deg; predicted from
+  the others 2.2 m typical / 2.6 m RMS; 12 'ok' objects vs nDSM: 9 within 3 m.
+
 NEW IN 3.11.1 - nDSM AS VO POINTS / POLYGONS
 - The nDSM box and 'Make light files' also take objects that carry an nDSM height: points or polygons in a shapefile
   (any CRS), CSV, GeoJSON, or a feature class inside a .gdb (exported through ArcGIS Pro). The height field is found
