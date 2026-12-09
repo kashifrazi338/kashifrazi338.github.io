@@ -62,6 +62,17 @@ In dense blocks, narrow gaps between buildings still look like minaret shadows, 
 About 200-300 labelled examples from your own imagery should improve it clearly.
 Shadows that fall into a dark courtyard or onto another building's shadow cannot be seen - those minarets are missed.
 
+NEW IN 3.12.1 - METADATA FOOTPRINTS WITHOUT SUN AZIMUTH, CHECKED AGAINST THE IMAGE
+- Footprint files with catalog_id, acq_date, sensor, off_nadir, sun_elev (no sun azimuth) are read fully; the log lists
+  every field used. The shadow direction of each footprint is worked out from acq_date + sun_elev (the morning moment the
+  sun stood at that elevation).
+- Each result now carries the footprint's values: META_SUN, META_DATE, SENSOR, OFF_NADIR (+ meta_id, meta_used in the CSV).
+- With nDSM objects of known height, the program checks every footprint against their shadows (direction and sun) and
+  logs 'confirmed' or 'does NOT match this image here'. Where the footprint is wrong, the strip nearby whose sun and
+  direction match the shadows is found and its exact metadata sun is used (meta_used, and a NOTE in sun_source); where no
+  strip matches, the calibrated sun is used.
+- Without nDSM objects, a footprint whose direction is far from the image's shadows is logged as CHECK.
+
 NEW IN 3.12 - SUN CALIBRATION FROM OBJECTS OF KNOWN HEIGHT (nDSM)
 - Give the nDSM objects (shapefile / CSV / GeoJSON of points or polygons with their nDSM height, e.g. DSM - DTM per
   object) in the nDSM box. Before measuring, the program finds every slender known object in the image (>= 12 m,

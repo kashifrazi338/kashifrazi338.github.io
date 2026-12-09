@@ -87,7 +87,7 @@ import shapefile
 from PIL import Image, ImageDraw, ImageFont
 
 APP = "Shadow Height Batch"
-VERSION = "3.12"
+VERSION = "3.12.1"
 D2R, R2D = math.pi / 180.0, 180.0 / math.pi
 FT = 3.28084
 # automatic modes: minaret / mast shadows are 1.4-2.5 m wide; gaps between buildings and kerb lines are thinner
@@ -542,6 +542,9 @@ def run_batch(opt, log=print, progress=lambda f: None):
     meta = opt.get("_meta")
     if meta:
         _meta_defaults(opt, float(np.mean([p["lat"] for p in pts if p["inside"]])), float(np.mean([p["lon"] for p in pts if p["inside"]])), log)
+        meta_verify_directions(meta, img, [(p["lat"], p["lon"], p["col"], p["row"]) for p in pts if p["inside"]], log)
+        if "shadow_az" in (opt.get("_meta_auto") or ()):
+            opt["shadow_az"] = None                         # measured in the image (or the strip's own direction per point)
     shaz = opt.get("shadow_az")
     if shaz is None:
         shaz = detect_shadow_azimuth(img, pix, log)
@@ -1363,6 +1366,56 @@ _META_FIELDS = {
 }
 
 
+def sun_azimuth_from_elevation(date_txt, el, lat, lon):
+    """Sun azimuth on the acquisition date at the morning moment the sun stood at elevation el (satellites pass ~09:30-12:30
+    local), or None."""
+    try:
+        day = dt.date.fromisoformat(str(date_txt)[:10])
+    except Exception:
+        return None
+    tz = round(lon / 15.0)
+    best = None
+    for mnt in range(6 * 60, 15 * 60):
+        t = dt.datetime.combine(day, dt.time()) + dt.timedelta(minutes=mnt - tz * 60)
+        e, a = sun_position(t, lat, lon)
+        d = abs(e - el)
+        if best is None or d < best[0]:
+            best = (d, a, mnt)
+        if e > el + 2 and mnt > 12 * 60 + 30:
+            break
+    return best[1] if best and best[0] < 1.0 else None
+
+
+def meta_verify_directions(meta, img, sites, log=print):
+    """sites: (lat, lon, col, row). For every strip with 5+ sites: compare the shadow direction measured in the image with
+    the strip's sun; a clear disagreement means the image is not from that strip there - its sun is flagged."""
+    groups = {}
+    for la, lo, c, r in sites:
+        m = meta.at(la, lo)
+        if m is not None:
+            groups.setdefault(id(m), (m, []))[1].append((int(c), int(r)))
+    for m, pix in groups.values():
+        if "checked" in m:
+            continue
+        m["checked"] = True
+        if len(pix) < 5:
+            continue
+        pick = pix[:: max(1, len(pix) // 25)][:25]
+        az_ = detect_shadow_azimuth(img, pick, lambda *a: None)
+        if az_ is None:
+            continue
+        if m["sun_az"] is None:
+            m["sun_az"], m["az_src"] = (az_ + 180.0) % 360.0, "measured in the image"
+            continue
+        exp_ = (m["sun_az"] + 180.0) % 360.0
+        d_ = abs((az_ - exp_ + 180) % 360 - 180)
+        if d_ > 25:                                  # the window-based direction is rough (~10-20 deg in dense areas)
+            if d_ > 40:
+                m["meas_shaz"] = az_
+            log(f"  CHECK {m['label']}: the image's shadows point about {az_:.0f} deg, but sun {m['el']:.1f} deg on {m['date'][:10]} gives "
+                f"{exp_:.0f} deg - this image may not be from this strip (give the nDSM objects to confirm)")
+
+
 class MetadataStrips:
     """Footprint polygons (shapefile, any CRS) with sun / satellite angles. at(lat, lon) -> dict or None."""
 
@@ -1401,11 +1454,18 @@ class MetadataStrips:
                 m["sensor"] = str(d.get(cols["sensor"]) or "").strip() if cols["sensor"] else ""
                 m["label"] = " ".join(x for x in (m["sensor"], m["date"][:10], m["id"][:20]) if x) or f"strip {len(self.strips) + 1}"
                 m["order"] = len(self.strips)
+                m["az_src"] = "metadata" if m["sun_az"] is not None else None
+                if m["sun_az"] is None and m["date"][:10]:   # no azimuth field: the sun stood at this elevation once in the morning
+                    az_ = sun_azimuth_from_elevation(m["date"], m["el"], (m["bbox"][1] + m["bbox"][3]) / 2, (m["bbox"][0] + m["bbox"][2]) / 2)
+                    if az_ is not None:
+                        m["sun_az"], m["az_src"] = az_, "date + elevation"
                 self.strips.append(m)
-            got = ", ".join(f"{k}={v}" for k, v in cols.items() if v and k in ("el", "sun_az", "sat_az", "sat_el", "off_nadir", "incidence", "date"))
+            got = ", ".join(f"{k}={v}" for k, v in cols.items() if v and k in ("el", "sun_az", "sat_az", "sat_el", "off_nadir", "incidence", "date", "sensor", "id"))
             log(f"Image metadata: {len(self.strips) - n0} footprints from {os.path.basename(pth)} ({got})")
             if not cols["sun_az"]:
-                log("  no sun azimuth field - the shadow direction is measured from the image")
+                n_az = sum(1 for m_ in self.strips[n0:] if m_.get("az_src") == "date + elevation")
+                log(f"  no sun azimuth field - shadow direction worked out from acquisition date + sun elevation for {n_az} footprints"
+                    + ("" if n_az == len(self.strips) - n0 else ", measured from the image for the rest"))
             if not (cols["sat_az"] and (cols["sat_el"] or cols["off_nadir"] or cols["incidence"])):
                 log("  no satellite azimuth / elevation - the hidden-shadow correction is not possible there")
         if not self.strips:
@@ -1446,10 +1506,23 @@ class MetadataStrips:
         self.cache[key] = m
         return m
 
+    def near(self, lat, lon, km=3.0):
+        out = []
+        for m in self.strips:
+            x0, y0, x1, y1 = m["bbox"]
+            dx = max(x0 - lon, 0, lon - x1) * 111.32 * math.cos(lat * D2R); dy = max(y0 - lat, 0, lat - y1) * 110.7
+            if math.hypot(dx, dy) <= km:
+                out.append(m)
+        return out
+
     def summary_at(self, lat, lon):
         m = self.at(lat, lon)
         if m is None:
             return None
+        if m.get("meas_shaz") is not None:          # the image's shadows disagree with this strip: their direction is used
+            return m["el"], m["meas_shaz"], (f"metadata {m['label']}: sun {m['el']:.2f} deg - CHECK: the image's shadows point "
+                                             f"{m['meas_shaz']:.0f} deg, the strip's sun gives {(m['sun_az'] + 180) % 360:.0f}: "
+                                             "this image may not be from this strip")
         sh = (m["sun_az"] + 180.0) % 360.0 if m["sun_az"] is not None else None
         return m["el"], sh, f"metadata {m['label']}: sun {m['el']:.2f} deg" + (f", shadow dir {sh:.0f}" if sh is not None else "")
 
@@ -1525,8 +1598,6 @@ def use_metadata(o, path, log=print, view_correction=True):
     el_, sh_ = o["_meta"].median()
     auto = {"sun_elev"}; o["sun_elev"] = el_
     o.pop("date", None); o.pop("time", None)
-    if o.get("shadow_az") is None and sh_ is not None:
-        o["shadow_az"] = sh_; auto.add("shadow_az")
     o["_meta_auto"] = auto; o["use_known"] = False
     o["_meta_src"] = f"metadata footprints (median sun {el_:.2f} deg)"
     return o
@@ -1669,6 +1740,27 @@ def known_object_calibration(img, opt, shaz_at, log=print, progress=lambda f: No
         return None
     P = np.array([(o["lat"], o["lon"], o["h"] / o["m"]["length_m"], o["m"]["az"]) for o in good], float)
     cal = dict(P=P, k=4, radius_km=5.0, az_tol=12.0, median_tan=float(np.median(P[:, 2])))
+    meta = opt.get("_meta")
+    if meta:                                         # the known objects' shadows tell which strip each place really is
+        groups = {}
+        for o in good:
+            m = meta.at(o["lat"], o["lon"])
+            if m is not None:
+                groups.setdefault(id(m), (m, []))[1].append(o)
+        for m, os_ in groups.values():
+            v = np.exp(1j * np.radians([o["m"]["az"] for o in os_])).sum()
+            az_k = math.degrees(math.atan2(v.imag, v.real)) % 360
+            el_k = float(np.median([math.degrees(math.atan(o["h"] / o["m"]["length_m"])) for o in os_]))
+            exp_ = (m["sun_az"] + 180.0) % 360.0 if m.get("sun_az") is not None else None
+            ok_dir = exp_ is None or abs((az_k - exp_ + 180) % 360 - 180) <= 12
+            ok_el = abs(el_k - m["el"]) <= 4
+            if ok_dir:
+                m.pop("meas_shaz", None)
+            else:
+                m["meas_shaz"] = az_k
+            log(f"  footprint {m['label']}: {len(os_)} known objects - shadows {az_k:.0f} deg / sun {el_k:.1f} deg; metadata "
+                + (f"{exp_:.0f} deg / " if exp_ is not None else "") + f"{m['el']:.1f} deg -> "
+                + ("confirmed" if ok_dir and ok_el else "does NOT match this image here"))
     errs = []
     for i, o in enumerate(good):                       # leave-one-out: each one predicted from the others
         t_ = _local_tan(cal, o["lat"], o["lon"], o["m"]["az"], exclude=i)
@@ -1732,20 +1824,47 @@ def apply_local_calibration(rows, opt, log=print):
     cal = opt.get("_calib")
     if not cal:
         return
-    n = 0
+    n = n_conf = n_dis = 0
     for r, p in rows:
         if r.get("_lc") or not _cal_ok(r):
             continue
         r["_lc"] = True
         az = _fnum(r.get("shadow_az"))
         t_ = _local_tan(cal, _fnum(r["lat"]), _fnum(r["lon"]), az)
-        s = _fnum(r["shadow_m"]); el = math.degrees(math.atan(t_)); h = s * t_
+        s = _fnum(r["shadow_m"]); el = math.degrees(math.atan(t_))
+        mel = _fnum(r.get("meta_sun"))
+        meta = opt.get("_meta")
+        best = None
+        if meta is not None:                           # the strip whose sun and shadow direction match the shadows here
+            az_r = az if az is not None else _local_az(cal, _fnum(r["lat"]), _fnum(r["lon"]))
+            for m in meta.near(_fnum(r["lat"]), _fnum(r["lon"]), 3.0):
+                d_el = abs(m["el"] - el) / 4.0
+                d_az = abs((((m["sun_az"] + 180) % 360) - az_r + 180) % 360 - 180) / 12.0 if m.get("sun_az") is not None else 0.5
+                sc_ = max(d_el, d_az)
+                if sc_ <= 1.0 and (best is None or sc_ < best[0]):
+                    best = (sc_, m)
+        if best is not None:                           # metadata confirmed by the known objects: its exact sun is used
+            m = best[1]; el = m["el"]; n_conf += 1
+            same = mel is not None and str(r.get("meta_id")) == m["id"] and abs(mel - m["el"]) < 1e-6
+            r["sun_source"] = (f"metadata {m['label']}: sun {m['el']:.2f} deg (matches the shadows of known objects nearby, "
+                               f"{math.degrees(math.atan(t_)):.1f})" + ("" if same else
+                               f" - NOTE the footprint covering this place is {r.get('meta_sensor', '')} {r.get('meta_date', '')} sun {mel}"))
+            r["meta_used"] = m["label"]
+        elif mel is not None:
+            n_dis += 1
+            r["sun_source"] = (f"calibrated from {cal['n']} objects of known height nearby: sun {el:.1f} deg - the metadata strip says {mel:.1f} "
+                               f"({r.get('meta_date', '')}), which does not match the shadows here")
+        else:
+            r["sun_source"] = f"calibrated from {cal['n']} objects of known height nearby (check {cal['loo_rms']:.1f} m RMS)"
+        h = s * math.tan(el * D2R)
         r.update(height_m=round(h, 1), height_ft=round(h * FT, 1), sun_elev=round(el, 2),
                  height_low_m=round(max(0.0, (s - 1) * math.tan((el - 2) * D2R)), 1), height_high_m=round((s + 1) * math.tan((el + 2) * D2R), 1))
-        r["sun_source"] = f"calibrated from {cal['n']} objects of known height nearby (check {cal['loo_rms']:.1f} m RMS)"
         n += 1
     if n:
         log(f"Sun calibration applied to {n} results (each with the sun of the nearest calibration objects)")
+        if n_conf or n_dis:
+            log(f"  metadata sun: confirmed by the known objects for {n_conf} results (metadata value used), "
+                f"contradicted for {n_dis} (calibrated value used - the footprint shapefile does not match this image there)")
 
 
 def apply_ndsm(rows, opt, log=print):
@@ -1781,7 +1900,21 @@ def apply_ndsm(rows, opt, log=print):
         log(f"  {len(refs)} solid objects with a reliable nDSM height - 4 or more are needed to correct the shadow heights from the nDSM")
 
 
+def annotate_metadata(rows, opt):
+    meta = opt.get("_meta")
+    if not meta:
+        return
+    for r, p in rows:
+        if r.get("meta_sun") not in (None, "") or _fnum(r.get("lat")) is None:
+            continue
+        m = meta.at(_fnum(r["lat"]), _fnum(r["lon"]))
+        if m:
+            r.update(meta_sun=round(m["el"], 2), meta_date=m["date"][:10], meta_sensor=m["sensor"], meta_id=m["id"],
+                     meta_off_nadir=round(m["off_nadir"], 1) if m.get("off_nadir") is not None else "")
+
+
 def finalize_heights(rows, opt, log=print):
+    annotate_metadata(rows, opt)
     apply_local_calibration(rows, opt, log)
     apply_view_correction(rows, opt, log)
     apply_ndsm(rows, opt, log)
@@ -1885,7 +2018,7 @@ def write_outputs(rows, img, opt, shaz, el, el_src, log):
             log(f"No candidate reached 'possible' - the best candidate of each site ({len(rows)}) is kept in the results as 'low confidence'. "
                 "Check them on the review page; training with your Yes/No improves this.")
     cols = ["name", "status", "height_m", "height_low_m", "height_high_m", "height_ft", "dms", "lat", "lon", "shadow_m", "shadow_az",
-            "sun_elev", "known_height_m", "error_vs_known_m", "tip_lat", "tip_lon", "input_lat", "input_lon", "width_m", "mosque_lat", "mosque_lon", "model_score", "h2_m", "second_check", "second_date", "confirm", "sat_az", "sat_elev", "view_corr_m", "ndsm_height_m", "sun_source"]
+            "sun_elev", "known_height_m", "error_vs_known_m", "tip_lat", "tip_lon", "input_lat", "input_lon", "width_m", "mosque_lat", "mosque_lon", "model_score", "h2_m", "second_check", "second_date", "confirm", "sat_az", "sat_elev", "view_corr_m", "ndsm_height_m", "meta_sun", "meta_date", "meta_sensor", "meta_id", "meta_off_nadir", "meta_used", "sun_source"]
     with open(base + ".csv", "w", newline="", encoding="utf-8-sig") as f:
         w = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore"); w.writeheader()
         for r, _ in rows:
@@ -1895,7 +2028,8 @@ def write_outputs(rows, img, opt, shaz, el, el_src, log):
         sw = shapefile.Writer(f"{base}_{kind}", shapeType=shapefile.POINT if kind == "points" else shapefile.POLYLINE, encoding="utf-8")
         for fd in (("NAME", "C", 40, 0), ("STATUS", "C", 60, 0), ("HEIGHT_M", "F", 8, 1), ("H_LOW_M", "F", 8, 1), ("H_HIGH_M", "F", 8, 1),
                    ("SHADOW_M", "F", 8, 2), ("SHADOW_AZ", "F", 6, 1), ("SUN_ELEV", "F", 6, 2), ("DMS", "C", 40, 0),
-                   ("MODEL", "F", 8, 2), ("CONFIRM", "C", 3, 0), ("TYPE", "C", 24, 0), ("NDSM_M", "F", 8, 1), ("REF_H_M", "F", 8, 1)):
+                   ("MODEL", "F", 8, 2), ("CONFIRM", "C", 3, 0), ("TYPE", "C", 24, 0), ("NDSM_M", "F", 8, 1), ("REF_H_M", "F", 8, 1),
+                   ("META_SUN", "F", 6, 2), ("META_DATE", "C", 10, 0), ("SENSOR", "C", 12, 0), ("OFF_NADIR", "F", 6, 1)):
             sw.field(*fd)
         for r, _ in ok:
             if kind == "points":
@@ -1906,7 +2040,8 @@ def write_outputs(rows, img, opt, shaz, el, el_src, log):
                 continue
             nv = lambda k: r.get(k) if r.get(k) not in ("", None) else None
             sw.record(str(r["name"])[:40], r["status"][:60], r["height_m"], nv("height_low_m"), nv("height_high_m"), nv("shadow_m"), nv("shadow_az"), nv("sun_elev"),
-                      r.get("dms", ""), nv("model_score"), "", str(r.get("type", ""))[:24], nv("ndsm_height_m"), nv("known_height_m"))
+                      r.get("dms", ""), nv("model_score"), "", str(r.get("type", ""))[:24], nv("ndsm_height_m"), nv("known_height_m"),
+                      nv("meta_sun"), str(r.get("meta_date") or "")[:10], str(r.get("meta_sensor") or "")[:12], nv("meta_off_nadir"))
         sw.close()
         open(f"{base}_{kind}.prj", "w").write(PRJ); open(f"{base}_{kind}.cpg", "w").write("UTF-8")
     if unl and not opt.get("show_unlikely"):           # every candidate with its rating, for checking in GIS
@@ -4971,11 +5106,11 @@ class AcquisitionSun:
                     self.log(f"  {len(g)} sites outside every footprint: sun {self.default[0]:.1f} deg")
                     continue
                 m = self.meta.at(g[0][0], g[0][1])
-                if m["sun_az"] is None:               # no azimuth in the metadata: measure the direction inside this strip
-                    pick = g[:: max(1, len(g) // 25)][:25]
-                    az_ = detect_shadow_azimuth(self.img, [(int(c), int(r)) for _, _, c, r in pick], lambda *a: None)
-                    m["sun_az"] = ((az_ if az_ is not None else self.default[1]) + 180.0) % 360.0
-                self.log(f"  {lab}: {len(g)} sites, sun elevation {m['el']:.2f} deg, shadow direction {(m['sun_az'] + 180) % 360:.0f} deg"
+                meta_verify_directions(self.meta, self.img, g, self.log)
+                if m["sun_az"] is None:
+                    m["sun_az"], m["az_src"] = (self.default[1] + 180.0) % 360.0, "provisional"
+                self.log(f"  {lab}: {len(g)} sites, sun elevation {m['el']:.2f} deg, shadow direction "
+                         f"{(m['meas_shaz'] if m.get('meas_shaz') is not None else (m['sun_az'] + 180) % 360):.0f} deg ({m.get('az_src')})"
                          + (f", satellite az {m['sat_az']:.0f} elev {m['sat_el']:.0f}" if m.get("sat_az") is not None and m.get("sat_el") is not None else ""))
             if self.meta.overlaps:
                 self.log(f"  {self.meta.overlaps} places lie where footprints overlap - the newest strip is used")
@@ -5528,6 +5663,39 @@ def selftest(folder):
         ok = ok and ok7
     except Exception as ex:
         print("Sun calibration test FAILED:", ex); traceback.print_exc(); ok = False
+    # metadata without sun azimuth (fields like catalog_id, acq_date, sensor, off_nadir, sun_elev): the direction comes from
+    # date + elevation; a footprint that does not belong to the image (newest on top, July sun 72) is recognised from the
+    # known objects' shadows and the strip whose sun matches them (sun 50 on a date when the shadows point 300) is used
+    try:
+        la0, lo0 = float(np.mean(lats)), float(np.mean(lons))
+        day_ok = None
+        for dd in range(0, 365):
+            d0 = (dt.date(2025, 1, 1) + dt.timedelta(days=dd)).isoformat()
+            az_ = sun_azimuth_from_elevation(d0, 50.0, la0, lo0)
+            if az_ is not None and abs(az_ - 120.0) < 1.0:
+                day_ok = d0; break
+        fp3 = os.path.join(folder, "selftest_footprints_noaz")
+        wf = shapefile.Writer(fp3, shapeType=shapefile.POLYGON)
+        for fd_ in (("catalog_id", "C", 40, 0), ("acq_date", "C", 10, 0), ("sensor", "C", 4, 0), ("off_nadir", "F", 13, 11), ("sun_elev", "F", 13, 11)):
+            wf.field(*fd_)
+        x0_, y0_ = tr * (0, 0); x1_, y1_ = tr * (W, H)
+        ring = [(x0_, y0_), (x1_, y0_), (x1_, y1_), (x0_, y1_), (x0_, y0_)]
+        wf.poly([ring]); wf.record("RIGHTSTRIP", day_ok, "WV03", 12.0, 50.0)
+        wf.poly([ring]); wf.record("WRONGSTRIP", "2025-07-05", "WV02", 20.0, 72.0)
+        wf.close(); open(fp3 + ".prj", "w").write(rasterio.crs.CRS.from_epsg(32638).to_wkt())
+        o8 = use_metadata(dict(image=tif, points=pcsv, out_dir=os.path.join(folder, "selftest_meta_match"), search_m=8, max_shadow_m=80,
+                               shadow_az=None, min_height=None, ndsm=os.path.join(folder, "selftest_known_ndsm.csv"), use_known=False,
+                               _ref_state={}), fp3 + ".shp")
+        rows8 = run_batch(o8, log=print)
+        used8 = {str(r.get("meta_used", "")) for r in rows8}
+        e8 = max(abs(r["height_m"] - h) for (c, r_, h), r in zip(towers, rows8))
+        # (exact sun 50 is used; the test image draws shadows 2 m past the tower centre = +2.4 m, hence 3 m)
+        ok8 = day_ok is not None and any("RIGHTSTRIP" in u for u in used8) and e8 <= 3.0
+        print(f"Metadata without azimuth: date {day_ok} -> shadows 300 deg; wrong footprint recognised, matching strip used: "
+              f"{sorted(used8)}; max error {e8:.1f} m", "OK" if ok8 else "FAILED")
+        ok = ok and ok8
+    except Exception as ex:
+        print("Metadata matching test FAILED:", ex); traceback.print_exc(); ok = False
     # automatic modes on the same image: must find exactly the 6 towers
     try:
         mcsv = os.path.join(folder, "selftest_mosques.csv")
