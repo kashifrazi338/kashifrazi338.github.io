@@ -31,7 +31,7 @@ STEP Heights corrected with 4 reference heights - sun factor x 0.816 and shadow 
 Review page: shadow_heights_review.html (6 cards) - open it in a browser, mark Yes/No, press 'Save labels'.
 Done: 6 rows (6 ok). Outputs in exe_test\selftest_refcal
    shadow_heights.csv, shadow_heights_points.shp, shadow_heights_shadow_lines.shp, shadow_heights.kml, shadow_heights_review.jpg
---- Shadow Height Batch 3.12  correct heights of edited_points.shp (6 results)
+--- Shadow Height Batch 3.12.2  correct heights of edited_points.shp (6 results)
 Reference heights: 4 results have a value in 'actual_h'
 STEP Heights corrected with 4 reference heights - shadows measured +3.0 m too long: shadow length -3.0 m
   error against the references: before 3.5 m RMS -> after 0.0 m (checked by leaving each reference out in turn: 0.0 m)
@@ -43,8 +43,9 @@ STEP Heights corrected with 4 reference heights - shadows measured +3.0 m too lo
 Done: 6 rows (6 ok). Outputs in D:\a\kashifrazi338.github.io\kashifrazi338.github.io\exe_test\selftest_refcal
    edited_corrected.csv, edited_corrected_points.shp, edited_corrected_shadow_lines.shp, edited_corrected.kml
 Reference heights: wrong sun corrected, max error 0.1 m; finished result corrected (ACTUAL_H), max error 0.04 m OK
-Image metadata: 2 footprints from selftest_footprints.shp (el=SUN_ELEV, sun_az=SUN_AZIM, sat_az=SAT_AZ, sat_el=SAT_ELEV, date=ACQ_DATE)
+Image metadata: 2 footprints from selftest_footprints.shp (el=SUN_ELEV, sun_az=SUN_AZIM, sat_az=SAT_AZ, sat_el=SAT_ELEV, date=ACQ_DATE, id=CAT_ID)
 6 points read; image 1200 x 1200 px, 0.50 x 0.50 m per pixel
+Shadow direction detected from 6 image windows: 300 deg
   3 points: metadata 2025-03-01 A1: sun 50.00 deg, shadow dir 300
   3 points: metadata 2025-03-02 B2: sun 52.00 deg, shadow dir 300
 Sun elevation used: 50.00 deg  (metadata 2025-03-01 A1: sun 50.00 deg, shadow dir 300)
@@ -52,12 +53,14 @@ Satellite view: 3 heights raised for the part of the shadow hidden under the lea
 Review page: shadow_heights_review.html (6 cards) - open it in a browser, mark Yes/No, press 'Save labels'.
 Done: 6 rows (6 ok). Outputs in exe_test\selftest_meta
    shadow_heights.csv, shadow_heights_points.shp, shadow_heights_shadow_lines.shp, shadow_heights.kml, shadow_heights_review.jpg
-Image metadata: 1 footprints from selftest_footprint1.shp (el=SUN_ELEV, sun_az=SUN_AZIM, sat_az=SAT_AZ, sat_el=SAT_ELEV, date=ACQ_DATE)
+Image metadata: 1 footprints from selftest_footprint1.shp (el=SUN_ELEV, sun_az=SUN_AZIM, sat_az=SAT_AZ, sat_el=SAT_ELEV, date=ACQ_DATE, id=CAT_ID)
 Image 1200 x 1200 px, 0.50 x 0.50 m per pixel
 6 mosques inside the image (selftest_mosques.csv)
+Shadow direction detected from 6 image windows: 300 deg
+Tip: enter the shadow direction (sun azimuth from the metadata + 180) for faster, cleaner results.
 Sun elevation used: 50.00 deg  (metadata 2025-03-03 C3: sun 50.00 deg, shadow dir 300)
 Image metadata footprints - each mosque gets the sun of its own strip:
-  2025-03-03 C3: 6 sites, sun elevation 50.00 deg, shadow direction 300 deg, satellite az 300 elev 70
+  2025-03-03 C3: 6 sites, sun elevation 50.00 deg, shadow direction 300 deg (metadata), satellite az 300 elev 70
 Using learned model (32 confirmed / 824 rejected examples, AUC 0.79)
 STEP Searching around 6 mosques
 Pick page: minaret_scan_heights_pick_review.html - one card per mosque with its best shadows numbered 1-4: press the number of the real minaret (0 = none), Save picks, then TRAIN with the saved file. The picks become the confirmed results.
@@ -67,7 +70,7 @@ Review page: minaret_scan_heights_review.html (6 cards) - open it in a browser, 
 Done: 4 rows (4 likely (model)). Outputs in exe_test\selftest_meta_mosques
    minaret_scan_heights.csv, minaret_scan_heights_points.shp, minaret_scan_heights_shadow_lines.shp, minaret_scan_heights.kml, minaret_scan_heights_review.jpg
 Metadata footprints: sun per strip + hidden-shadow correction OK; mosque search with footprints only: 6 of 6 towers [17.9, 20.3, 23.8, 28.0, 35.2, 45.3] OK
---- Shadow Height Batch 3.12  light files  2026-12-08 18:16
+--- Shadow Height Batch 3.12.2  light files  2026-12-09 05:42
 STEP Light metadata footprints
   selftest_footprints_light.geojson: 2 footprints, 1 KB (from 1 KB)  [SUN_ELEV<-SUN_ELEV, SUN_AZ<-SUN_AZIM, SAT_AZ<-SAT_AZ, SAT_ELEV<-SAT_ELEV, ACQ_DATE<-ACQ_DATE, CAT_ID<-CAT_ID]
   selftest_footprint1_light.geojson: 1 footprints, 0 KB (from 1 KB)  [SUN_ELEV<-SUN_ELEV, SUN_AZ<-SUN_AZIM, SAT_AZ<-SAT_AZ, SAT_ELEV<-SAT_ELEV, ACQ_DATE<-ACQ_DATE, CAT_ID<-CAT_ID]
@@ -80,10 +83,9 @@ STEP Light nDSM from exe_test\selftest_ndsm.tif
 Done. Use the _light files in the nDSM and metadata boxes (the _peaks.geojson can also go in the nDSM box).
 nDSM: 6 objects with a height from selftest_ndsm_peaks.geojson (field 'height_m', points)
 nDSM: 6 objects with a height from selftest_vo_ndsm.shp (field 'NDSM_H', points)
-nDSM: 6 objects with a height from selftest_vo_ndsm_poly.shp (field 'MAX', polygons)
+nDSM: 6 objects with a height from selftest_vo_ndsm_poly.shp (field 'gridcode', polygons)
 STEP Light nDSM from exe_test\selftest_vo_ndsm_poly.shp
-nDSM: 6 objects with a height from selftest_vo_ndsm_poly.shp (field 'MAX', polygons)
-  selftest_vo_ndsm_poly_light.geojson: 6 objects, 1 KB (from 2 KB)
+  selftest_vo_ndsm_poly_light.geojson: 6 objects, 1 KB (from 3 KB)
 nDSM: 6 objects with a height from selftest_vo_ndsm_poly_light.geojson (field 'height_m', points)
 nDSM as VO points / polygons: errors 0.00 / 0.00 m, light GeoJSON 0.00 m (footprint 64 m2) OK
 Light files: nDSM 5.8 -> 0.8 MB, error 0.00 m; 6 peaks for 6 towers (error 0.00 m); footprints GeoJSON same sun: True OK
@@ -96,12 +98,32 @@ STEP Sun calibration from 4 objects of known height in the image
   6 of 6 points: clean shadow from the object's foot in the calibrated direction
 Sun elevation used: 58.00 deg  (entered by user (metadata))
 Sun calibration applied to 6 results (each with the sun of the nearest calibration objects)
-nDSM: 4 objects with a height from selftest_known_ndsm.csv (field 'height_m', points)
 nDSM: height at 4 of 6 results (highest cell within 6 m of the shadow base) -> NDSM_M
 Review page: shadow_heights_review.html (6 cards) - open it in a browser, mark Yes/No, press 'Save labels'.
 Done: 6 rows (6 ok). Outputs in exe_test\selftest_suncal
    shadow_heights.csv, shadow_heights_points.shp, shadow_heights_shadow_lines.shp, shadow_heights.kml, shadow_heights_review.jpg
 Sun calibration from known heights: sun 47.3 deg (true 50, entered 58); other towers max error 1.7 m OK
+Image metadata: 2 footprints from selftest_footprints_noaz.shp (el=sun_elev, off_nadir=off_nadir, date=acq_date, id=catalog_id, sensor=sensor)
+  no sun azimuth field - shadow direction worked out from acquisition date + sun elevation for 2 footprints
+  no satellite azimuth / elevation - the hidden-shadow correction is not possible there
+6 points read; image 1200 x 1200 px, 0.50 x 0.50 m per pixel
+  CHECK WV02 2025-07-05 WRONGSTRIP: the image's shadows point about 300 deg, but sun 72.0 deg on 2025-07-05 gives 272 deg - this image may not be from this strip (give the nDSM objects to confirm)
+Shadow direction (measured before): 300 deg
+STEP Sun calibration from 4 objects of known height in the image
+  footprint WV02 2025-07-05 WRONGSTRIP: 4 known objects - shadows 300 deg / sun 47.3 deg; metadata 272 deg / 72.0 deg -> does NOT match this image here
+  4 of 4 with a clean shadow: sun 47.3 deg (local values 46.6-48.2)
+  check - each calibration object predicted from the others: 0.7 m typical, 1.0 m RMS
+  table: shadow_heights_sun_calibration.csv
+  6 of 6 points: clean shadow from the object's foot in the calibrated direction
+  6 points: metadata WV02 2025-07-05 WRONGSTRIP: sun 72.00 deg, shadow dir 272
+Sun elevation used: 72.00 deg  (metadata WV02 2025-07-05 WRONGSTRIP: sun 72.00 deg, shadow dir 272)
+Sun calibration applied to 6 results (each with the sun of the nearest calibration objects)
+  metadata sun: confirmed by the known objects for 6 results (metadata value used), contradicted for 0 (calibrated value used - the footprint shapefile does not match this image there)
+nDSM: height at 4 of 6 results (highest cell within 6 m of the shadow base) -> NDSM_M
+Review page: shadow_heights_review.html (6 cards) - open it in a browser, mark Yes/No, press 'Save labels'.
+Done: 6 rows (6 ok). Outputs in exe_test\selftest_meta_match
+   shadow_heights.csv, shadow_heights_points.shp, shadow_heights_shadow_lines.shp, shadow_heights.kml, shadow_heights_review.jpg
+Metadata without azimuth: date 2025-03-23 -> shadows 300 deg; wrong footprint recognised, matching strip used: ['WV03 2025-03-23 RIGHTSTRIP']; max error 2.7 m OK
 Image 1200 x 1200 px, 0.50 x 0.50 m per pixel
 6 mosques inside the image (selftest_mosques.csv)
 Shadow direction detected from 6 image windows: 300 deg
@@ -163,7 +185,7 @@ Trained on 41 confirmed / 827 rejected examples; cross-validated AUC 0.87 (l2=0.
 Training report: exe_test\training_report.html - shows what the model still gets wrong among your reviews (open it in a browser).
 Model saved: exe_test\selftest_model_old.npz  (6 new examples). Automatic modes use it from now on. Share it with colleagues by copying shadow_model.npz next to their ShadowHeightBatch.exe.
 Earlier training data: 41 confirmed / 827 rejected (shadow_training_data.npz)
-  C:\Users\RUNNER~1\AppData\Local\Temp\shb_labels_9yfvcmh9\my_labels.csv: 3 confirmed, 3 rejected used (labels file)
+  C:\Users\RUNNER~1\AppData\Local\Temp\shb_labels_3xbl3obu\my_labels.csv: 3 confirmed, 3 rejected used (labels file)
 Expected (cross-validated): 'likely' keeps 50% of the real objects you confirmed and 22% of the candidates you rejected; 'possible' adds up to 68% / 39%; everything else is hidden as 'unlikely'.
   The model still confuses real objects with look-alikes (mostly shadow strips along building walls). Reviewing more candidates - 100+ Yes and 100+ No from your own imagery - is what improves it. See the training report.
 Trained on 44 confirmed / 830 rejected examples; cross-validated AUC 0.84 (l2=0.3), 0.83 (l2=0.1), 0.78 (l2=0.03), 0.72 (l2=0.01); using l2=0.3
@@ -171,7 +193,7 @@ Training report: exe_test\training_report.html - shows what the model still gets
 Model saved: exe_test\selftest_model_new.npz  (6 new examples). Automatic modes use it from now on. Share it with colleagues by copying shadow_model.npz next to their ShadowHeightBatch.exe.
 my_labels.csv is a labels file from the review page, not a mosque list - learning from it first (next time use TRAIN with it), then searching the built-in mosque list.
 Earlier training data: 44 confirmed / 830 rejected (shadow_training_data.npz)
-  C:\Users\RUNNER~1\AppData\Local\Temp\shb_labels_9yfvcmh9\my_labels.csv: 3 confirmed, 3 rejected used (labels file)
+  C:\Users\RUNNER~1\AppData\Local\Temp\shb_labels_3xbl3obu\my_labels.csv: 3 confirmed, 3 rejected used (labels file)
 Expected (cross-validated): 'likely' keeps 50% of the real objects you confirmed and 22% of the candidates you rejected; 'possible' adds up to 68% / 39%; everything else is hidden as 'unlikely'.
   The model still confuses real objects with look-alikes (mostly shadow strips along building walls). Reviewing more candidates - 100+ Yes and 100+ No from your own imagery - is what improves it. See the training report.
 Trained on 44 confirmed / 830 rejected examples; cross-validated AUC 0.84 (l2=0.3), 0.83 (l2=0.1), 0.78 (l2=0.03), 0.72 (l2=0.01); using l2=0.3
@@ -245,7 +267,7 @@ nDSM heights [20.0, 28.0, 35.0, 18.0, 45.0, 24.0], with imagery: shadow agrees w
 PROJ data: D:\a\kashifrazi338.github.io\kashifrazi338.github.io\build\shadow_height_batch.dist\rasterio\proj_data
 Built-in mosque list: 21003 mosques OK
 SELFTEST PASSED max error 0.3 m
---- Shadow Height Batch 3.12  correct heights of edited_points.shp (6 results)
+--- Shadow Height Batch 3.12.2  correct heights of edited_points.shp (6 results)
 Reference heights: 4 results have a value in 'actual_h'
 STEP Heights corrected with 4 reference heights - shadows measured +3.0 m too long: shadow length -3.0 m
   error against the references: before 3.5 m RMS -> after 0.0 m (checked by leaving each reference out in turn: 0.0 m)
