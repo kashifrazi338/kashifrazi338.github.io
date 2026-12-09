@@ -62,6 +62,13 @@ In dense blocks, narrow gaps between buildings still look like minaret shadows, 
 About 200-300 labelled examples from your own imagery should improve it clearly.
 Shadows that fall into a dark courtyard or onto another building's shadow cannot be seen - those minarets are missed.
 
+NEW IN 3.12.2 - nDSM POLYGONS FROM RASTER TO POLYGON (gridcode)
+- The nDSM height field is also found when it is called gridcode / grid_code / value (ArcGIS Raster to Polygon output,
+  e.g. fields Id, gridcode, DEM_Name, Shape_Leng, Shape_Area).
+- Any other field can be named after the file: F:\VO\Vo_All_Ndsm.shp|MY_FIELD (nDSM box, Make light files, --ndsm).
+- One object made of several polygons (height classes) counts once (its top polygon); only objects on the image are read;
+  with very many, 400 spread over the image calibrate the sun. Large nDSM files are indexed - fast lookups.
+
 NEW IN 3.12.1 - METADATA FOOTPRINTS WITHOUT SUN AZIMUTH, CHECKED AGAINST THE IMAGE
 - Footprint files with catalog_id, acq_date, sensor, off_nadir, sun_elev (no sun azimuth) are read fully; the log lists
   every field used. The shadow direction of each footprint is worked out from acq_date + sun_elev (the morning moment the

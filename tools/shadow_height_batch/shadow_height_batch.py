@@ -87,7 +87,7 @@ import shapefile
 from PIL import Image, ImageDraw, ImageFont
 
 APP = "Shadow Height Batch"
-VERSION = "3.12.1"
+VERSION = "3.12.2"
 D2R, R2D = math.pi / 180.0, 180.0 / math.pi
 FT = 3.28084
 # automatic modes: minaret / mast shadows are 1.4-2.5 m wide; gaps between buildings and kerb lines are thinner
@@ -1053,7 +1053,7 @@ def _pixel_m(ds):
 def make_light_ndsm(path, out_dir=None, min_h=8.0, log=print, progress=lambda f: None, stop=lambda: False, slender=1.4):
     """nDSM (raster file or raster inside a .gdb) -> <name>_light.tif + <name>_peaks.geojson. Returns (tif, geojson, n_peaks).
     Objects with an nDSM height (points / polygons: shapefile, CSV, feature class in a .gdb) -> <name>_light.geojson."""
-    path = str(path).strip().strip('"')
+    path, vfield = _split_field(str(path).strip().strip('"'))
     g = gdb_raster_parts(path)
     name = g[1] if g else os.path.splitext(os.path.basename(path))[0]
     out_dir = out_dir or (os.path.dirname(g[0]) if g else os.path.dirname(os.path.abspath(path)))
@@ -1070,7 +1070,7 @@ def make_light_ndsm(path, out_dir=None, min_h=8.0, log=print, progress=lambda f:
             src_path = export_gdb_raster(path, tmp, log, stop)
     try:
         if is_ndsm_vector(src_path):                     # objects with an nDSM height (VO points / polygons)
-            arr, col = read_ndsm_vector(src_path, log)
+            arr, col = read_ndsm_vector(src_path, log, field=vfield)
             lp = os.path.join(out_dir, name + "_light.geojson")
             feats = [{"type": "Feature", "geometry": {"type": "Point", "coordinates": [round(lo, 7), round(la, 7)]},
                       "properties": {"id": i + 1, "height_m": round(float(h), 2), "footprint_m2": int(round(a_))}}
@@ -1672,10 +1672,27 @@ def known_objects(opt, img, log=print, min_h=12.0, max_foot=150.0):
                     objs.append(dict(name=p["name"], lat=p["lat"], lon=p["lon"], h=float(p["known_height"]), foot=0.0, src="points"))
         except Exception:
             pass
+    objs = [o for o in objs if o["h"] >= min_h and o["foot"] <= max_foot]   # buildings: no thin band from one foot point
+    try:                                               # only what lies on this image
+        W_, H_ = img.ds.width, img.ds.height
+        cs = [img.to_latlon(c_, r_) for c_, r_ in ((0, 0), (W_, 0), (0, H_), (W_, H_))]
+        la0, la1 = min(c_[0] for c_ in cs) - 0.001, max(c_[0] for c_ in cs) + 0.001
+        lo0, lo1 = min(c_[1] for c_ in cs) - 0.001, max(c_[1] for c_ in cs) + 0.001
+        objs = [o for o in objs if la0 <= o["lat"] <= la1 and lo0 <= o["lon"] <= lo1]
+    except Exception:
+        pass
+    if len(objs) > 1:                                  # Raster-to-Polygon nDSM: one object = several polygons; keep the top one
+        objs.sort(key=lambda o: -o["h"])
+        kept, grid = [], {}
+        for o in objs:
+            k_ = (int(o["lat"] / 0.0001), int(o["lon"] / 0.0001))
+            if any(abs(q["lat"] - o["lat"]) * 110700 < 6 and abs(q["lon"] - o["lon"]) * 101000 < 6
+                   for a in (-1, 0, 1) for b in (-1, 0, 1) for q in grid.get((k_[0] + a, k_[1] + b), [])):
+                continue
+            grid.setdefault(k_, []).append(o); kept.append(o)
+        objs = kept
     out = []
     for o in objs:
-        if o["h"] < min_h or o["foot"] > max_foot:
-            continue                                   # buildings: their shadow is not a thin band from one foot point
         try:
             c, r = img.to_pixel(o["lat"], o["lon"])
         except Exception:
@@ -1683,6 +1700,18 @@ def known_objects(opt, img, log=print, min_h=12.0, max_foot=150.0):
         if 0 <= c < img.ds.width and 0 <= r < img.ds.height:
             o["col"], o["row"] = c, r
             out.append(o)
+    if len(out) > 400:                                 # many objects: the tallest per ~1 km cell, spread over the image
+        cells = {}
+        for o in out:
+            cells.setdefault((int(o["lat"] / 0.01), int(o["lon"] / 0.01)), []).append(o)
+        pick, rnd = [], 0
+        while len(pick) < 400:
+            add = [v[rnd] for v in cells.values() if len(v) > rnd]
+            if not add:
+                break
+            pick += add; rnd += 1
+        log(f"Sun calibration: {len(out)} slender known objects in the image - using {min(400, len(pick))} spread over it")
+        out = pick[:400]
     return out
 
 
@@ -2326,12 +2355,33 @@ def sun_for_acquisition(day, tz, lat, lon, detected_az=None):
 
 # ----------------------------------------------------------------------- nDSM heights as points / polygons (shapefile, CSV)
 _NDSM_COLS = ("ndsm", "ndsmh", "ndsmm", "ndsmhm", "ndsmhgt", "ndsmheight", "ndsmheightm", "ndsmmax", "maxndsm", "ndsmmaxm", "zmax", "maxz",
-              "hmax", "maxheight", "maxhgt", "maxh", "max")
+              "hmax", "maxheight", "maxhgt", "maxh", "max", "gridcode", "gridcod", "gridval", "value", "val", "dn", "pixelvalue")
+                                                     # gridcode / value: ArcGIS Raster to Polygon of the nDSM
 
 
-def read_ndsm_vector(path, log=print):
+def _split_field(path):
+    """'file.shp|gridcode' -> ('file.shp', 'gridcode')"""
+    p_, _, f_ = str(path or "").partition("|")
+    return p_.strip().strip('"'), (f_.strip() or None)
+
+
+def read_ndsm_vector(path, log=print, field=None):
     """Objects with an nDSM height (points or polygons; shapefile any CRS, CSV, GeoJSON):
-    array of (lat, lon, height, footprint m2 - 0 for points) and the height field used."""
+    array of (lat, lon, height, footprint m2 - 0 for points) and the height field used. path may end with |FIELD."""
+    path, f2 = _split_field(path)
+    field = field or f2
+    ck = (path, os.path.getmtime(path), field)
+    if ck in _NDSM_READ_CACHE:
+        return _NDSM_READ_CACHE[ck]
+    res = _read_ndsm_vector(path, log, field)
+    _NDSM_READ_CACHE.clear(); _NDSM_READ_CACHE[ck] = res
+    return res
+
+
+_NDSM_READ_CACHE = {}
+
+
+def _read_ndsm_vector(path, log, field):
     ext = os.path.splitext(path)[1].lower()
     rows = []
     if ext in (".geojson", ".json"):
@@ -2383,8 +2433,13 @@ def read_ndsm_vector(path, log=print):
     nk = {_nk(f_): f_ for f_ in names}
     col = next((nk[c] for c in _NDSM_COLS + _REF_EXPLICIT + _REF_GENERIC if c in nk), None) or \
         next((f_ for k_, f_ in nk.items() if "ndsm" in k_), None)
+    if field:
+        col = nk.get(_nk(field))
+        if not col:
+            raise ValueError(f"{os.path.basename(path)}: field '{field}' not found (fields: {', '.join(names)}).")
     if not col:
-        raise ValueError(f"{os.path.basename(path)}: no nDSM height field found (fields: {', '.join(names)}). Name it NDSM_H.")
+        raise ValueError(f"{os.path.basename(path)}: no nDSM height field found (fields: {', '.join(names)}). Name it NDSM_H, or "
+                         f"write the field after the file name: {os.path.basename(path)}|FIELD")
     out = [(la, lo, _fnum(d.get(col)), a_) for d, la, lo, a_ in recs if _fnum(d.get(col)) is not None and _fnum(d.get(col)) > 0]
     log(f"nDSM: {len(out)} objects with a height from {os.path.basename(path)} (field '{col}'"
         + (", polygons" if any(o_[3] > 0 for o_ in out) else ", points") + ")")
@@ -2401,7 +2456,14 @@ _NDSM_VEC_CACHE = {}
 
 
 def is_ndsm_vector(path):
-    return str(path or "").lower().endswith((".shp", ".csv", ".txt", ".geojson", ".json"))
+    return _split_field(path)[0].lower().endswith((".shp", ".csv", ".txt", ".geojson", ".json"))
+
+
+def _grid_index(pk, cell=0.001):
+    idx = {}
+    for i, (la, lo) in enumerate(zip((pk[:, 0] / cell).astype(np.int64), (pk[:, 1] / cell).astype(np.int64))):
+        idx.setdefault((int(la), int(lo)), []).append(i)
+    return {k: np.array(v) for k, v in idx.items()}
 
 
 def ndsm_heights(path, pts, radius_m=15.0):
@@ -2410,7 +2472,7 @@ def ndsm_heights(path, pts, radius_m=15.0):
     from rasterio.warp import transform as _tr
     out = []
     if is_ndsm_vector(path):          # points / polygons with an nDSM height (light peaks, VO features, CSV)
-        key = (path, os.path.getmtime(path))
+        key = (path, os.path.getmtime(_split_field(path)[0]))
         if key not in _NDSM_VEC_CACHE:
             arr, col = read_ndsm_vector(path)
             if str(col).lower() == "height_m" and str(path).lower().endswith(".geojson"):     # light peaks keep their footprint
@@ -2418,13 +2480,21 @@ def ndsm_heights(path, pts, radius_m=15.0):
                     fs = [ft for ft in __import__("json").load(f).get("features", []) if (ft.get("geometry") or {}).get("type") == "Point"]
                 if len(fs) == len(arr) and fs and "footprint_m2" in (fs[0].get("properties") or {}):
                     arr[:, 3] = [float(ft["properties"].get("footprint_m2") or 0) for ft in fs]
-            _NDSM_VEC_CACHE[key] = arr
-        pk = _NDSM_VEC_CACHE[key]
+            _NDSM_VEC_CACHE[key] = (arr, _grid_index(arr))
+        pk, gi = _NDSM_VEC_CACHE[key]
+        big = float(np.sqrt(pk[:, 3].max())) if len(pk) else 0.0
         for p in pts:
             if not len(pk):
                 out.append(None); continue
-            d = np.hypot((pk[:, 0] - p["lat"]) * 110700.0, (pk[:, 1] - p["lon"]) * 111320.0 * math.cos(p["lat"] * D2R))
-            near = np.nonzero(d <= radius_m + 0.5 * np.sqrt(pk[:, 3]))[0]     # polygons: from their edge, not their centre
+            reach = (radius_m + 0.5 * big) / 110700.0
+            c0, c1 = int((p["lat"] - reach) / 0.001), int((p["lat"] + reach) / 0.001)
+            r0, r1 = int((p["lon"] - reach * 1.2) / 0.001), int((p["lon"] + reach * 1.2) / 0.001)
+            cand = [gi[(a, b)] for a in range(c0 - 1, c1 + 2) for b in range(r0 - 1, r1 + 2) if (a, b) in gi]
+            if not cand:
+                out.append(None); continue
+            cand = np.concatenate(cand)
+            d = np.hypot((pk[cand, 0] - p["lat"]) * 110700.0, (pk[cand, 1] - p["lon"]) * 111320.0 * math.cos(p["lat"] * D2R))
+            near = cand[d <= radius_m + 0.5 * np.sqrt(pk[cand, 3])]          # polygons: from their edge, not their centre
             if not len(near):
                 out.append(None); continue
             k = near[np.argmax(pk[near, 2])]
@@ -5616,11 +5686,13 @@ def selftest(folder):
         # nDSM as VO points (UTM shapefile, field NDSM_H) and as polygons (field MAX): same heights, light GeoJSON
         vp = os.path.join(folder, "selftest_vo_ndsm"); vg = os.path.join(folder, "selftest_vo_ndsm_poly")
         wp_ = shapefile.Writer(vp, shapeType=shapefile.POINT); wp_.field("VO_ID", "C", 10, 0); wp_.field("NDSM_H", "F", 8, 2)
-        wg_ = shapefile.Writer(vg, shapeType=shapefile.POLYGON); wg_.field("VO_ID", "C", 10, 0); wg_.field("MAX", "F", 8, 2)
+        wg_ = shapefile.Writer(vg, shapeType=shapefile.POLYGON)          # like ArcGIS Raster to Polygon of the nDSM
+        for fd_ in (("Id", "N", 10, 0), ("gridcode", "N", 10, 0), ("DEM_Name", "C", 50, 0), ("Shape_Leng", "F", 19, 11), ("Shape_Area", "F", 19, 11)):
+            wg_.field(*fd_)
         for i, (c, r, h) in enumerate(towers, 1):
             x_, y_ = tr * (c + 1, r + 1)
             wp_.point(x_, y_); wp_.record(f"V{i}", h)
-            wg_.poly([[(x_ - 4, y_ + 4), (x_ + 4, y_ + 4), (x_ + 4, y_ - 4), (x_ - 4, y_ - 4), (x_ - 4, y_ + 4)]]); wg_.record(f"V{i}", h)
+            wg_.poly([[(x_ - 4, y_ + 4), (x_ + 4, y_ + 4), (x_ + 4, y_ - 4), (x_ - 4, y_ - 4), (x_ - 4, y_ + 4)]]); wg_.record(i, int(round(h)), "ndsm", 32.0, 64.0)
         wp_.close(); wg_.close()
         for b_ in (vp, vg):
             open(b_ + ".prj", "w").write(rasterio.crs.CRS.from_epsg(32638).to_wkt())
