@@ -78,7 +78,7 @@ a{color:inherit}
 /* ---------- top bar ---------- */
 .bar{position:fixed;top:0;left:0;right:0;z-index:50;height:56px;display:flex;align-items:center;
   background:rgba(23,30,21,.94);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line);color:var(--ink)}
-.bar .wrap{display:flex;align-items:center;gap:22px;width:100%}
+.bar .wrap{display:flex;align-items:center;gap:22px;width:100%;max-width:none;padding:0 clamp(24px,4.5vw,76px)}
 .brand{font:600 13px var(--mono);letter-spacing:.08em;text-decoration:none;display:flex;align-items:center;gap:10px}
 .brand i{width:10px;height:10px;border:1.5px solid var(--teal);transform:rotate(45deg);display:inline-block;position:relative}
 .brand i::after{content:"";position:absolute;inset:2px;background:var(--teal)}
@@ -91,31 +91,32 @@ a{color:inherit}
 .kbtn:hover{border-color:var(--teal2)}
 .utc{font:500 12px var(--mono);color:var(--teal);white-space:nowrap}
 
-/* ---------- hero ---------- */
-.hero{padding:96px 0 48px;min-height:100vh;display:flex;align-items:center;position:relative;background:
-  linear-gradient(rgba(163,173,106,.06) 1px,transparent 1px) 0 0/64px 64px,linear-gradient(90deg,rgba(163,173,106,.06) 1px,transparent 1px) 0 0/64px 64px,
-  radial-gradient(ellipse at 75% 40%,#222B1E 0%,#171E15 60%);background-color:#171E15;border-bottom:4px solid #6B7339}
-.hero .wrap{display:grid;grid-template-columns:1fr 1.05fr;gap:40px;align-items:center}
+/* ---------- layout: content panel + sticky map ---------- */
+[hidden]{display:none!important}
+.app{display:grid;grid-template-columns:minmax(0,1fr) minmax(440px,46%);padding-top:56px;position:relative;z-index:1}
+.pad{padding-left:clamp(24px,4.5vw,76px);padding-right:clamp(24px,3.5vw,56px)}
+.bar .prog{position:absolute;left:0;bottom:-1px;height:2px;width:0;background:var(--gold)}
+.hero{grid-column:1;grid-row:1;min-height:calc(100vh - 56px);display:flex;flex-direction:column;justify-content:center;padding-top:48px;padding-bottom:48px}
 .coord{font:500 12px var(--mono);color:var(--teal);letter-spacing:.1em;display:flex;gap:10px;align-items:center}
 .coord::before{content:"";width:28px;height:1px;background:var(--teal)}
-h1{font:400 clamp(56px,7.4vw,104px)/.92 var(--serif);letter-spacing:-.02em;margin:22px 0 18px}
+h1{font:400 clamp(60px,7vw,112px)/.92 var(--serif);letter-spacing:-.02em;margin:22px 0 18px}
 h1 em{font-style:italic;color:var(--teal)}
 .role{font:500 15px var(--mono);color:var(--amber);letter-spacing:.02em;margin-bottom:22px}
 .role span{color:var(--dim)}
-.lede{font-size:18px;color:var(--body);max-width:540px}
+.lede{font-size:19px;color:var(--body);max-width:560px}
 .cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
 .btn{font:500 13px var(--mono);text-decoration:none;padding:12px 18px;border:1px solid var(--line2);border-radius:6px;display:inline-flex;gap:10px;align-items:center;background:var(--panel);box-shadow:var(--sh1);transition:border-color .2s,transform .2s;cursor:pointer;color:var(--ink)}
 .btn:hover{border-color:var(--teal);transform:translateY(-1px)}
 .btn.primary{background:var(--teal);color:var(--onteal);border-color:var(--teal)}
 .btn.primary:hover{background:var(--tealh)}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);margin-top:42px;border:1px solid var(--line);border-radius:8px;background:var(--glass)}
-.stat{padding:14px 16px;border-right:1px solid var(--line)}
-.stat:last-child{border-right:0}
-.stat b{display:block;font:400 30px/1 var(--serif);color:var(--ink)}
-.stat span{font:500 10.5px/1.35 var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.05em;display:block;margin-top:6px}
+.proof{margin-top:38px;display:flex;flex-wrap:wrap;gap:8px 24px;font:500 11.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.proof b{color:var(--ink);font-weight:600}
 
-/* globe */
-.scope{position:relative;aspect-ratio:1/1;width:100%;max-width:620px;justify-self:center}
+/* map panel */
+.map{grid-column:2;grid-row:1/3;position:sticky;top:56px;height:calc(100vh - 56px);align-self:start;display:flex;flex-direction:column;justify-content:center;gap:22px;padding:24px 32px;overflow:hidden;border-left:4px solid #6B7339;
+  background:linear-gradient(rgba(163,173,106,.06) 1px,transparent 1px) 0 0/64px 64px,linear-gradient(90deg,rgba(163,173,106,.06) 1px,transparent 1px) 0 0/64px 64px,radial-gradient(ellipse at 50% 42%,#222B1E 0%,#171E15 65%);background-color:#171E15}
+.scope{position:relative;aspect-ratio:1/1;width:min(100%,calc(100vh - 56px - 250px),600px);margin:0 auto}
+.track{width:100%;max-width:600px;margin:0 auto}
 #globe{width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y}
 #globe.drag{cursor:grabbing}
 .hud{position:absolute;font:500 10.5px/1.5 var(--mono);color:var(--muted);letter-spacing:.04em;pointer-events:none;text-transform:uppercase}
@@ -125,7 +126,6 @@ h1 em{font-style:italic;color:var(--teal)}
 .scope::before,.scope::after{content:"";position:absolute;width:22px;height:22px;border:1px solid var(--line2);pointer-events:none}
 .scope::before{top:-10px;left:-10px;border-right:0;border-bottom:0}
 .scope::after{bottom:-10px;right:-10px;border-left:0;border-top:0}
-.track{margin-top:26px;grid-column:2;justify-self:center;width:100%;max-width:620px}
 .legs{display:flex;gap:0;position:relative}
 .legs::before{content:"";position:absolute;left:0;right:0;top:15px;height:1px;background:var(--line2)}
 .leg{flex:1;background:none;border:0;color:var(--muted);font:500 11px/1.3 var(--mono);text-align:left;cursor:pointer;padding:0 4px 0 0;position:relative}
@@ -140,31 +140,22 @@ h1 em{font-style:italic;color:var(--teal)}
 .sunline b{color:var(--amber);font-weight:500}
 .sunline a{color:var(--teal);text-decoration:none;border-bottom:1px dotted}
 
-/* ---------- body layout ---------- */
-.body{display:grid;grid-template-columns:220px 1fr;gap:48px;padding-top:20px}
-.body>div,.grid>*,.card.wide>*{min-width:0}
-.layers{position:sticky;top:86px;align-self:start;font:500 12px var(--mono);border:1px solid var(--line);border-radius:8px;background:var(--panel);box-shadow:var(--sh1);overflow:hidden}
-.layers .lh{font:600 10.5px var(--mono);letter-spacing:.12em;color:#F2F2F3;background:#171E15;padding:12px 14px;display:flex;justify-content:space-between}
-.layers .lh span:last-child{color:#D9B54A}
-.layers a{display:flex;gap:10px;align-items:center;padding:9px 14px;color:var(--muted);text-decoration:none;border-bottom:1px solid var(--line)}
-.layers a:last-of-type{border-bottom:0}
-.layers a::before{content:"";width:11px;height:11px;border:1.5px solid var(--dim);border-radius:2px;flex:none}
-.layers a.on{color:var(--ink);background:var(--panel2)}
-.layers a.on::before{background:var(--teal);border-color:var(--teal);box-shadow:inset 0 0 0 2px var(--panel2)}
-.layers a span{margin-left:auto;color:var(--dim);font-size:10.5px}
-.layers .prog{height:2px;background:var(--line)}
-.layers .prog i{display:block;height:100%;width:0;background:var(--gold)}
-
 section{padding:56px 0 64px;border-top:1px solid var(--line)}
 section:first-child{border-top:0;padding-top:24px}
-.sh{margin-bottom:30px}
+.sh{margin-bottom:28px}
 .meta{font:500 11px var(--mono);color:var(--dim);letter-spacing:.06em;display:flex;flex-wrap:wrap;gap:6px 18px;text-transform:uppercase}
 .meta b{color:var(--teal);font-weight:500}
 h2{font:400 clamp(38px,4.2vw,56px)/1 var(--serif);letter-spacing:-.01em;margin-top:12px}
 h2 em{color:var(--teal)}
 .sub{color:var(--muted);margin-top:10px;max-width:640px}
-
-.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}
+.chip{font:500 12px var(--mono);color:var(--muted);background:var(--panel);border:1px solid var(--line2);border-radius:999px;padding:7px 14px;cursor:pointer;transition:.2s}
+.chip i{font-style:normal;color:var(--dim);margin-left:6px}
+.chip:hover{border-color:var(--teal);color:var(--ink)}
+.chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.chip.on i{color:#C5CD8F}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px}
+.rest>section,.grid>*{min-width:0}
 .card{position:relative;background:var(--panel);box-shadow:var(--sh1);border:1px solid var(--line);border-radius:10px;padding:24px;display:flex;flex-direction:column;gap:10px;transition:border-color .25s,transform .25s}
 .card:hover{border-color:var(--teal2);box-shadow:var(--sh2);transform:translateY(-2px)}
 .card .k{font:500 11px var(--mono);color:var(--amber);text-transform:uppercase;letter-spacing:.07em;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -196,38 +187,6 @@ h2 em{color:var(--teal)}
 .swipe input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
 .shot{width:100%;height:auto;border-radius:8px;border:1px solid var(--line2);display:block;aspect-ratio:1000/913;object-fit:contain;background:var(--panel)}
 .figcap{font:11px var(--mono);color:var(--dim);margin-top:-2px}
-
-/* books */
-.books{display:grid;grid-template-columns:repeat(2,minmax(0,280px));gap:24px}
-.book{text-decoration:none;display:flex;flex-direction:column;gap:8px}
-.cover{aspect-ratio:2/3;border-radius:3px 8px 8px 3px;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:20px 18px;
-  box-shadow:inset 6px 0 0 rgba(0,0,0,.25),0 18px 34px -16px rgba(23,30,21,.45);transition:transform .3s}
-.book:hover .cover{transform:translateY(-4px) rotate(-.6deg)}
-.cover.c1{background:linear-gradient(160deg,#6B7339,#2E3318)} .cover.c2{background:linear-gradient(160deg,#5a2a20,#1d0d0a)}
-.cover .real{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:2}
-.cover .ct{font:400 26px/1.05 var(--serif);color:#f3eee4}
-.cover .ca{font:600 10px var(--mono);letter-spacing:.14em;color:rgba(243,238,228,.7)}
-.book .bk{font:500 11px var(--mono);color:var(--amber);text-transform:uppercase;letter-spacing:.06em}
-.book h3{font:400 24px/1.1 var(--serif)}
-.book p{font-size:13.5px;color:var(--muted)}
-
-/* bands */
-.bands{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:6px}
-.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:26px}
-.summary div{border-top:2px solid var(--teal);padding-top:12px}
-.summary b{font:400 26px var(--serif);display:block}
-.summary span{font-size:14px;color:var(--muted)}
-.band{border:1px solid var(--line);border-radius:8px;padding:16px;background:var(--panel);box-shadow:var(--sh1);position:relative;overflow:hidden}
-.band::before{content:"";position:absolute;left:0;top:0;right:0;height:3px;background:var(--c)}
-.band .bn{font:600 11px var(--mono);color:var(--ink);letter-spacing:.06em;display:flex;align-items:center;gap:7px}
-.band .bn::before{content:"";width:9px;height:9px;border-radius:2px;background:var(--c)}
-.band .bn span{color:var(--dim);font-weight:500;margin-left:auto}
-.band h3{font:600 15px var(--sans);margin:6px 0 10px}
-.band .tags{padding-top:0}
-.spectrum{height:8px;margin:4px 0 16px;border-radius:4px;position:relative;
-  background:linear-gradient(90deg,#3b2a8a,#2f6bd6 14%,#2fb8a0 28%,#7bd84c 38%,#e8d84a 46%,#e8833a 54%,#c43a3a 62%,#5a1f2e 72%,#3a2a24 86%,#241c1a);opacity:.9}
-.spectrum span{position:absolute;bottom:-17px;font:500 9.5px var(--mono);color:var(--dim);transform:translateX(-50%)}
-
 /* experience */
 .tl{position:relative;border-left:1px solid var(--line2);margin-left:6px}
 .job{display:grid;grid-template-columns:170px 1fr;gap:20px;padding:0 0 26px 26px;position:relative}
@@ -239,13 +198,6 @@ h2 em{color:var(--teal)}
 .job .where button{background:none;border:0;color:var(--dim);font:inherit;cursor:pointer;margin-left:6px;border-bottom:1px dotted var(--dim)}
 .job .where button:hover{color:var(--teal);border-color:var(--teal)}
 .job p{font-size:14.5px;color:var(--body)}
-.certs{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
-@media (min-width:1280px){.certs{grid-template-columns:repeat(4,1fr)}}
-.cert{min-width:0}
-.cert{border:1px solid var(--line);border-radius:10px;padding:20px;background:var(--panel);box-shadow:var(--sh1);display:flex;gap:16px;align-items:center}
-.cert b{font:400 34px/1 var(--serif);color:var(--teal)}
-.cert span{font-size:14px;color:var(--muted)}
-
 /* contact */
 .contact h2{max-width:780px}
 .term{margin-top:26px;border:1px solid var(--line2);border-radius:10px;background:#121611;font:13px/1.7 var(--mono);overflow:hidden;max-width:760px}
@@ -276,38 +228,47 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
 /* reveal */
 .js .rv{opacity:0;transform:translateY(14px);transition:opacity .7s ease,transform .7s ease}
 .js .rv.in{opacity:1;transform:none}
-
-@media (max-width:1020px){
-  .hero .wrap{grid-template-columns:1fr}
-  .scope{max-width:520px}
-  .track{grid-column:1;max-width:520px}
-  .body{grid-template-columns:1fr}
-  .layers{display:none}
+.summary{display:grid;grid-template-columns:repeat(2,1fr);gap:18px 28px;margin-bottom:22px}
+.summary div{border-top:2px solid var(--teal);padding-top:12px}
+.summary b{font:400 26px var(--serif);display:block}
+.summary span{font-size:14px;color:var(--muted)}
+.kit{display:grid;grid-template-columns:110px 1fr;gap:12px;padding:16px 0;border-top:1px solid var(--line);align-items:start}
+.kl{font:500 11px var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.08em;padding-top:4px}
+.kit .tags{margin-top:0;padding-top:0}
+.tag.lg{font-size:12px;padding:5px 10px;color:var(--body);background:var(--panel)}
+.tag.lg b{color:var(--teal);font-weight:600;margin-right:4px}
+.tl::before{content:"";position:absolute;left:-1px;top:0;width:2px;height:calc(var(--p,0)*100%);background:var(--gold)}
+.job.seen::before{background:var(--gold);border-color:var(--gold)}
+.job.now::before{background:var(--teal);border-color:var(--teal)}
+.job.seen.now::before{background:var(--teal);border-color:var(--teal)}
+.card[data-leg],.card[data-place]{cursor:default}
+@media (max-width:1100px){
+  .app{display:block}
+  .hero{min-height:0;padding-top:36px;padding-bottom:30px}
+  .map{position:relative;top:auto;height:auto;border-left:0;border-top:4px solid #6B7339;border-bottom:4px solid #6B7339;padding:28px 18px 26px;gap:16px}
+  .scope{width:min(100%,440px)}
   .bar nav{display:none}
-  .bands{grid-template-columns:repeat(2,1fr)}
-  .summary{grid-template-columns:repeat(2,1fr)}
+  .pad{padding-left:28px;padding-right:28px}
 }
-
-@media screen and (max-width:1020px){
-  .hero{min-height:0;align-items:flex-start}
-  .hero .wrap{display:flex;flex-direction:column;align-items:stretch;gap:0}
-  .copy{display:contents}
-  .coord{order:1} h1{order:2;margin:14px 0 10px} .role{order:3;margin-bottom:18px}
-  .scope{order:4;width:100%;max-width:440px;margin:6px auto 22px}
-  .lede{order:5} .cta{order:6} .print-only{order:7} .stats{order:8} .track{order:9;max-width:440px;margin-left:auto;margin-right:auto}
-  h1 em{display:inline;margin-left:.25em} h1 br{display:none}
+@media screen and (max-width:1100px){
+  .app{display:flex;flex-direction:column;--gx:28px}
+  .hero{display:contents}
+  .hero>*{margin-left:var(--gx);margin-right:var(--gx)}
+  .coord{order:1;margin-top:34px} .hero h1{order:2;margin-top:14px;margin-bottom:10px} .role{order:3;margin-bottom:20px}
+  .map{order:4;margin-bottom:26px}
+  .lede{order:5} .cta{order:6} .print-only{order:7} .proof{order:8;margin-bottom:34px}
+  .rest{order:9}
 }
 @media (max-width:680px){
+  .app{--gx:18px}
   .wrap{padding:0 18px}
-  .hero{padding-top:76px}
-  .grid,.card.wide,.summary{grid-template-columns:1fr}
-  .certs{grid-template-columns:repeat(2,1fr)} .cert{flex-direction:column;align-items:flex-start;gap:6px}
-  .stats{grid-template-columns:repeat(2,1fr)} .stat:nth-child(2){border-right:0} .stat:nth-child(-n+2){border-bottom:1px solid var(--line)}
+  .pad{padding-left:18px;padding-right:18px}
+  h1{font-size:clamp(44px,13.5vw,64px)} h1 br{display:none} h1 em{margin-left:.22em}
+  .grid{grid-template-columns:1fr}
   .job{grid-template-columns:1fr;gap:4px}
-  .books{grid-template-columns:repeat(2,1fr);gap:14px}
+  .kit{grid-template-columns:1fr;gap:6px}
   .utc{display:none}
   .leg{font-size:10px} .leg b{font-size:11px}
-  .bands{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
@@ -318,38 +279,31 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
   @page{size:A4;margin:13mm 14mm}
   html{scroll-behavior:auto}
   body{background:#fff!important;color:#171E15;font-size:10pt;line-height:1.45}
-  body::before,.bar,.scope,.track,.layers,.pal,.toast,.term,.swipe,.figcap,.shot,.cta,.nda .btn,.spectrum,footer,.cover,[data-fly],.lnk,.coord{display:none!important}
-  .dk{--ink:#171E15;--body:#3C3D41;--muted:#5C5D62;--dim:#66676C;--teal:#5E662F;--amber:#765A0B;--gold:#765A0B;color:#171E15}
+  body::before,.bar,.map,.chips,.pal,.toast,.term,.swipe,.figcap,.shot,.cta,.nda .btn,footer,[data-fly],.lnk,.coord{display:none!important}
   .js .rv{opacity:1!important;transform:none!important}
-  .hero{min-height:0;padding:0 0 8pt;background:none!important;border-bottom:2pt solid #6B7339;display:block}
-  .hero .wrap{display:block;padding:0}
-  .wrap{max-width:none;padding:0}
+  .card[hidden]{display:flex!important}.nda[hidden]{display:flex!important}
+  .app{display:block;padding:0}.pad{padding:0}
+  .hero{min-height:0;padding:0 0 8pt;border-bottom:2pt solid #6B7339;display:block}
   h1{font-size:30pt;margin:0 0 2pt} h1 br{display:none} h1 em{margin-left:.2em}
   .role{margin-bottom:6pt;font-size:10.5pt}
   .lede{font-size:10.5pt;max-width:none;color:#3C3D41}
   .print-only{display:block}.pcontact{font:500 9pt var(--mono);color:#5E662F;margin-top:6pt}
-  .stats{margin-top:8pt;background:none;border-color:#D9D9D9}.stat{padding:5pt 8pt}.stat b{font-size:15pt}.stat span{font-size:7pt}
-  .body{display:block;padding-top:0}
+  .proof{margin-top:8pt;font-size:8pt}
   section{padding:10pt 0 4pt;border-top:1pt solid #D9D9D9;break-inside:auto}
   section:first-child{border-top:0;padding-top:8pt}
   .sh{margin-bottom:6pt;break-after:avoid}.meta{display:none}
-  #products{break-before:page}
   h2{font-size:17pt;margin-top:0} .sub{font-size:9.5pt;margin-top:2pt}
   .grid{display:grid;grid-template-columns:1fr 1fr;gap:6pt;align-items:start}
-  .card.wide{grid-column:1/-1}
-  .card,.band,.cert,.job,.book{box-shadow:none!important;break-inside:avoid}
+  .card,.job,.kit{box-shadow:none!important;break-inside:avoid}
   .card{border:1pt solid #D9D9D9;border-radius:4pt;padding:7pt 9pt;margin-bottom:0;gap:3pt;transform:none!important}
-  .card.wide{display:grid;grid-template-columns:1fr 1fr;gap:4pt 12pt;border-top:2pt solid #6B7339}
   .card h3{font-size:11.5pt}.card p,.card li{font-size:9.5pt}
   .tags{padding-top:2pt;gap:3pt}.tag{font-size:7.5pt;padding:0 4pt;background:none}
   .pill{font-size:7pt}
-  .nda{border:0;padding:0;margin:0;background:none}.nda p{font-size:9pt;font-style:italic}
-  .books{display:block}.book{display:block;margin-bottom:4pt}.book h3{font-size:12pt;display:inline}.book .bk{display:inline;margin-left:6pt}.book p{font-size:9pt}
+  .nda{border:0;padding:0;margin:4pt 0 0;background:none}.nda p{font-size:9pt;font-style:italic}
   .summary{grid-template-columns:repeat(2,1fr);gap:6pt;margin-bottom:8pt}.summary b{font-size:13pt}.summary span{font-size:9pt}
-  .bands{grid-template-columns:repeat(2,1fr);gap:6pt}.band{padding:6pt 8pt}.band h3{font-size:10pt;margin:2pt 0 4pt}
-  .tl{border-left:1pt solid #C4C4C7}.job{grid-template-columns:110pt 1fr;gap:8pt;padding:0 0 8pt 14pt}
+  .kit{grid-template-columns:70pt 1fr;gap:6pt;padding:5pt 0}
+  .tl{border-left:1pt solid #C4C4C7}.tl::before{display:none}.job{grid-template-columns:110pt 1fr;gap:8pt;padding:0 0 8pt 14pt}
   .job h3{font-size:11pt}.job p{font-size:9.5pt}.job .when{font-size:8.5pt}.job .where button{display:none}
-  .certs{grid-template-columns:repeat(4,1fr);gap:6pt}.cert{padding:6pt 8pt;flex-direction:column;align-items:flex-start;gap:2pt}.cert b{font-size:16pt}.cert span{font-size:8.5pt}
   .contact h2{font-size:14pt}
   a{text-decoration:none;color:inherit}
 }
@@ -361,164 +315,111 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
   <div class="wrap">
     <a class="brand" href="#top"><i></i>KASHIF&nbsp;RAZI <b>// GEO</b></a>
     <nav aria-label="Sections">
-      <a href="#projects">Work</a><a href="#products">Products</a><a href="#code">Code</a><a href="#books">Books</a><a href="#skills">Skills</a><a href="#experience">Career</a><a href="#contact">Contact</a>
+      <a href="#projects">Work</a><a href="#skills">Approach</a><a href="#experience">Career</a><a href="#contact">Contact</a>
     </nav>
     <button class="kbtn" id="palBtn" title="Open command palette (/ or Ctrl+K)">Command <kbd>/</kbd></button>
     <span class="utc" id="utc" aria-hidden="true">--:--:-- UTC</span>
   </div>
+  <i class="prog" id="prog"></i>
 </header>
 
-<div class="hero dk" id="top">
-  <div class="wrap">
-    <div class="copy">
-      <div class="coord">24.7136° N · 46.6753° E — RIYADH</div>
-      <h1>Kashif<br><em>Razi</em></h1>
-      <div class="role">Senior GIS Consultant <span>&amp;</span> Project Manager <span>/ PMP · PMI-PBA · PSM · PSPO</span></div>
-      <p class="lede" id="lede">I lead geospatial programmes end to end: managing projects, teams and clients, analysing business needs, and designing, developing and supporting GIS applications, from municipal platforms to enterprise imagery portals. I also manage, publish and catalogue geospatial data for government safety and security departments and municipal clients across Saudi Arabia, India and the UAE.</p>
-      <div class="cta">
-        <a class="btn primary" href="mailto:cartosat.kashif@gmail.com">✉ cartosat.kashif@gmail.com</a>
-        <a class="btn" href="#projects">View work ↓</a>
-        <button class="btn" type="button" data-print>⇩ Save as PDF</button>
-      </div>
-      <div class="print-only pcontact">cartosat.kashif@gmail.com · github.com/kashifrazi338 · kashifrazi338.github.io · Riyadh, Saudi Arabia</div>
-      <div class="stats">
-        <div class="stat"><b>2007</b><span>In geospatial since</span></div>
-        <div class="stat"><b>6</b><span>Organisations, 3 countries</span></div>
-        <div class="stat"><b>4</b><span>GIS products designed &amp; built</span></div>
-        <div class="stat"><b>PMP</b><span>+ PMI-PBA, PSM &amp; PSPO</span></div>
-      </div>
-    </div>
+<div class="app">
 
-    <div class="scope" id="scope">
-      <canvas id="globe" role="img" aria-label="Interactive globe showing Kashif's career locations in Mumbai, Dubai, Noida and Riyadh, with live day and night shading. Drag to rotate."></canvas>
-      <div class="hud h-tl">WGS 84 · Orthographic<br>Center <b id="hCenter">—</b></div>
-      <div class="hud h-tr"><span class="t" id="hUtc">—</span><br>Subsolar <b id="hSub">—</b></div>
-      <div class="hud h-bl">Cursor <b id="hCur">drag · hover</b><br>Sun elev. <b id="hCurSun">—</b></div>
-      <div class="hud h-br">Land samples <b id="hPts">—</b><br><span class="a">◆</span> Imaging satellite</div>
-    </div>
-
-    <div class="track">
-      <div class="legs" id="legs" role="group" aria-label="Career route"></div>
-      <div class="caption" id="caption" aria-live="polite"></div>
-      <div class="sunline" id="sunline">Computing solar position for Riyadh…</div>
-    </div>
+<div class="hero pad" id="top">
+  <div class="coord">24.7136° N · 46.6753° E — RIYADH</div>
+  <h1>Kashif<br><em>Razi</em></h1>
+  <div class="role">Senior GIS Consultant <span>&amp;</span> Project Manager</div>
+  <p class="lede">I run geospatial programmes end to end: teams, clients, requirements, applications and data, for government safety and security departments and municipal clients across Saudi Arabia, India and the UAE.</p>
+  <div class="cta">
+    <a class="btn primary" href="mailto:cartosat.kashif@gmail.com">✉ cartosat.kashif@gmail.com</a>
+    <a class="btn" href="#projects">View work ↓</a>
+    <button class="btn" type="button" data-print>⇩ Save as PDF</button>
   </div>
+  <div class="print-only pcontact">cartosat.kashif@gmail.com · github.com/kashifrazi338 · kashifrazi338.github.io · Riyadh, Saudi Arabia</div>
+  <div class="proof"><span><b>2007</b> in geospatial</span><span><b>6</b> organisations</span><span><b>3</b> countries</span><span><b>PMP</b> · PMI-PBA · PSM · PSPO</span></div>
 </div>
 
-<main class="wrap body">
-  <aside class="layers" aria-label="Table of contents">
-    <div class="lh"><span>LAYERS</span><span id="pct">0%</span></div>
-    <a href="#projects">Selected work<span>01</span></a>
-    <a href="#products">Products<span>02</span></a>
-    <a href="#code">Open source<span>03</span></a>
-    <a href="#books">Books<span>04</span></a>
-    <a href="#skills">Capabilities<span>05</span></a>
-    <a href="#experience">Career<span>06</span></a>
-    <a href="#certs">Certifications<span>07</span></a>
-    <a href="#contact">Contact<span>08</span></a>
-    <div class="prog"><i id="prog"></i></div>
-  </aside>
+<aside class="map dk" id="map" aria-label="Interactive career map">
+  <div class="scope" id="scope">
+    <canvas id="globe" role="img" aria-label="Interactive globe showing Kashif's career locations in Mumbai, Dubai, Noida and Riyadh, with live day and night shading. Drag to rotate."></canvas>
+    <div class="hud h-tl">WGS 84 · Orthographic<br>Center <b id="hCenter">—</b></div>
+    <div class="hud h-tr"><span class="t" id="hUtc">—</span><br>Subsolar <b id="hSub">—</b></div>
+    <div class="hud h-bl">Cursor <b id="hCur">drag · hover</b><br>Sun elev. <b id="hCurSun">—</b></div>
+    <div class="hud h-br">Land samples <b id="hPts">—</b><br><span class="a">◆</span> Imaging satellite</div>
+  </div>
+  <div class="track">
+    <div class="legs" id="legs" role="group" aria-label="Career route"></div>
+    <div class="caption" id="caption" aria-live="polite"></div>
+    <div class="sunline" id="sunline">Computing solar position for Riyadh…</div>
+  </div>
+</aside>
 
-  <div>
+<main class="rest pad">
+
 <section id="projects">
   <div class="sh rv">
-    <div class="meta"><span><b>LYR_01</b> selected_work</span><span>features: 5</span><span>extent: KSA · IN</span></div>
+    <div class="meta"><span><b>01</b> Work</span></div>
     <h2>Selected <em>work</em></h2>
   </div>
+  <div class="chips rv" role="group" aria-label="Filter work">
+    <button class="chip on" type="button" data-f="all" aria-pressed="true">All<i>12</i></button>
+    <button class="chip" type="button" data-f="delivery" aria-pressed="false">Delivery<i>4</i></button>
+    <button class="chip" type="button" data-f="products" aria-pressed="false">Products<i>4</i></button>
+    <button class="chip" type="button" data-f="opensource" aria-pressed="false">Open source<i>2</i></button>
+    <button class="chip" type="button" data-f="books" aria-pressed="false">Books<i>2</i></button>
+  </div>
   <div class="grid">
-    <article class="card wide rv">
-      <div>
-        <div class="k">National mapping <span class="pill g">● Current</span></div>
-        <h3>Government Project — National Mapping Programme</h3>
-        <p style="margin-top:8px">Project, team and client management on a national government programme, delivered through Neo Space Group. I turn client requirements into delivery plans, lead the production and QA teams, and hold suppliers to specification.</p>
-        <div class="tags" style="margin-top:14px"><span class="tag">Project management</span><span class="tag">Team leadership</span><span class="tag">Business analysis</span><span class="tag">Client management</span><span class="tag">Data QC</span><span class="tag">ArcGIS Pro</span></div>
-      </div>
-      <ul>
-        <li><b>Project &amp; team management:</b> plan the work, allocate resources, mentor and train the team, and track delivery against schedule</li>
-        <li><b>Client &amp; stakeholder management:</b> gather requirements and translate business needs into specifications, workflows and reports</li>
-        <li><b>Data management:</b> review, organise, publish and catalogue imagery and vector data as enterprise and web services</li>
-        <li><b>Quality &amp; troubleshooting:</b> QC of supplier deliveries, structured issue reports tracked to closure, and technical problem-solving for the team</li>
-      </ul>
+    <article class="card rv" data-cat="delivery" data-leg="5" data-cap="Government national mapping programme">
+      <div class="k">Delivery · National mapping <span class="pill g">● Current</span></div>
+      <h3>Government Project — National Mapping Programme</h3>
+      <p>Project, team and client management on a national programme: client requirements turned into delivery plans, production and QA teams led, suppliers held to specification.</p>
+      <div class="tags"><span class="tag">Project management</span><span class="tag">Business analysis</span><span class="tag">Data QC</span></div>
     </article>
-    <article class="card rv">
-      <div class="k">Govt. Safety &amp; Security · Imagery</div>
+    <article class="card rv" data-cat="delivery" data-leg="3" data-cap="Imagery management for a government safety and security department">
+      <div class="k">Delivery · Safety &amp; security</div>
       <h3>Government Safety &amp; Security Department — Imagery Management</h3>
-      <p>Enterprise imagery management for a government safety and security department: cataloguing, serving and exploiting large satellite and aerial imagery holdings.</p>
+      <p>Enterprise cataloguing, serving and exploitation of large satellite and aerial imagery holdings.</p>
       <div class="tags"><span class="tag">ERDAS Apollo</span><span class="tag">ERDAS Imagine</span><span class="tag">Imagery catalogue</span></div>
     </article>
-    <article class="card rv">
-      <div class="k">Government · Public safety</div>
+    <article class="card rv" data-cat="delivery" data-place="riyadh" data-cap="Public safety systems, Saudi Arabia">
+      <div class="k">Delivery · Public safety</div>
       <h3>Government Project — Public Safety Systems</h3>
       <p>Geospatial components of public safety systems for a government client in Saudi Arabia.</p>
-      <div class="tags"><span class="tag">ArcGIS Enterprise</span><span class="tag">Web GIS</span><span class="tag">Public safety</span></div>
+      <div class="tags"><span class="tag">ArcGIS Enterprise</span><span class="tag">Web GIS</span></div>
     </article>
-    <article class="card rv">
-      <div class="k">Smart city · Web GIS</div>
+    <article class="card rv" data-cat="delivery" data-place="jammu" data-cap="Jammu Smart City geospatial portal">
+      <div class="k">Delivery · Smart city</div>
       <h3>Jammu Smart City — Geospatial Portal</h3>
       <p>Web-based geospatial portal for the Jammu Smart City programme, India.</p>
       <div class="tags"><span class="tag">Web GIS</span><span class="tag">Portal</span><span class="tag">Smart city</span></div>
-      <button class="lnk" style="background:none;border:0;cursor:pointer;align-self:flex-start" data-fly="jammu">◎ Locate on globe</button>
     </article>
-    <article class="card rv">
-      <div class="k">Author · Technical textbook</div>
-      <h3><em>Remote Sensing Fundamentals</em> — Second Edition</h3>
-      <p>A practical guide to satellite imagery analysis and workflows, co-authored with Mazhar Hussain and published on Amazon. It includes 120 original figures and chapters on Google Earth Engine (JavaScript), UAV/drone remote sensing, and Python automation.</p>
-      <div class="tags"><span class="tag">GEE</span><span class="tag">GDAL</span><span class="tag">rasterio</span><span class="tag">scikit-learn</span><span class="tag">UAV</span></div>
-      <a class="lnk" href="https://www.amazon.com/dp/B0H2433SD2" target="_blank" rel="noopener">View on Amazon ↗</a>
-    </article>
-  </div>
-</section>
 
-<section id="products">
-  <div class="sh rv">
-    <div class="meta"><span><b>LYR_02</b> products</span><span>features: 4</span><span>source: proprietary</span></div>
-    <h2>Products I have <em>built</em></h2>
-    <p class="sub">Proprietary geospatial software I designed and developed. Source code, design and architecture are private.</p>
-  </div>
-  <div class="grid">
-    <article class="card rv">
-      <div class="k">Municipal platform · by KS GeoTech <span class="pill g">● Demo available</span></div>
+    <article class="card rv" data-cat="products" data-place="riyadh" data-cap="NASAQ municipal geospatial suite">
+      <div class="k">Product · Municipal platform <span class="pill g">● Demo available</span></div>
       <h3>NASAQ <span class="ar" lang="ar">نسق</span></h3>
-      <p>Municipal Geospatial Suite: one platform for city departments to run field operations, maps, citizen services and data quality.</p>
-      <ul><li><b>Nasaq Operations</b>: municipal work and field operations</li><li><b>Nasaq GIS</b>: web mapping and spatial data</li><li><b>Nasaq Services</b>: service requests and requesters</li><li><b>Nasaq GeoQC</b>: geospatial data quality control</li></ul>
-      <div class="tags"><span class="tag">Web GIS</span><span class="tag">Municipal</span><span class="tag">Government</span><span class="tag">Arabic / English</span></div>
+      <p>Municipal Geospatial Suite: one platform for city departments to run field operations, maps, citizen services and data quality. Arabic and English.</p>
+      <div class="tags"><span class="tag">Web GIS</span><span class="tag">Municipal</span><span class="tag">Government</span></div>
     </article>
-    <article class="card rv">
-      <div class="k">Imagery data management <span class="pill b">● Beta</span></div>
+    <article class="card rv" data-cat="products">
+      <div class="k">Product · Imagery data <span class="pill b">● Beta</span></div>
       <h3>KS GeoHub</h3>
-      <p>A geospatial data manager and portal for large imagery holdings, built on open OGC standards.</p>
-      <ul><li>Registers multi-GB imagery (ECW, IMG, GeoTIFF) in place from existing storage</li><li>Searchable catalogue and map explorer</li><li>Publishes standard OGC services for ArcGIS Pro, ERDAS IMAGINE and other clients</li><li>Role-based user access</li></ul>
-      <div class="tags"><span class="tag">OGC</span><span class="tag">Imagery catalogue</span><span class="tag">Data portal</span><span class="tag">Windows</span></div>
+      <p>Data manager and portal for large imagery holdings: registers multi-GB imagery in place, serves a searchable catalogue and publishes OGC services to ArcGIS Pro and ERDAS IMAGINE.</p>
+      <div class="tags"><span class="tag">OGC</span><span class="tag">Imagery catalogue</span><span class="tag">Data portal</span></div>
     </article>
-    <article class="card rv">
-      <div class="k">Imagery exploitation <span class="pill a">● In development</span></div>
+    <article class="card rv" data-cat="products">
+      <div class="k">Product · Imagery exploitation <span class="pill a">● In development</span></div>
       <h3>KS Prism</h3>
-      <p>A fast, lightweight workspace for viewing and exploiting satellite and aerial imagery. Companion product to KS GeoHub.</p>
-      <ul><li>Image viewing and exploitation in one workspace</li><li>Works alongside KS GeoHub as one suite</li><li>Roadmap: train-by-example feature extraction</li><li>Roadmap: on-the-fly change detection</li></ul>
-      <div class="tags"><span class="tag">Remote sensing</span><span class="tag">Feature extraction</span><span class="tag">Change detection</span></div>
+      <p>Lightweight workspace for viewing and exploiting satellite and aerial imagery, companion to KS GeoHub. Roadmap: train-by-example feature extraction and change detection.</p>
+      <div class="tags"><span class="tag">Remote sensing</span><span class="tag">Feature extraction</span></div>
     </article>
-    <article class="card rv" id="shadowCard">
-      <div class="k">Photogrammetric measurement <span class="pill g">● v3.9</span></div>
+    <article class="card rv" data-cat="products" id="shadowCard">
+      <div class="k">Product · Photogrammetry <span class="pill g">● v3.9</span></div>
       <h3>Shadow Height Batch</h3>
-      <p>Estimates object heights from their shadows in high-resolution satellite imagery, processed in batch.</p>
-      <ul><li>Object heights derived from shadow length and image geometry</li><li>Batch processing for large numbers of objects</li><li>Mature tool: version 3.9</li></ul>
-      <div class="tags"><span class="tag">Satellite imagery</span><span class="tag">Building heights</span><span class="tag">Batch processing</span></div>
+      <p>Estimates object heights from their shadows in high-resolution satellite imagery, processed in batch. Mature tool, version 3.9.</p>
+      <div class="tags"><span class="tag">Satellite imagery</span><span class="tag">Building heights</span><span class="tag">Batch</span></div>
     </article>
-  </div>
-  <div class="nda rv">
-    <p>Live demonstrations are available to employers and clients on request, under NDA.</p>
-    <a class="btn primary" href="mailto:cartosat.kashif@gmail.com?subject=Product%20demo%20request">Request a demo ✉</a>
-  </div>
-</section>
 
-<section id="code">
-  <div class="sh rv">
-    <div class="meta"><span><b>LYR_03</b> open_source</span><span>features: 2</span><span>tests: automated</span></div>
-    <h2>Open-source <em>tools</em></h2>
-    <p class="sub">Production workflows I use, rebuilt in open-source Python on synthetic data. Each one is tested automatically and documented.</p>
-  </div>
-  <div class="grid">
-    <article class="card rv">
+    <article class="card rv" data-cat="opensource">
       <div class="swipe" id="swipe">
         <picture><source srcset="assets/mosaic-balanced.webp" type="image/webp"><img src="assets/mosaic-balanced.jpg" alt="Colour-balanced, feathered mosaic output" width="481" height="481" loading="lazy" decoding="async"></picture>
         <picture><source srcset="assets/mosaic-raw.webp" type="image/webp"><img class="top" src="assets/mosaic-raw.jpg" alt="Raw multi-sensor mosaic with visible seams" width="481" height="481" loading="lazy" decoding="async"></picture>
@@ -527,110 +428,86 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
         <input type="range" min="0" max="100" value="50" aria-label="Compare raw and balanced mosaic">
       </div>
       <div class="figcap">Drag to compare · mean seam difference, demo set</div>
-      <div class="k">Python · Imagery</div>
+      <div class="k">Open source · Python</div>
       <h3>Imagery Mosaic Toolkit</h3>
-      <p>Inventory, global least-squares colour balancing, feathered mosaicking, lossless JPEG 2000 export and an automated seam QC report for multi-sensor tile sets. On the demo set, the mean seam difference falls from 21.5 to 0.3 DN.</p>
-      <div class="tags"><span class="tag">rasterio</span><span class="tag">GDAL</span><span class="tag">NumPy</span><span class="tag">JPEG 2000</span><span class="tag">pytest</span></div>
+      <p>Global least-squares colour balancing, feathered mosaicking, lossless JPEG 2000 export and an automated seam QC report. On the demo set the mean seam difference falls from 21.5 to 0.3 DN.</p>
+      <div class="tags"><span class="tag">rasterio</span><span class="tag">GDAL</span><span class="tag">pytest</span></div>
       <a class="lnk" href="https://github.com/kashifrazi338/imagery-mosaic-toolkit" target="_blank" rel="noopener">View on GitHub ↗</a>
     </article>
-    <article class="card rv">
+    <article class="card rv" data-cat="opensource">
       <a href="https://github.com/kashifrazi338/etod-obstacle-qc" target="_blank" rel="noopener"><picture><source srcset="assets/etod.webp" type="image/webp"><img class="shot" src="assets/etod.jpg" alt="Obstacle object QC report with verdict, issue counts by check and map of flagged obstacles" width="1000" height="913" loading="lazy" decoding="async"></picture></a>
       <div class="figcap">QC report output · verdict, issues by check, flagged obstacles</div>
-      <div class="k">Python · Aeronautical data</div>
+      <div class="k">Open source · Python</div>
       <h3>Obstacle Object Data QC</h3>
-      <p>14 configurable checks for obstacle datasets: attributes, coverage-area accuracy, height consistency, duplicates and geometry. Outputs a vendor-ready Excel issue log, an acceptance verdict and a GeoJSON of flagged obstacles.</p>
-      <div class="tags"><span class="tag">Shapely</span><span class="tag">pyproj</span><span class="tag">openpyxl</span><span class="tag">Obstacle objects</span><span class="tag">pytest</span></div>
+      <p>14 configurable checks for obstacle datasets. Outputs a vendor-ready Excel issue log, an acceptance verdict and a GeoJSON of flagged obstacles.</p>
+      <div class="tags"><span class="tag">Shapely</span><span class="tag">pyproj</span><span class="tag">pytest</span></div>
       <a class="lnk" href="https://github.com/kashifrazi338/etod-obstacle-qc" target="_blank" rel="noopener">View on GitHub ↗</a>
     </article>
-  </div>
-</section>
 
-<section id="books">
-  <div class="sh rv">
-    <div class="meta"><span><b>LYR_04</b> publications</span><span>features: 2</span><span>publisher: Amazon</span></div>
-    <h2>Published <em>books</em></h2>
-    <p class="sub">Published on Amazon as <b>Kashif Razi</b>: a technical textbook and a work of historical non-fiction.</p>
+    <article class="card rv" data-cat="books">
+      <div class="k">Book · Technical textbook</div>
+      <h3><em>Remote Sensing Fundamentals</em> — Second Edition</h3>
+      <p>A practical guide to satellite imagery analysis and workflows, co-authored with Mazhar Hussain. 120 original figures; Google Earth Engine, UAV remote sensing and Python automation.</p>
+      <div class="tags"><span class="tag">GEE</span><span class="tag">GDAL</span><span class="tag">UAV</span></div>
+      <a class="lnk" href="https://www.amazon.com/dp/B0H2433SD2" target="_blank" rel="noopener">View on Amazon ↗</a>
+    </article>
+    <article class="card rv" data-cat="books">
+      <div class="k">Book · Non-fiction, history</div>
+      <h3><em>The Day Nepal Died</em></h3>
+      <p>The Conspiracy That Killed a King and a Country.</p>
+      <a class="lnk" href="https://www.amazon.com/dp/B0FRY76GK6" target="_blank" rel="noopener">View on Amazon ↗</a>
+    </article>
   </div>
-  <div class="books rv">
-    <a class="book" href="https://www.amazon.com/dp/B0H2433SD2" target="_blank" rel="noopener">
-      <div class="cover c1"><img class="real" src="https://m.media-amazon.com/images/P/B0H2433SD2.01._SCLZZZZZZZ_.jpg" alt="Book cover" loading="lazy" referrerpolicy="no-referrer" onload="if(this.naturalWidth<60)this.remove()" onerror="this.remove()"><span class="ct">Remote Sensing Fundamentals</span><span class="ca">KASHIF RAZI</span></div>
-      <div class="bk">Technical · with Mazhar Hussain</div>
-      <h3 class="h4">Remote Sensing Fundamentals</h3>
-      <p>A Practical Guide to Satellite Imagery Analysis and Workflows — Second Edition</p>
-    </a>
-    <a class="book" href="https://www.amazon.com/dp/B0FRY76GK6" target="_blank" rel="noopener">
-      <div class="cover c2"><img class="real" src="https://m.media-amazon.com/images/P/B0FRY76GK6.01._SCLZZZZZZZ_.jpg" alt="Book cover" loading="lazy" referrerpolicy="no-referrer" onload="if(this.naturalWidth<60)this.remove()" onerror="this.remove()"><span class="ct">The Day Nepal Died</span><span class="ca">KASHIF RAZI</span></div>
-      <div class="bk">Non-fiction · History</div>
-      <h3 class="h4">The Day Nepal Died</h3>
-      <p>The Conspiracy That Killed a King and a Country</p>
-    </a>
+  <div class="nda rv" id="nda">
+    <p>Product demonstrations are available to employers and clients on request, under NDA.</p>
+    <a class="btn primary" href="mailto:cartosat.kashif@gmail.com?subject=Product%20demo%20request">Request a demo ✉</a>
   </div>
 </section>
 
 <section id="skills">
   <div class="sh rv">
-    <div class="meta"><span><b>LYR_05</b> capabilities</span><span>bands: 7</span><span>sensor: 19 years in the field</span></div>
-    <h2>Capability <em>bands</em></h2>
-    <p class="sub">Read like a multispectral sensor: each band captures one part of the work.</p>
+    <div class="meta"><span><b>02</b> Approach</span></div>
+    <h2>How I <em>work</em></h2>
   </div>
   <div class="summary rv">
-    <div><b>Lead</b><span>Project and team management for enterprise geospatial programmes: planning, resourcing, mentoring and delivery (PMP, Scrum).</span></div>
-    <div><b>Analyse</b><span>Business analysis and client management: requirements gathering, stakeholder communication, specifications and reporting (PMI-PBA).</span></div>
-    <div><b>Build</b><span>Design, develop and troubleshoot GIS applications, from municipal platforms to imagery portals, OGC services and Python tools.</span></div>
-    <div><b>Manage data</b><span>Geospatial data management, QC, publishing and cataloguing, including imagery catalogues and supplier deliveries.</span></div>
+    <div><b>Lead</b><span>Plan, resource, mentor and deliver enterprise geospatial programmes.</span></div>
+    <div><b>Analyse</b><span>Turn client needs into requirements, specifications and reports.</span></div>
+    <div><b>Build</b><span>Design, develop and support GIS applications, from municipal platforms to imagery portals.</span></div>
+    <div><b>Manage data</b><span>QC, publish and catalogue imagery and vector data, including supplier deliveries.</span></div>
   </div>
-  <div class="spectrum rv" aria-hidden="true"></div>
-  <div class="bands">
-    <div class="band rv" style="--c:#6f7bff"><div class="bn">B1<span>Enterprise</span></div><h3 class="h4">Enterprise &amp; Web GIS</h3><div class="tags"><span class="tag">ArcGIS Enterprise</span><span class="tag">ArcGIS Pro</span><span class="tag">Portal for ArcGIS</span><span class="tag">Web GIS</span><span class="tag">Geodatabases</span><span class="tag">Data publishing</span></div></div>
-    <div class="band rv" style="--c:#3fa0f0"><div class="bn">B2<span>Imagery</span></div><h3 class="h4">Remote sensing &amp; imagery</h3><div class="tags"><span class="tag">ERDAS Imagine</span><span class="tag">ERDAS Apollo</span><span class="tag">Photogrammetry</span><span class="tag">Imagery cataloguing</span><span class="tag">Pléiades / WorldView / GeoEye</span><span class="tag">UAV</span></div></div>
-    <div class="band rv" style="--c:#2fd0a8"><div class="bn">B3<span>Quality</span></div><h3 class="h4">Data quality &amp; aeronautical</h3><div class="tags"><span class="tag">Geospatial QC</span><span class="tag">Obstacle object QC</span><span class="tag">DVOF</span><span class="tag">Vendor acceptance</span><span class="tag">Issue reporting</span></div></div>
-    <div class="band rv" style="--c:#8ee05a"><div class="bn">B4<span>Code</span></div><h3 class="h4">Automation &amp; code</h3><div class="tags"><span class="tag">Python</span><span class="tag">GDAL</span><span class="tag">rasterio</span><span class="tag">scikit-learn</span><span class="tag">Google Earth Engine (JS)</span><span class="tag">Node.js</span></div></div>
-    <div class="band rv" style="--c:#f0d84a"><div class="bn">B5<span>Management</span></div><h3 class="h4">Management &amp; business analysis</h3><div class="tags"><span class="tag">Project management</span><span class="tag">Team management</span><span class="tag">Client management</span><span class="tag">Business analysis</span><span class="tag">Requirements gathering</span><span class="tag">Product ownership</span><span class="tag">Scrum</span><span class="tag">Team training</span></div></div>
-    <div class="band rv" style="--c:#f0903a"><div class="bn">B6<span>Product</span></div><h3 class="h4">Product development</h3><div class="tags"><span class="tag">Application design</span><span class="tag">Municipal GIS apps</span><span class="tag">Web GIS apps</span><span class="tag">OGC services</span><span class="tag">Desktop tools</span><span class="tag">Troubleshooting</span><span class="tag">Arabic / English UI</span></div></div>
-    <div class="band rv" style="--c:#e05050"><div class="bn">B7<span>Sectors</span></div><h3 class="h4">Sectors</h3><div class="tags"><span class="tag">Government safety &amp; security</span><span class="tag">National mapping</span><span class="tag">Public safety</span><span class="tag">Smart cities</span><span class="tag">Municipalities</span></div></div>
-  </div>
+  <div class="kit rv"><div class="kl">Toolbox</div><div class="tags">
+    <span class="tag">ArcGIS Enterprise</span><span class="tag">ArcGIS Pro</span><span class="tag">Portal for ArcGIS</span><span class="tag">Web GIS</span><span class="tag">Geodatabases</span><span class="tag">ERDAS Imagine</span><span class="tag">ERDAS Apollo</span><span class="tag">Photogrammetry</span><span class="tag">OGC services</span><span class="tag">Python</span><span class="tag">GDAL</span><span class="tag">Google Earth Engine</span><span class="tag">Node.js</span><span class="tag">Geospatial QC</span><span class="tag">Scrum</span><span class="tag">Requirements gathering</span><span class="tag">Arabic / English UI</span></div></div>
+  <div class="kit rv"><div class="kl">Sectors</div><div class="tags"><span class="tag">Government safety &amp; security</span><span class="tag">National mapping</span><span class="tag">Public safety</span><span class="tag">Smart cities</span><span class="tag">Municipalities</span></div></div>
+  <div class="kit rv"><div class="kl">Certified</div><div class="tags"><span class="tag lg"><b>PMP</b> Project Management Professional</span><span class="tag lg"><b>PMI-PBA</b> Business Analysis</span><span class="tag lg"><b>PSM</b> Scrum Master</span><span class="tag lg"><b>PSPO</b> Scrum Product Owner</span></div></div>
 </section>
 
 <section id="experience">
   <div class="sh rv">
-    <div class="meta"><span><b>LYR_06</b> career_track</span><span>vertices: 6</span><span>2007 → present</span></div>
+    <div class="meta"><span><b>03</b> Career</span><span>2007 → present</span></div>
     <h2>Career <em>track</em></h2>
   </div>
   <div class="tl">
-    <div class="job now rv"><div class="when">Jun 2023 — Present</div><div>
+    <div class="job now rv" data-leg="5" data-cap="Neo Space Group"><div class="when">Jun 2023 — Present</div><div>
       <h3>Neo Space Group</h3><div class="where">Senior GIS Consultant &amp; Project Manager · Riyadh<button data-leg="5">24.71°N 46.68°E</button></div>
-      <p>Project, team and client management on a government national mapping programme: requirements and business analysis, delivery planning, team leadership and training, data management and publishing, and QC of supplier deliveries.</p></div></div>
-    <div class="job rv"><div class="when">May 2022 — Aug 2023</div><div>
+      <p>Project, team and client management on a government national mapping programme: requirements, delivery planning, team leadership and training, data publishing and supplier QC.</p></div></div>
+    <div class="job rv" data-leg="4" data-cap="Hexagon India / Intergraph SG&amp;I"><div class="when">May 2022 — Aug 2023</div><div>
       <h3>Hexagon India / Intergraph SG&amp;I</h3><div class="where">Noida, India<button data-leg="4">28.54°N 77.39°E</button></div>
-      <p>Smart City GIS initiatives: requirements gathering, team coordination, UAT, client consultation and delivery of enterprise GIS and web-mapping services. Retained at the company's request after resignation to see a project through to completion.</p></div></div>
-    <div class="job rv"><div class="when">Aug 2013 — Dec 2021</div><div>
+      <p>Smart City GIS initiatives: requirements, team coordination, UAT and delivery of enterprise GIS and web-mapping services. Retained at the company's request after resignation to see a project through to completion.</p></div></div>
+    <div class="job rv" data-leg="3" data-cap="Atheeb Intergraph"><div class="when">Aug 2013 — Dec 2021</div><div>
       <h3>Atheeb Intergraph</h3><div class="where">Riyadh, Saudi Arabia · 8+ years<button data-leg="3">24.71°N 46.68°E</button></div>
-      <p>Designed, implemented and supported GIS and imagery solutions for government safety and security departments and municipal clients: centralised imagery management, data cataloguing and publishing, application configuration, troubleshooting, client support and user training.</p></div></div>
-    <div class="job rv"><div class="when">May 2011 — 2012</div><div>
+      <p>Designed, implemented and supported GIS and imagery solutions for government safety and security departments and municipal clients: imagery management, cataloguing and publishing, troubleshooting, client support and training.</p></div></div>
+    <div class="job rv" data-leg="2" data-cap="Genesys International"><div class="when">May 2011 — 2012</div><div>
       <h3>Genesys International</h3><div class="where">Mumbai, India<button data-leg="2">19.08°N 72.88°E</button></div></div></div>
-    <div class="job rv"><div class="when">Feb 2009 — Apr 2011</div><div>
+    <div class="job rv" data-leg="1" data-cap="Gulf Computers"><div class="when">Feb 2009 — Apr 2011</div><div>
       <h3>Gulf Computers</h3><div class="where">Dubai, UAE<button data-leg="1">25.20°N 55.27°E</button></div></div></div>
-    <div class="job rv"><div class="when">2007 — 2008</div><div>
+    <div class="job rv" data-leg="0" data-cap="Rolta India"><div class="when">2007 — 2008</div><div>
       <h3>Rolta India</h3><div class="where">Mumbai, India<button data-leg="0">19.08°N 72.88°E</button></div></div></div>
-  </div>
-</section>
-
-<section id="certs">
-  <div class="sh rv">
-    <div class="meta"><span><b>LYR_07</b> certifications</span><span>features: 4</span></div>
-    <h2><em>Certifications</em></h2>
-  </div>
-  <div class="certs">
-    <div class="cert rv"><b>PMP</b><span>Project Management Professional — PMI</span></div>
-    <div class="cert rv"><b>PBA</b><span>PMI Professional in Business Analysis</span></div>
-    <div class="cert rv"><b>PSM</b><span>Professional Scrum Master</span></div>
-    <div class="cert rv"><b>PSPO</b><span>Professional Scrum Product Owner</span></div>
   </div>
 </section>
 
 <section id="contact" class="contact">
   <div class="sh rv">
-    <div class="meta"><span><b>LYR_08</b> contact</span><span>status: open to roles</span></div>
+    <div class="meta"><span><b>04</b> Contact</span><span>open to roles</span></div>
     <h2>Open to senior GIS, remote sensing and geospatial <em>programme roles.</em></h2>
   </div>
   <div class="cta rv">
@@ -650,8 +527,8 @@ Riyadh, Saudi Arabia  24.7136°N 46.6753°E  (UTC+03:00)
 <span class="p">$</span> <span class="cur"></span></pre>
   </div>
 </section>
-  </div>
 </main>
+</div>
 
 <footer class="dk">
   <div class="wrap">
@@ -887,8 +764,8 @@ function updSun(){
   $('hSub').textContent=fmtLat(s.lat)+' '+fmtLon(s.lon);
   var r=elevAz(P.riyadh[0],P.riyadh[1],s), txt;
   if(r.el>0.5){var sh=10/Math.tan(r.el*D);
-    txt='Riyadh right now: sun at <b>'+r.el.toFixed(1)+'°</b> elevation, azimuth <b>'+r.az.toFixed(0)+'°</b>. A 10 m mast casts a <b>'+sh.toFixed(1)+' m</b> shadow. That relationship, run in reverse, is how <a href="#shadowCard">Shadow Height Batch</a> measures buildings.';}
-  else txt='Riyadh right now: the sun is <b>'+Math.abs(r.el).toFixed(1)+'°</b> below the horizon, so nothing casts a shadow. In daylight, <a href="#shadowCard">Shadow Height Batch</a> turns shadow length and sun angle into building heights.';
+    txt='Riyadh now: sun <b>'+r.el.toFixed(1)+'°</b> up, so a 10 m mast casts <b>'+sh.toFixed(1)+' m</b> of shadow. <a href="#shadowCard">Shadow Height Batch</a> runs this in reverse to measure buildings.';}
+  else txt='Riyadh now: sun <b>'+Math.abs(r.el).toFixed(1)+'°</b> below the horizon, no shadows. In daylight, <a href="#shadowCard">Shadow Height Batch</a> turns shadow length into building heights.';
   $('sunline').innerHTML=txt;
 }
 
@@ -952,12 +829,21 @@ if(reduce){for(var w=0;w<140;w++){sat.u+=0.012;} goLeg(LEGS.length-1,true);} els
 requestAnimationFrame(frame);
 window.__globe={view:view,flyTo:flyTo,goLeg:goLeg,P:P};
 
-/* fly buttons */
+/* map focus: click + scroll-linked */
+var mq=window.matchMedia('(min-width:1101px)'), lastFocus=null;
+function showMap(){ if(!mq.matches){var m=$('map'); if(m) m.scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'});} }
+function focusEl(el){
+  lastFocus=el; stopTour();
+  var lg=el.getAttribute('data-leg'), cap=el.getAttribute('data-cap');
+  if(lg!==null){goLeg(+lg,false); if(cap) $('caption').innerHTML='<b>'+LEGS[+lg].y+'</b> · '+cap.replace(/&/g,'&amp;')+' · '+LEGS[+lg].city;}
+  else{var p=P[el.getAttribute('data-place')]; activeLeg=-1; [].forEach.call(legBox.children,function(c){c.classList.remove('on')});
+    $('caption').innerHTML='<b>'+p[2]+'</b> · '+(cap||''); flyTo(p[0]-6,p[1]-8,1100);}
+}
 document.addEventListener('click',function(e){
-  var f=e.target.closest('[data-fly]'), g=e.target.closest('[data-leg]');
-  if(f){var p=P[f.getAttribute('data-fly')];stopTour();activeLeg=-1;[].forEach.call(legBox.children,function(c){c.classList.remove('on')});
-    $('caption').innerHTML='<b>'+p[2]+'</b> · Jammu Smart City geospatial portal';flyTo(p[0]-6,p[1]-8,1100);scrollTo({top:0,behavior:reduce?'auto':'smooth'});}
-  if(g){stopTour();goLeg(+g.getAttribute('data-leg'),true);scrollTo({top:0,behavior:reduce?'auto':'smooth'});}
+  var b=e.target.closest('.where button[data-leg]');
+  if(b){stopTour();goLeg(+b.getAttribute('data-leg'),true);showMap();return;}
+  if(!mq.matches||e.target.closest('a,button,input')) return;
+  var el=e.target.closest('[data-leg],[data-place]'); if(el) focusEl(el);
 });
 
 /* ================= Swipe comparator ================= */
@@ -968,9 +854,9 @@ document.addEventListener('click',function(e){
     (function an(t){var k=Math.min(1,(t-t0)/1800);var v=50+35*Math.sin(k*Math.PI*2)*(1-k);set(v);inp.value=v;if(k<1)requestAnimationFrame(an);})(t0);}},{threshold:.6});io.observe(sw);}
 })();
 
-/* ================= Layers panel / scroll spy / reveal ================= */
-var secs=['projects','products','code','books','skills','experience','certs','contact'].map(function(id){return document.getElementById(id)});
-var lnks=document.querySelectorAll('.layers a, .bar nav a');
+/* ================= Scroll spy / progress / route line ================= */
+var secs=['projects','skills','experience','contact'].map(function(id){return document.getElementById(id)});
+var lnks=document.querySelectorAll('.bar nav a'), jobs=[].slice.call(document.querySelectorAll('.job')), tl=document.querySelector('.tl');
 var tops=[], maxS=1;
 function measure(){tops=secs.map(function(s){return s.getBoundingClientRect().top+scrollY});maxS=Math.max(1,document.documentElement.scrollHeight-innerHeight);}
 addEventListener('resize',measure); addEventListener('load',function(){measure();spy();});
@@ -979,9 +865,11 @@ function spy(){
   if(!tops.length) measure();
   var y=scrollY+innerHeight*0.35, cur=null;
   secs.forEach(function(s,i){if(tops[i]<=y) cur=s.id;});
-  lnks.forEach(function(a){var h=a.getAttribute('href').slice(1);a.classList.toggle('on',h===cur||(cur==='certs'&&h==='experience'&&a.parentNode.tagName==='NAV'));});
-  var pc=Math.round(Math.max(0,Math.min(1,scrollY/maxS))*100);
-  $('pct').textContent=pc+'%'; $('prog').style.width=pc+'%';
+  lnks.forEach(function(a){a.classList.toggle('on',a.getAttribute('href').slice(1)===cur);});
+  $('prog').style.width=Math.round(Math.max(0,Math.min(1,scrollY/maxS))*100)+'%';
+  var r=tl.getBoundingClientRect(), mid=innerHeight*0.5;
+  tl.style.setProperty('--p',Math.max(0,Math.min(1,(mid-r.top)/r.height)).toFixed(3));
+  jobs.forEach(function(j){j.classList.toggle('seen',j.getBoundingClientRect().top<mid);});
 }
 addEventListener('scroll',function(){if(!spyQ){spyQ=true;requestAnimationFrame(function(){spyQ=false;spy();});}},{passive:true}); spy();
 if(window.ResizeObserver) new ResizeObserver(measure).observe(document.body);
@@ -989,6 +877,21 @@ if(!reduce&&'IntersectionObserver' in window){
   var ro=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');ro.unobserve(e.target);}})},{rootMargin:'0px 0px -8% 0px'});
   document.querySelectorAll('.rv').forEach(function(el){ro.observe(el)});
 } else document.querySelectorAll('.rv').forEach(function(el){el.classList.add('in')});
+
+/* ================= Work filter ================= */
+var chips=[].slice.call(document.querySelectorAll('.chip')), wcards=[].slice.call(document.querySelectorAll('#projects .card[data-cat]'));
+function setFilter(f){
+  chips.forEach(function(c){var on=c.getAttribute('data-f')===f;c.classList.toggle('on',on);c.setAttribute('aria-pressed',on?'true':'false');});
+  wcards.forEach(function(c){c.hidden=!(f==='all'||c.getAttribute('data-cat')===f);});
+  var nda=$('nda'); if(nda) nda.hidden=!(f==='all'||f==='products');
+  measure();
+}
+chips.forEach(function(c){c.addEventListener('click',function(){setFilter(c.getAttribute('data-f'))})});
+document.addEventListener('click',function(e){if(e.target.closest('a[href="#shadowCard"]')) setFilter('all');});
+if('IntersectionObserver' in window){
+  var lio=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting&&mq.matches&&!e.target.hidden&&e.target!==lastFocus) focusEl(e.target);});},{rootMargin:'-42% 0px -42% 0px'});
+  [].forEach.call(document.querySelectorAll('.job[data-leg],.card[data-leg],.card[data-place]'),function(el){lio.observe(el)});
+}
 
 /* ================= Command palette ================= */
 function toast(msg){var t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(function(){t.classList.remove('show')},1800);}
@@ -998,13 +901,13 @@ function copyMail(){var m='cartosat.kashif@gmail.com';
 $('copyMail').addEventListener('click',copyMail);
 document.querySelectorAll('[data-print]').forEach(function(b){b.addEventListener('click',function(){window.print()})});
 function flyCmd(k){return function(){closePal();stopTour();var idx=-1;for(var i=LEGS.length-1;i>=0;i--) if(LEGS[i].p===k){idx=i;break;}
-  scrollTo({top:0,behavior:reduce?'auto':'smooth'}); if(idx>=0) goLeg(idx,true); else {var p=P[k];flyTo(p[0]-6,p[1]-8,1100);}}}
+  showMap(); if(idx>=0) goLeg(idx,true); else {var p=P[k];flyTo(p[0]-6,p[1]-8,1100);}}}
+function filt(f){return function(){closePal();setFilter(f);go('projects')}}
 var CMDS=[
-  ['Selected work','go',function(){go('projects')}],['Products','go',function(){go('products')}],['Open-source tools','go',function(){go('code')}],
-  ['Books','go',function(){go('books')}],['Capabilities','go',function(){go('skills')}],['Career track','go',function(){go('experience')}],
-  ['Certifications','go',function(){go('certs')}],['Contact','go',function(){go('contact')}],
+  ['Selected work','go',filt('all')],['Products','go',filt('products')],['Open-source tools','go',filt('opensource')],['Books','go',filt('books')],
+  ['How I work','go',function(){go('skills')}],['Career track','go',function(){go('experience')}],['Contact','go',function(){go('contact')}],
   ['fly riyadh','globe',flyCmd('riyadh')],['fly dubai','globe',flyCmd('dubai')],['fly mumbai','globe',flyCmd('mumbai')],['fly noida','globe',flyCmd('noida')],['fly jammu','globe',flyCmd('jammu')],
-  ['play career tour','globe',function(){closePal();scrollTo({top:0,behavior:reduce?'auto':'smooth'});stopTour();tour(0);}],
+  ['play career tour','globe',function(){closePal();showMap();stopTour();tour(0);}],
   ['toggle satellite','globe',function(){closePal();showSat=!showSat;sat.trail=[];toast('Satellite '+(showSat?'on':'off'))}],
   ['toggle day/night terminator','globe',function(){closePal();showTerm=!showTerm;toast('Terminator '+(showTerm?'on':'off'))}],
   ['email Kashif','contact',function(){closePal();location.href='mailto:cartosat.kashif@gmail.com'}],
