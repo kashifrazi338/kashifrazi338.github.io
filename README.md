@@ -30,7 +30,7 @@ I lead geospatial programmes end to end: **project, team and client management**
 
 **Enterprise & Web GIS** — ArcGIS Enterprise · ArcGIS Pro · Portal · Geodatabases
 **Imagery & RS** — ERDAS Imagine · ERDAS Apollo · Photogrammetry · Imagery cataloguing · UAV
-**Data quality** — Geospatial QC · Obstacle object QC · DVOF · Vendor acceptance
+**Data quality** — Geospatial QC · DVOF · Vendor acceptance
 **Code** — Python · GDAL · rasterio · scikit-learn · Google Earth Engine (JS) · Node.js
 **Management** — Project management (PMP) · Team management · Client management · Business analysis (PMI-PBA) · Scrum · Product ownership · Team training
 **Applications** — Municipal GIS platforms · Web GIS apps · OGC services · Application design · Troubleshooting
