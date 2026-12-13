@@ -62,6 +62,19 @@ In dense blocks, narrow gaps between buildings still look like minaret shadows, 
 About 200-300 labelled examples from your own imagery should improve it clearly.
 Shadows that fall into a dark courtyard or onto another building's shadow cannot be seen - those minarets are missed.
 
+NEW IN 3.13 - SIMPLER WINDOW
+The window now has three tabs. Normally only the Run tab is needed:
+  1  What to measure   - heights of my objects (points file), or find objects automatically (minarets, pylons, towers,
+                          water towers; optional area)
+  2  Image              - file or service URL; 'Sign in...' only for protected services
+  3  Height data        - nDSM (e.g. Vo_All_Ndsm.shp) and / or image metadata footprints; the sun elevation or image date
+                          only if you have neither. A blue line says where the sun angle will come from.
+  4  Output folder
+'More settings' holds everything else (search radius, longest shadow, reference heights, Google Earth, second image ...).
+'Tools' holds training, 'Correct heights of a result' and 'Make light files'.
+With only the nDSM objects (no metadata, no sun), the sun is measured from their shadows; if that is not possible the run
+stops with a message instead of giving wrong heights.
+
 NEW IN 3.12.2 - nDSM POLYGONS FROM RASTER TO POLYGON (gridcode)
 - The nDSM height field is also found when it is called gridcode / grid_code / value (ArcGIS Raster to Polygon output,
   e.g. fields Id, gridcode, DEM_Name, Shape_Leng, Shape_Area).

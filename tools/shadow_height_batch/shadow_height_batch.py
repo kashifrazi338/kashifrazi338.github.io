@@ -87,7 +87,7 @@ import shapefile
 from PIL import Image, ImageDraw, ImageFont
 
 APP = "Shadow Height Batch"
-VERSION = "3.12.2"
+VERSION = "3.13"
 D2R, R2D = math.pi / 180.0, 180.0 / math.pi
 FT = 3.28084
 # automatic modes: minaret / mast shadows are 1.4-2.5 m wide; gaps between buildings and kerb lines are thinner
@@ -1716,7 +1716,16 @@ def known_objects(opt, img, log=print, min_h=12.0, max_foot=150.0):
 
 
 def known_object_calibration(img, opt, shaz_at, log=print, progress=lambda f: None, stop=lambda: False):
-    """Measure the shadows of the known-height objects in the image -> local sun table (or None)."""
+    """Measure the shadows of the known-height objects in the image -> local sun table (or None). When the sun was only
+    provisional (nothing else given), a failed calibration stops the run instead of giving wrong heights."""
+    cal = _known_object_calibration(img, opt, shaz_at, log, progress, stop)
+    if cal is None and opt.get("_sun_provisional"):
+        raise ValueError("The sun could not be measured from the nDSM objects here (too few clean shadows - see the log). "
+                         "Add the image metadata footprints, or type the sun elevation or the image date.")
+    return cal
+
+
+def _known_object_calibration(img, opt, shaz_at, log=print, progress=lambda f: None, stop=lambda: False):
     if not opt.get("calibrate_known", True):
         return None
     objs = known_objects(opt, img, log)
@@ -6137,114 +6146,186 @@ def gui():
     cv.bind("<Configure>", lambda e: cv.itemconfigure(_win, width=e.width))
     cv.bind_all("<MouseWheel>", lambda e: cv.yview_scroll(int(-e.delta / 120), "units") if str(e.widget).startswith(str(outer)) else None)
 
-    jf = ttk.LabelFrame(frm, text="What to do", padding=8); jf.grid(row=0, column=0, columnspan=3, sticky="we", pady=(0, 6))
-    ttk.Radiobutton(jf, text="Measure heights at my points (points file required)", variable=job, value="points").grid(row=0, column=0, sticky="w")
-    ttk.Radiobutton(jf, text="AUTOMATIC: find minarets around every mosque (built-in Saudi/Gulf mosque list, or your own mosques file)",
-                    variable=job, value="mosques").grid(row=1, column=0, sticky="w")
-    ttk.Radiobutton(jf, text="AUTOMATIC: scan the whole image / area for any thin shadow (open ground only - in towns it finds walls and car rows)",
-                    variable=job, value="scan").grid(row=2, column=0, sticky="w")
-    ttk.Radiobutton(jf, text="AUTOMATIC: pylons, towers, masts, water towers (built-in OpenStreetMap list) + minarets - only these objects",
-                    variable=job, value="structures").grid(row=5, column=0, sticky="w")
-    kf = ttk.Frame(jf); kf.grid(row=6, column=0, sticky="w", padx=22)
-    kinds_v = {k: tk.BooleanVar(value=True) for k in ("pylon", "tower", "water", "minaret")}
-    for k, lab in (("pylon", "power pylons"), ("tower", "towers / masts / telecom"), ("water", "water towers / tanks"), ("minaret", "minarets (mosques)")):
-        ttk.Checkbutton(kf, text=lab, variable=kinds_v[k]).pack(side="left", padx=4)
-    ttk.Radiobutton(jf, text="TRAIN: learn from reviewed results (labels CSV saved from the review page, or results folders)",
-                    variable=job, value="train").grid(row=3, column=0, sticky="w")
-    tf = ttk.Frame(jf); tf.grid(row=4, column=0, sticky="we")
-    ttk.Label(tf, text="Results folder(s) to learn from:").pack(side="left")
-    ttk.Entry(tf, textvariable=v["train"], width=58).pack(side="left", padx=4)
-    def add_train():
-        d = filedialog.askdirectory()
-        if d:
-            v["train"].set((v["train"].get() + ";" if v["train"].get().strip() else "") + d)
-    ttk.Button(tf, text="Add folder...", command=add_train).pack(side="left")
-    def add_train_file():
-        for f_ in filedialog.askopenfilenames(filetypes=[("Labels CSV (review page)", "*.csv"), ("All", "*.*")]):
-            v["train"].set((v["train"].get() + ";" if v["train"].get().strip() else "") + f_)
-    ttk.Button(tf, text="Add file...", command=add_train_file).pack(side="left", padx=4)
+    # ---------------------------------------------------------------- simple layout: Run / More settings / Tools
+    nb = ttk.Notebook(frm); nb.grid(row=0, column=0, sticky="nsew"); frm.columnconfigure(0, weight=1)
+    tab_run, tab_more, tab_tools = (ttk.Frame(nb, padding=10) for _ in range(3))
+    nb.add(tab_run, text="  Run  "); nb.add(tab_more, text="  More settings  "); nb.add(tab_tools, text="  Tools  ")
+    vec = [("Points / areas", "*.csv *.txt *.shp *.kml *.kmz"), ("All", "*.*")]
+    grey = "#555"
 
-    def row(r, label, var, browse=None, width=60):
-        ttk.Label(frm, text=label).grid(row=r, column=0, sticky="w", pady=3)
-        ttk.Entry(frm, textvariable=var, width=width).grid(row=r, column=1, sticky="we", pady=3)
+    def entry_row(parent, r, label, var, browse=None, hint=None, width=62, col0=0):
+        ttk.Label(parent, text=label).grid(row=r, column=col0, sticky="w", pady=2, padx=(0, 6))
+        ttk.Entry(parent, textvariable=var, width=width).grid(row=r, column=col0 + 1, sticky="we", pady=2)
         if browse:
-            ttk.Button(frm, text="Browse...", command=browse).grid(row=r, column=2, padx=4)
-    vec = [("Vector", "*.csv *.txt *.shp *.kml *.kmz"), ("All", "*.*")]
-    row(1, "Image (file / URL / GE)", v["image"], lambda: v["image"].set(filedialog.askopenfilename(filetypes=[("Images", "*.tif *.tiff *.jp2 *.img *.ecw *.sid *.jpg *.jpeg *.png *.kml *.kmz"), ("All", "*.*")])))
-    row(2, "Points or GE paths", v["points"], lambda: v["points"].set(filedialog.askopenfilename(filetypes=vec)))
-    row(3, "Mosques file (optional)", v["mosques"], lambda: v["mosques"].set(filedialog.askopenfilename(filetypes=vec)))
-    row(4, "Limit to area (optional)", v["area"], lambda: v["area"].set(filedialog.askopenfilename(filetypes=vec)))
-    row(5, "Output folder", v["out"], lambda: v["out"].set(filedialog.askdirectory()))
-    row(10, "Google Earth view (KML)", v["geview"], lambda: v["geview"].set(filedialog.askopenfilename(filetypes=[("Google Earth", "*.kml *.kmz"), ("All", "*.*")])))
-    row(12, "nDSM raster (optional)", v["ndsm"], lambda: v["ndsm"].set(filedialog.askopenfilename(filetypes=[("nDSM raster or objects with nDSM height", "*.tif *.tiff *.img *.vrt *.asc *.geojson *.shp *.csv"), ("All", "*.*")])))
-    nf = ttk.Frame(frm); nf.grid(row=13, column=1, sticky="w")
-    ttk.Label(nf, text="points mode: height = highest nDSM (DSM - DTM) cell within").pack(side="left")
+            ttk.Button(parent, text="Browse...", command=browse).grid(row=r, column=col0 + 2, padx=4)
+        if hint:
+            ttk.Label(parent, text=hint, foreground=grey).grid(row=r + 1, column=col0 + 1, columnspan=2, sticky="w")
+
+    # 1 - what
+    simple_job = tk.StringVar(value="points")
+    s1 = ttk.LabelFrame(tab_run, text="1   What to measure", padding=8); s1.grid(row=0, column=0, sticky="we", pady=(0, 8))
+    ttk.Radiobutton(s1, text="Heights of my objects (points file)", variable=simple_job, value="points").grid(row=0, column=0, columnspan=3, sticky="w")
+    entry_row(s1, 1, "      Points file", v["points"], lambda: v["points"].set(filedialog.askopenfilename(filetypes=vec) or v["points"].get()),
+              "CSV (name, lat, lon), shapefile or KML - e.g. your VO / obstacle points")
+    ttk.Radiobutton(s1, text="Find objects automatically:", variable=simple_job, value="auto").grid(row=3, column=0, sticky="w", pady=(8, 0))
+    kf = ttk.Frame(s1); kf.grid(row=3, column=1, columnspan=2, sticky="w", pady=(8, 0))
+    kinds_v = {k: tk.BooleanVar(value=True) for k in ("minaret", "pylon", "tower", "water")}
+    for k, lab in (("minaret", "minarets"), ("pylon", "power pylons"), ("tower", "towers / masts"), ("water", "water towers")):
+        ttk.Checkbutton(kf, text=lab, variable=kinds_v[k]).pack(side="left", padx=4)
+    entry_row(s1, 4, "      Area (optional)", v["area"], lambda: v["area"].set(filedialog.askopenfilename(filetypes=vec) or v["area"].get()),
+              "KML / shapefile / CSV - its extent is searched (blank = the whole image)")
+    s1.columnconfigure(1, weight=1)
+
+    # 2 - image
+    s2 = ttk.LabelFrame(tab_run, text="2   Image", padding=8); s2.grid(row=1, column=0, sticky="we", pady=(0, 8))
+    ttk.Entry(s2, textvariable=v["image"], width=70).grid(row=0, column=0, sticky="we")
+    ttk.Button(s2, text="File...", command=lambda: v["image"].set(filedialog.askopenfilename(filetypes=[(
+        "Images", "*.tif *.tiff *.jp2 *.img *.ecw *.sid *.jpg *.jpeg *.png *.kml *.kmz"), ("All", "*.*")]) or v["image"].get())).grid(row=0, column=1, padx=4)
+    ttk.Button(s2, text="Sign in...", command=lambda: signin_dialog()).grid(row=0, column=2)
+    ttk.Label(s2, foreground=grey, text="GeoTIFF / JP2 file, or a service URL (WMS, WMTS, ArcGIS, Esri basemap)").grid(row=1, column=0, columnspan=3, sticky="w")
+    s2.columnconfigure(0, weight=1)
+
+    # 3 - height data
+    s3 = ttk.LabelFrame(tab_run, text="3   Height data (optional - makes the heights correct)", padding=8); s3.grid(row=2, column=0, sticky="we", pady=(0, 8))
+    entry_row(s3, 0, "nDSM", v["ndsm"], lambda: v["ndsm"].set(filedialog.askopenfilename(filetypes=[(
+        "nDSM objects or raster", "*.shp *.csv *.geojson *.tif *.tiff *.img"), ("All", "*.*")]) or v["ndsm"].get()),
+        "e.g. Vo_All_Ndsm.shp (objects with their height) or an nDSM raster")
+    entry_row(s3, 2, "Image metadata", v["meta"], lambda: v["meta"].set(";".join(filedialog.askopenfilenames(filetypes=[(
+        "Footprints", "*.shp *.geojson"), ("All", "*.*")])) or v["meta"].get()),
+        "Strip shapefile(s) with sun_elev, acq_date, off_nadir, sensor")
+    sf3 = ttk.Frame(s3); sf3.grid(row=4, column=1, columnspan=2, sticky="w", pady=(4, 0))
+    ttk.Label(s3, text="Sun elevation").grid(row=4, column=0, sticky="w", pady=(4, 0))
+    ttk.Entry(sf3, textvariable=v["elev"], width=8).pack(side="left")
+    ttk.Label(sf3, text="deg      or image date").pack(side="left", padx=(4, 4))
+    ttk.Entry(sf3, textvariable=v["date"], width=12).pack(side="left")
+    ttk.Label(sf3, text="(YYYY-MM-DD)  only without metadata / nDSM", foreground=grey).pack(side="left", padx=6)
+    s3.columnconfigure(1, weight=1)
+    sun_info = tk.StringVar()
+    ttk.Label(s3, textvariable=sun_info, foreground="#1a5fb4", wraplength=760, justify="left").grid(row=5, column=0, columnspan=3, sticky="w", pady=(6, 0))
+
+    # 4 - output
+    s4 = ttk.LabelFrame(tab_run, text="4   Output folder", padding=8); s4.grid(row=3, column=0, sticky="we")
+    ttk.Entry(s4, textvariable=v["out"], width=70).grid(row=0, column=0, sticky="we")
+    ttk.Button(s4, text="Browse...", command=lambda: v["out"].set(filedialog.askdirectory() or v["out"].get())).grid(row=0, column=1, padx=4)
+    ttk.Label(s4, foreground=grey, text="Blank = a folder 'shadow_height_output' next to the image").grid(row=1, column=0, sticky="w")
+    s4.columnconfigure(0, weight=1)
+    tab_run.columnconfigure(0, weight=1)
+
+    def explain_sun(*_):
+        has_meta, has_nd, svc = bool(v["meta"].get().strip()), bool(v["ndsm"].get().strip()), is_service(v["image"].get().strip())
+        nd_vec = has_nd and is_ndsm_vector(v["ndsm"].get().strip())
+        if has_meta and nd_vec:
+            t = "Sun: from the metadata strip of each object, checked against the shadows of your nDSM objects (wrong strips are replaced)."
+        elif has_meta:
+            t = "Sun: from the metadata strip of each object."
+        elif nd_vec:
+            t = "Sun: measured from the shadows of your nDSM objects, area by area."
+        elif v["elev"].get().strip():
+            t = f"Sun: {v['elev'].get().strip()} deg for the whole image."
+        elif v["date"].get().strip():
+            t = f"Sun: worked out from the date {v['date'].get().strip()} and the shadow direction."
+        elif svc:
+            t = "Sun: from the service's acquisition dates (Esri World Imagery and ArcGIS services) - add nDSM objects for correct heights."
+        else:
+            t = "Sun: not given yet - add image metadata, nDSM objects, or type the sun elevation / image date."
+        sun_info.set(t)
+    for k_ in ("meta", "ndsm", "elev", "date", "image"):
+        v[k_].trace_add("write", explain_sun)
+    explain_sun()
+
+    # ---------------------------------------------------------------- More settings
+    mf = tab_more
+    r_ = 0
+    ttk.Label(mf, text="Normally nothing here needs changing.", foreground=grey).grid(row=r_, column=0, columnspan=3, sticky="w"); r_ += 1
+    of = ttk.LabelFrame(mf, text="Measuring", padding=8); of.grid(row=r_, column=0, columnspan=3, sticky="we", pady=4); r_ += 1
+    opts = (("Report heights above (m)", "minh"), ("Longest shadow (m)", "maxsh"), ("Search radius around each point (m)", "search"),
+            ("Shadow direction deg (blank = detect)", "az"), ("Image time HH:MM (with the date)", "time"), ("Time zone (h from UTC)", "tz"),
+            ("Your data minus image, north (m)", "dn"), ("Your data minus image, east (m)", "de"))
+    for i, (lab, k) in enumerate(opts):
+        ttk.Label(of, text=lab).grid(row=i // 2, column=(i % 2) * 2, sticky="w", padx=4, pady=2)
+        ttk.Entry(of, textvariable=v[k], width=10).grid(row=i // 2, column=(i % 2) * 2 + 1, sticky="w", pady=2)
+    cal_known = tk.BooleanVar(value=True); view_corr = tk.BooleanVar(value=True); scan_any = tk.BooleanVar(value=False)
+    cf = ttk.LabelFrame(mf, text="Corrections", padding=8); cf.grid(row=r_, column=0, columnspan=3, sticky="we", pady=4); r_ += 1
+    ttk.Checkbutton(cf, variable=cal_known, text="Calibrate the sun from the nDSM objects' shadows").grid(row=0, column=0, columnspan=3, sticky="w")
+    ttk.Checkbutton(cf, variable=view_corr, text="Correct for the shadow part hidden by the leaning object (needs satellite angles in the metadata)").grid(row=1, column=0, columnspan=3, sticky="w")
+    entry_row(cf, 2, "Reference heights", v["ref"], lambda: v["ref"].set(filedialog.askopenfilename(filetypes=[("Points with heights", "*.shp *.csv *.txt"), ("All", "*.*")]) or v["ref"].get()),
+              "eTOD / survey heights, or a result with ACTUAL_H typed in - results are corrected to them", width=50)
+    xf = ttk.LabelFrame(mf, text="Automatic search", padding=8); xf.grid(row=r_, column=0, columnspan=3, sticky="we", pady=4); r_ += 1
+    entry_row(xf, 0, "Mosques file", v["mosques"], lambda: v["mosques"].set(filedialog.askopenfilename(filetypes=vec) or v["mosques"].get()),
+              "Blank = the built-in Saudi / Gulf mosque list", width=50)
+    ttk.Checkbutton(xf, text="Also list candidates rated 'unlikely' (normally walls, kerbs, car rows)", variable=show_unl).grid(row=2, column=0, columnspan=3, sticky="w")
+    ttk.Checkbutton(xf, text="Instead: scan for ANY thin shadow (open ground only - in towns it finds walls and car rows)", variable=scan_any).grid(row=3, column=0, columnspan=3, sticky="w")
+    pf = ttk.LabelFrame(mf, text="Points mode with an nDSM raster", padding=8); pf.grid(row=r_, column=0, columnspan=3, sticky="we", pady=4); r_ += 1
+    nf = ttk.Frame(pf); nf.grid(row=0, column=0, sticky="w")
+    ttk.Label(nf, text="Height = highest nDSM cell within").pack(side="left")
     ttk.Entry(nf, textvariable=v["ndsmr"], width=5).pack(side="left", padx=4)
-    ttk.Label(nf, text="m of each point; the shadow is the cross-check. Image may be blank.").pack(side="left")
-    cal_known = tk.BooleanVar(value=True)
-    ttk.Checkbutton(frm, variable=cal_known, text="nDSM objects (shapefile / CSV of points or polygons): measure their shadows and calibrate the sun "
-                    "from them, per area").grid(row=19, column=1, columnspan=2, sticky="w")
-    row(14, "Reference heights (optional)", v["ref"], lambda: v["ref"].set(filedialog.askopenfilename(filetypes=[("Points with heights", "*.shp *.csv *.txt"), ("All", "*.*")])))
-    ttk.Label(frm, foreground="#555", wraplength=760, text="Objects whose correct height you know (eTOD / survey obstacles, or a result where you typed ACTUAL_H): "
-              "3 or more inside the area. The heights of all results are corrected to match them (sun error and shadow-length error).").grid(row=15, column=1, columnspan=2, sticky="w")
-    row(16, "Image metadata footprints", v["meta"], lambda: v["meta"].set(";".join(filedialog.askopenfilenames(filetypes=[("Footprints", "*.shp *.geojson *.json"), ("All", "*.*")])) or v["meta"].get()))
-    view_corr = tk.BooleanVar(value=True)
-    ttk.Checkbutton(frm, variable=view_corr, text="Correct for the shadow part hidden by the leaning object (satellite angles)").grid(row=17, column=1, columnspan=2, sticky="w")
-    ttk.Label(frm, foreground="#555", wraplength=760, text="Strip / scene footprints with sun elevation and azimuth (and satellite angles): every object gets the "
-              "sun of the strip it lies in - the Sun elevation box above is then not used.").grid(row=18, column=1, columnspan=2, sticky="w")
-    gf = ttk.Frame(frm); gf.grid(row=11, column=1, sticky="w")
-    ttk.Label(gf, text="for a Google Earth screenshot (JPG). Pixel size m (optional, from the scale bar):").pack(side="left")
+    ttk.Label(nf, text="m of each point (the image may be blank; the shadow is then a cross-check)").pack(side="left")
+    gef = ttk.LabelFrame(mf, text="Google Earth screenshot", padding=8); gef.grid(row=r_, column=0, columnspan=3, sticky="we", pady=4); r_ += 1
+    entry_row(gef, 0, "View (KML)", v["geview"], lambda: v["geview"].set(filedialog.askopenfilename(filetypes=[("Google Earth", "*.kml *.kmz"), ("All", "*.*")]) or v["geview"].get()), width=50)
+    gf = ttk.Frame(gef); gf.grid(row=1, column=1, sticky="w")
+    ttk.Label(gf, text="Pixel size m (optional, from the scale bar):").pack(side="left")
     ttk.Entry(gf, textvariable=v["gegsd"], width=8).pack(side="left", padx=4)
-    sf = ttk.LabelFrame(frm, text="Second image check (optional) - basemap / WMS / WMTS / ArcGIS MapServer URL, or an image file of another date", padding=6)
-    sf.grid(row=9, column=0, columnspan=3, sticky="we", pady=4)
-    ttk.Entry(sf, textvariable=v["second"], width=78).grid(row=0, column=0, columnspan=5, sticky="we")
-    ttk.Button(sf, text="File...", command=lambda: v["second"].set(filedialog.askopenfilename(filetypes=[("Images", "*.tif *.tiff *.jp2"), ("All", "*.*")]))).grid(row=0, column=5, padx=4)
-    ttk.Label(sf, text="token (if the service needs one)").grid(row=1, column=0, sticky="w"); ttk.Entry(sf, textvariable=v["token"], width=22).grid(row=1, column=1, sticky="w")
-    ttk.Label(sf, text="its sun elevation / shadow dir. (blank = calibrate)").grid(row=1, column=2, sticky="e")
-    ttk.Entry(sf, textvariable=v["elev2"], width=6).grid(row=1, column=3, sticky="w"); ttk.Entry(sf, textvariable=v["az2"], width=6).grid(row=1, column=4, sticky="w")
+    sf = ttk.LabelFrame(mf, text="Second image check (another date: file or service URL)", padding=8); sf.grid(row=r_, column=0, columnspan=3, sticky="we", pady=4); r_ += 1
+    ttk.Entry(sf, textvariable=v["second"], width=60).grid(row=0, column=0, columnspan=4, sticky="we")
+    ttk.Button(sf, text="File...", command=lambda: v["second"].set(filedialog.askopenfilename(filetypes=[("Images", "*.tif *.tiff *.jp2"), ("All", "*.*")]) or v["second"].get())).grid(row=0, column=4, padx=4)
+    ttk.Label(sf, text="its sun elevation / shadow direction (blank = calibrate)").grid(row=1, column=0, sticky="w")
+    ttk.Entry(sf, textvariable=v["elev2"], width=6).grid(row=1, column=1, sticky="w"); ttk.Entry(sf, textvariable=v["az2"], width=6).grid(row=1, column=2, sticky="w")
+    ttk.Checkbutton(mf, text="Imagery service: also save the imagery as a GeoTIFF (slower, uses disk)", variable=keep_img).grid(row=r_, column=0, columnspan=3, sticky="w", pady=4); r_ += 1
+    mf.columnconfigure(0, weight=1)
+
+    # ---------------------------------------------------------------- sign-in (protected services)
     win_auth = tk.BooleanVar(value=False)
-    af = ttk.Frame(sf); af.grid(row=2, column=0, columnspan=6, sticky="w", pady=(4, 0))
-    ttk.Label(af, text="Sign-in for protected services (image and second image) - the account you use in ArcGIS Pro:  user").pack(side="left")
-    ttk.Entry(af, textvariable=v["suser"], width=14).pack(side="left", padx=2)
-    ttk.Label(af, text="password").pack(side="left")
-    ttk.Entry(af, textvariable=v["spass"], width=12, show="*").pack(side="left", padx=2)
-    ttk.Checkbutton(af, text="use my Windows login", variable=win_auth).pack(side="left", padx=4)
 
     def test_conn():
         set_service_auth(v["suser"].get().strip(), v["spass"].get(), win_auth.get(), v["token"].get().strip())
         urls = [u for u in (v["image"].get().strip(), v["second"].get().strip()) if is_service(u)]
         if not urls:
-            messagebox.showinfo(APP, "Put a service URL in 'Image' or 'Second image' first."); return
+            messagebox.showinfo(APP, "Put a service URL in 'Image' first."); return
         txt.delete("1.0", "end")
         def go():
             for u in urls:
                 log(f"--- testing {u}")
                 test_service(u, log=log)
         threading.Thread(target=go, daemon=True).start()
-    ttk.Button(af, text="Test connection", command=test_conn).pack(side="left", padx=4)
-    ttk.Label(frm, foreground="#555", text="Automatic modes: Points file is optional - use it only to give 2+ known heights for sun calibration. "
-              "Mosques file blank = built-in list. Area = any KML/SHP/CSV, its extent is scanned.", wraplength=760).grid(row=6, column=0, columnspan=3, sticky="w")
-    lf = ttk.LabelFrame(frm, text="Sun elevation", padding=8); lf.grid(row=7, column=0, columnspan=3, sticky="we", pady=8)
-    ttk.Radiobutton(lf, text="Calibrate from known heights in the points file (column known_height_m, 2 or more)", variable=mode, value="known").grid(row=0, column=0, columnspan=4, sticky="w")
-    ttk.Radiobutton(lf, text="Sun elevation from metadata (deg):", variable=mode, value="elev").grid(row=1, column=0, sticky="w")
-    ttk.Entry(lf, textvariable=v["elev"], width=10).grid(row=1, column=1, sticky="w")
-    ttk.Radiobutton(lf, text="Image date (YYYY-MM-DD):", variable=mode, value="date").grid(row=2, column=0, sticky="w")
-    ttk.Entry(lf, textvariable=v["date"], width=12).grid(row=2, column=1, sticky="w")
-    ttk.Label(lf, text="time HH:MM (optional)").grid(row=2, column=2, sticky="e"); ttk.Entry(lf, textvariable=v["time"], width=7).grid(row=2, column=3, sticky="w")
-    ttk.Label(lf, text="time zone (h from UTC)").grid(row=3, column=2, sticky="e"); ttk.Entry(lf, textvariable=v["tz"], width=7).grid(row=3, column=3, sticky="w")
-    of = ttk.LabelFrame(frm, text="Options", padding=8); of.grid(row=8, column=0, columnspan=3, sticky="we")
-    opts = (("Shadow dir. deg (sun azimuth+180; blank=detect)", "az"), ("Search radius around each point (m)", "search"), ("Longest shadow (m)", "maxsh"),
-            ("Report heights above (m)", "minh"), ("Your data minus image, north (m)", "dn"), ("Your data minus image, east (m)", "de"))
-    for i, (lab, k) in enumerate(opts):
-        ttk.Label(of, text=lab).grid(row=i // 2, column=(i % 2) * 2, sticky="w", padx=4, pady=2)
-        ttk.Entry(of, textvariable=v[k], width=10).grid(row=i // 2, column=(i % 2) * 2 + 1, sticky="w", pady=2)
-    ttk.Checkbutton(of, text="Automatic modes: also show candidates rated 'unlikely' (normally walls, kerbs, car rows)", variable=show_unl).grid(row=3, column=0, columnspan=4, sticky="w")
-    ttk.Checkbutton(of, text="Imagery service: also save the imagery as a GeoTIFF in the output folder (slower, uses disk; normally it is only read where needed, in memory)",
-                    variable=keep_img).grid(row=4, column=0, columnspan=4, sticky="w")
+
+    def signin_dialog():
+        w = tk.Toplevel(root); w.title(APP + " - sign in"); w.transient(root)
+        fr = ttk.Frame(w, padding=12); fr.pack(fill="both", expand=True)
+        ttk.Label(fr, text="Only for protected services - the account you use in ArcGIS Pro.", foreground=grey).grid(row=0, column=0, columnspan=2, sticky="w")
+        for i, (lab, k, sh) in enumerate((("User", "suser", ""), ("Password", "spass", "*"), ("Token (if the service gives one)", "token", ""))):
+            ttk.Label(fr, text=lab).grid(row=i + 1, column=0, sticky="w", pady=2)
+            ttk.Entry(fr, textvariable=v[k], width=32, show=sh).grid(row=i + 1, column=1, sticky="w", pady=2)
+        ttk.Checkbutton(fr, text="Use my Windows login instead", variable=win_auth).grid(row=4, column=0, columnspan=2, sticky="w", pady=4)
+        bb = ttk.Frame(fr); bb.grid(row=5, column=0, columnspan=2, sticky="w", pady=(6, 0))
+        ttk.Button(bb, text="Test connection", command=test_conn).pack(side="left")
+        ttk.Button(bb, text="Done", command=w.destroy).pack(side="left", padx=6)
+
+    # ---------------------------------------------------------------- Tools
+    tl = tab_tools
+    t1 = ttk.LabelFrame(tl, text="Teach the program (from your reviewed results)", padding=8); t1.grid(row=0, column=0, sticky="we", pady=(0, 8))
+    ttk.Entry(t1, textvariable=v["train"], width=60).grid(row=0, column=0, sticky="we")
+    def add_train():
+        d = filedialog.askdirectory()
+        if d:
+            v["train"].set((v["train"].get() + ";" if v["train"].get().strip() else "") + d)
+    def add_train_file():
+        for f_ in filedialog.askopenfilenames(filetypes=[("Labels CSV (review page)", "*.csv"), ("All", "*.*")]):
+            v["train"].set((v["train"].get() + ";" if v["train"].get().strip() else "") + f_)
+    ttk.Button(t1, text="Add file...", command=add_train_file).grid(row=0, column=1, padx=4)
+    ttk.Button(t1, text="Add folder...", command=add_train).grid(row=0, column=2)
+    ttk.Label(t1, foreground=grey, text="The labels CSV saved from the review / pick page, or a results folder that contains it.").grid(row=1, column=0, columnspan=3, sticky="w")
+    ttk.Button(t1, text="Train now", command=lambda: (job_override.update(job="train"), start())).grid(row=2, column=0, sticky="w", pady=(6, 0))
+    t1.columnconfigure(0, weight=1)
+    t2 = ttk.LabelFrame(tl, text="Other tools", padding=8); t2.grid(row=1, column=0, sticky="we")
+    tools_bar = ttk.Frame(t2); tools_bar.grid(row=0, column=0, sticky="w")
+    ttk.Label(t2, foreground=grey, wraplength=760, justify="left", text=(
+        "Correct heights of a result: type the right height (field ACTUAL_H) for 3+ objects of a finished result - all heights are corrected.\n"
+        "Make light files: small, fast copies of a large nDSM (also inside a .gdb) and of the metadata footprints.")).grid(row=1, column=0, sticky="w", pady=(6, 0))
+    tl.columnconfigure(0, weight=1)
+    job_override = {}
     pb = ttk.Progressbar(bot, mode="determinate", maximum=100); pb.pack(side="top", fill="x", pady=(6, 0))
     bf = ttk.Frame(bot); bf.pack(side="top", fill="x", pady=4)
     txt = tk.Text(bot, height=9, wrap="word"); txt.pack(side="top", fill="both", expand=True)
-    frm.columnconfigure(1, weight=1)
 
     def log(m):
         m = str(m)
@@ -6265,7 +6346,18 @@ def gui():
 
     def work():
         try:
-            j = job.get()
+            if job_override.pop("job", None) == "train":
+                j = "train"
+            elif simple_job.get() == "points":
+                j = "points"
+            elif scan_any.get():
+                j = "scan"
+            else:
+                kinds_ = [k for k, b in kinds_v.items() if b.get()]
+                if not kinds_:
+                    raise ValueError("Tick at least one object type (minarets, pylons, towers, water towers).")
+                j = "mosques" if kinds_ == ["minaret"] else "structures"
+            mode.set("elev" if v["elev"].get().strip() else "date" if v["date"].get().strip() else "known")
             if j == "train":
                 folders = [x.strip() for x in v["train"].get().split(";") if x.strip()]
                 if not folders:
@@ -6349,9 +6441,14 @@ def gui():
                         sun = "date"; log(f"No points with 2+ known heights - using the image date you entered ({date_txt}).")
                     elif is_service(o["image"]):
                         sun = "service"; o["use_known"] = False
+                    elif o.get("ndsm") and is_ndsm_vector(o["ndsm"]) and o.get("calibrate_known", True):
+                        sun = "provisional"; o["use_known"] = False
+                        o["sun_elev"] = 60.0; o["_sun_provisional"] = True
+                        o["_meta_src"] = "provisional - replaced by the sun measured from the nDSM objects"
+                        log("Sun: will be measured from the shadows of the nDSM objects.")
                     else:
-                        raise ValueError("Sun elevation: there is no points file with 2+ known heights. Select 'Sun elevation from metadata' "
-                                         "and type it, or 'Image date' and type the date.")
+                        raise ValueError("The sun is not given: add the image metadata footprints or your nDSM objects (step 3), "
+                                         "or type the sun elevation or the image date.")
             if sun == "elev":
                 o["sun_elev"] = num("elev"); o["use_known"] = False
                 if o["sun_elev"] is None:
@@ -6486,7 +6583,7 @@ def gui():
             except Exception as ex:
                 log("ERROR: " + str(ex)); root.after(0, lambda: messagebox.showerror(APP, str(ex)))
         threading.Thread(target=go, daemon=True).start()
-    ttk.Button(bf, text="Correct heights of a result...", command=correct_existing).pack(side="left", padx=6)
+    ttk.Button(tools_bar, text="Correct heights of a result...", command=correct_existing).pack(side="left", padx=(0, 6))
 
     def light_dialog():
         w = tk.Toplevel(root); w.title(APP + " - make light files"); w.transient(root)
@@ -6544,13 +6641,11 @@ def gui():
                     log("ERROR: " + str(ex)); root.after(0, lambda: messagebox.showerror(APP, str(ex)))
             threading.Thread(target=run_, daemon=True).start()
         ttk.Button(fr, text="Make light files", command=go).grid(row=8, column=0, sticky="w")
-    ttk.Button(bf, text="Make light files...", command=light_dialog).pack(side="left", padx=6)
+    ttk.Button(tools_bar, text="Make light files...", command=light_dialog).pack(side="left", padx=6)
     status = tk.StringVar(value="")
     ttk.Label(bf, textvariable=status, foreground="#1a5fb4").pack(side="left", padx=10)
-    log("Measure at points: CSV with name, lat, lon (or a 'coord' column with DMS); optional known_height_m.\n"
-        "Automatic minarets: no points needed - mosques come from the built-in list (or your file).\n"
-        "Mosaics with several acquisition dates: run each acquisition strip separately (Limit to area), each has its own sun angle.\n"
-        "ECW images: export to GeoTIFF or JP2 first.")
+    log("Fill steps 1-4 on the Run tab and press Run. The blue line under step 3 says where the sun angle will come from.\n"
+        "For correct heights give your nDSM objects (e.g. Vo_All_Ndsm.shp) and / or the image metadata footprints.")
     if os.environ.get("SHB_GUI_SMOKE"):                     # build check: open the window, then close it
         def _close():
             open(os.environ["SHB_GUI_SMOKE"], "w").write("GUI OK"); root.destroy()
