@@ -87,7 +87,7 @@ import shapefile
 from PIL import Image, ImageDraw, ImageFont
 
 APP = "Shadow Height Batch"
-VERSION = "3.13"
+VERSION = "3.13.1"
 D2R, R2D = math.pi / 180.0, 180.0 / math.pi
 FT = 3.28084
 # automatic modes: minaret / mast shadows are 1.4-2.5 m wide; gaps between buildings and kerb lines are thinner
@@ -3672,6 +3672,8 @@ def normalize_service_url(u):
     """Accept what people copy: a Map Viewer / Scene Viewer link (...?url=<service>), a REST page URL with ?f=..., spaces."""
     import urllib.parse
     u = (u or "").strip().strip('"')
+    if re.search(r"arcgis\.com/.*[?&]id=10df2279f9684e4a9f6a7f08febac2a9", u, re.I):     # the World Imagery item page
+        return "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer"
     m_ = re.search(r"[?&]url=(https?(?:%3A|:)[^&\s]+)", u, re.I)
     if m_:
         return normalize_service_url(urllib.parse.unquote(m_.group(1)))
@@ -3707,8 +3709,9 @@ class SecondImage:
                 self.kind = "wms"
             elif ("/mapserver" in u or "/imageserver" in u) and "{z}" not in u:
                 self.kind = "arcgis"; self.base = self.spec.split("?")[0].rstrip("/")
-                if self.base.lower().endswith("/tile"):
-                    self.base = self.base[:-5]
+                m_ms = re.match(r"(.+?/(?:MapServer|ImageServer))(?:/.*)?$", self.base, re.I)   # .../MapServer/WMTS/..., /tile, /0
+                if m_ms:
+                    self.base = m_ms.group(1)
             elif "{z}" in u or "{tilematrix}" in u:
                 self.kind = "xyz"
             elif "wms" in u:
@@ -3802,13 +3805,21 @@ class SecondImage:
         return self._wms_u
 
     def _rest_base(self):
-        """ArcGIS REST MapServer behind this service (also for ArcGIS Server WMS: .../services/X/MapServer/WMSServer)."""
-        if self.kind == "arcgis":
-            return self.base
+        """ArcGIS REST MapServer behind this service - also for its tile / WMTS / WMS URLs. Esri hosts that only serve tiles
+        (clarity / wayback maptiles, ibasemaps-api) use World Imagery's own metadata on services.arcgisonline.com."""
         m_ = re.match(r"(https?://.+?)/services/(.+?/MapServer)/WMSServer", self.spec, re.I)
         if m_:
             root = m_.group(1)
             return (root if root.lower().endswith("/rest") else root + "/rest") + "/services/" + m_.group(2)
+        m_ = re.search(r"(https?://[^?#\s]+?/rest/services/(?:[^/?#\s]+/)*?[^/?#\s]+/MapServer)", self.spec, re.I)
+        if m_:
+            base = m_.group(1)
+            host = re.sub(r"^https?://", "", base).split("/")[0].lower()
+            if "world_imagery" in base.lower() and ("maptiles.arcgis.com" in host or "ibasemaps" in host):
+                return WORLD_IMAGERY
+            return base
+        if self.kind == "arcgis":
+            return self.base
         return None
 
     def date(self, lat, lon):
@@ -3849,6 +3860,16 @@ class SecondImage:
                 self.date_error = "the service has no date field at this place"
         except Exception as ex:
             self.date_error = f"{type(ex).__name__}: {str(ex)[:160]}"
+        if not val and "world_imagery" in self.spec.lower() and base.rstrip("/").lower() != WORLD_IMAGERY.lower() and not getattr(self, "_wi_retry", False):
+            try:                                     # an Esri World Imagery URL whose host gives no metadata: ask World Imagery itself
+                self._wi_retry = True
+                if getattr(SecondImage, "_wi_inst", None) is None:
+                    SecondImage._wi_inst = SecondImage(WORLD_IMAGERY, None, log=lambda *a: None)
+                val = SecondImage._wi_inst.date(lat, lon)
+                if val:
+                    self.date_error = None
+            finally:
+                self._wi_retry = False
         self._meta[key] = val
         return val
 
@@ -6172,8 +6193,6 @@ def gui():
     kinds_v = {k: tk.BooleanVar(value=True) for k in ("minaret", "pylon", "tower", "water")}
     for k, lab in (("minaret", "minarets"), ("pylon", "power pylons"), ("tower", "towers / masts"), ("water", "water towers")):
         ttk.Checkbutton(kf, text=lab, variable=kinds_v[k]).pack(side="left", padx=4)
-    entry_row(s1, 4, "      Area (optional)", v["area"], lambda: v["area"].set(filedialog.askopenfilename(filetypes=vec) or v["area"].get()),
-              "KML / shapefile / CSV - its extent is searched (blank = the whole image)")
     s1.columnconfigure(1, weight=1)
 
     # 2 - image
@@ -6183,6 +6202,12 @@ def gui():
         "Images", "*.tif *.tiff *.jp2 *.img *.ecw *.sid *.jpg *.jpeg *.png *.kml *.kmz"), ("All", "*.*")]) or v["image"].get())).grid(row=0, column=1, padx=4)
     ttk.Button(s2, text="Sign in...", command=lambda: signin_dialog()).grid(row=0, column=2)
     ttk.Label(s2, foreground=grey, text="GeoTIFF / JP2 file, or a service URL (WMS, WMTS, ArcGIS, Esri basemap)").grid(row=1, column=0, columnspan=3, sticky="w")
+    af2 = ttk.Frame(s2); af2.grid(row=2, column=0, columnspan=3, sticky="we", pady=(6, 0))
+    ttk.Label(af2, text="Limit to area").pack(side="left")
+    ttk.Entry(af2, textvariable=v["area"], width=52).pack(side="left", padx=6, fill="x", expand=True)
+    ttk.Button(af2, text="Browse...", command=lambda: v["area"].set(filedialog.askopenfilename(filetypes=vec) or v["area"].get())).pack(side="left")
+    ttk.Label(s2, foreground=grey, text="KML / shapefile / CSV - only its extent is used. Needed with a service URL (except for a points file).").grid(
+        row=3, column=0, columnspan=3, sticky="w")
     s2.columnconfigure(0, weight=1)
 
     # 3 - height data
@@ -6515,7 +6540,8 @@ def gui():
             log("ERROR: " + str(e)); log(traceback.format_exc())
             made = _outputs_made()
             log("Results written before the error: " + (made.replace("\n", ", ") if made else "none"))
-            root.after(0, lambda: messagebox.showerror(APP, str(e) + ("\n\nResults written before the error:\n" + made if made else "")
+            msg_ = str(e)                              # (the exception name is cleared after 'except': keep the text)
+            root.after(0, lambda: messagebox.showerror(APP, msg_ + ("\n\nResults written before the error:\n" + made if made else "")
                                                        + f"\n\nFull log: {os.path.join(pstate['out'], 'ShadowHeightBatch_log.txt') if pstate.get('out') else ''}"))
         finally:
             try:                                      # free the in-memory service imagery
@@ -6581,7 +6607,7 @@ def gui():
                 root.after(0, lambda: messagebox.showinfo(APP, f"Corrected results:\n{out_}\n(+ _points.shp, _shadow_lines.shp, .kml, _reference_check.csv)\n\n"
                                                           f"Error against the references: {fit_['before']:.1f} m before -> {fit_['fit']:.1f} m after"))
             except Exception as ex:
-                log("ERROR: " + str(ex)); root.after(0, lambda: messagebox.showerror(APP, str(ex)))
+                msg_ = str(ex); log("ERROR: " + msg_); root.after(0, lambda: messagebox.showerror(APP, msg_))
         threading.Thread(target=go, daemon=True).start()
     ttk.Button(tools_bar, text="Correct heights of a result...", command=correct_existing).pack(side="left", padx=(0, 6))
 
@@ -6638,7 +6664,7 @@ def gui():
                         messagebox.showinfo(APP, "Light files made:\n" + "\n".join([res.get("ndsm") or "", res.get("peaks") or ""] + list(res.get("meta") or [])).strip())
                     root.after(0, done_)
                 except Exception as ex:
-                    log("ERROR: " + str(ex)); root.after(0, lambda: messagebox.showerror(APP, str(ex)))
+                    msg_ = str(ex); log("ERROR: " + msg_); root.after(0, lambda: messagebox.showerror(APP, msg_))
             threading.Thread(target=run_, daemon=True).start()
         ttk.Button(fr, text="Make light files", command=go).grid(row=8, column=0, sticky="w")
     ttk.Button(tools_bar, text="Make light files...", command=light_dialog).pack(side="left", padx=6)

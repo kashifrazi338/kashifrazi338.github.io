@@ -36,7 +36,7 @@ jobs:
           --nofollow-import-to=pytest --nofollow-import-to=IPython --nofollow-import-to=matplotlib
           --windows-console-mode=attach
           --include-module=requests_negotiate_sspi --include-module=truststore
-          --company-name="Shadow Height" --product-name="Shadow Height Batch" --file-version=3.13.0.0 --product-version=3.13.0.0
+          --company-name="Shadow Height" --product-name="Shadow Height Batch" --file-version=3.13.1.0 --product-version=3.13.1.0
           --file-description="Shadow Height Batch - object heights from satellite image shadows" --copyright="Kashif Razi"
           --output-filename=ShadowHeightBatch.exe --output-dir=build
           tools/shadow_height_batch/shadow_height_batch.py
@@ -69,6 +69,11 @@ jobs:
           ls svc_out2/minaret_scan_heights.csv svc_out2/service_image.tif
           ./build/shadow_height_batch.dist/ShadowHeightBatch.exe --structures-auto --image "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer" --area svc_area.csv --out svc_out3 2>&1 | tee -a exe_test.log | tail -5
           grep -q "known structures inside" exe_test.log
+          for u in "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}" "https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/WMTS/1.0.0/WMTSCapabilities.xml" "https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"; do
+            ./build/shadow_height_batch.dist/ShadowHeightBatch.exe --mosques-auto --image "$u" --area svc_area.csv --out svc_out4 > svc4.log 2>&1 || true
+            if grep -q "Sun from the service's acquisition date" svc4.log; then echo "Esri URL date OK: $u" | tee -a exe_test.log; else echo "Esri URL date MISSING: $u" | tee -a exe_test.log; grep -i "acquisition\|error" svc4.log | head -3 | tee -a exe_test.log; fi
+          done
+          grep -q "Esri URL date OK: https://server.arcgisonline" exe_test.log
           SHB_GUI_SMOKE=gui_exe.txt ./build/shadow_height_batch.dist/ShadowHeightBatch.exe; sleep 3; cat gui_exe.txt | tee -a exe_test.log
           SHB_GUI_SMOKE=gui_exe2.txt SHB_GUI_SHOT=gui_run.png ./build/shadow_height_batch.dist/ShadowHeightBatch.exe; sleep 4; cat gui_exe2.txt | tee -a exe_test.log; (cat gui_exe2.txt.err 2>/dev/null || true); ls -la gui_run.png
       - name: Package and commit
@@ -77,11 +82,11 @@ jobs:
           mkdir -p results_tool pkg
           mv build/shadow_height_batch.dist pkg/ShadowHeightBatch
           cp tools/shadow_height_batch/README.txt tools/shadow_height_batch/points_template.csv pkg/ShadowHeightBatch/
-          (cd pkg && 7z a -tzip -mx=7 ../results_tool/ShadowHeightBatch_v3_13.zip ShadowHeightBatch)
-          (certutil -hashfile pkg/ShadowHeightBatch/ShadowHeightBatch.exe SHA256 | sed -n 2p) > results_tool/ShadowHeightBatch_v3_13_exe_sha256.txt
+          (cd pkg && 7z a -tzip -mx=7 ../results_tool/ShadowHeightBatch_v3_13_1.zip ShadowHeightBatch)
+          (certutil -hashfile pkg/ShadowHeightBatch/ShadowHeightBatch.exe SHA256 | sed -n 2p) > results_tool/ShadowHeightBatch_v3_13_1_exe_sha256.txt
           cp exe_test.log results_tool/; cp gui_run.png results_tool/ || true
           ls -la results_tool/
-          if [ $(stat -c %s results_tool/ShadowHeightBatch_v3_13.zip) -gt 95000000 ]; then (cd results_tool && split -b 90m ShadowHeightBatch_v3_13.zip ShadowHeightBatch_v3_13.zip.part_ && cp ShadowHeightBatch_v3_13.zip ../pkg_big.zip && rm ShadowHeightBatch_v3_13.zip); echo "zip split into parts for git"; fi
+          if [ $(stat -c %s results_tool/ShadowHeightBatch_v3_13_1.zip) -gt 95000000 ]; then (cd results_tool && split -b 90m ShadowHeightBatch_v3_13_1.zip ShadowHeightBatch_v3_13_1.zip.part_ && cp ShadowHeightBatch_v3_13_1.zip ../pkg_big.zip && rm ShadowHeightBatch_v3_13_1.zip); echo "zip split into parts for git"; fi
           git config user.name "github-actions"; git config user.email "actions@github.com"
           git add results_tool
           git commit -m "Shadow height batch tool build ${{ github.run_id }} [skip ci]"
@@ -91,5 +96,5 @@ jobs:
           name: ShadowHeightBatch
           path: |
             pkg_big.zip
-            results_tool/ShadowHeightBatch_v3_13.zip
+            results_tool/ShadowHeightBatch_v3_13_1.zip
           if-no-files-found: ignore

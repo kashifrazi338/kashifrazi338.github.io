@@ -62,6 +62,13 @@ In dense blocks, narrow gaps between buildings still look like minaret shadows, 
 About 200-300 labelled examples from your own imagery should improve it clearly.
 Shadows that fall into a dark courtyard or onto another building's shadow cannot be seen - those minarets are missed.
 
+NEW IN 3.13.1
+- 'Limit to area' is back as its own line under the image (step 2), for every mode.
+- Esri World Imagery: the acquisition date is now read for every form of the URL - the MapServer URL, the tile URL
+  (server.arcgisonline.com/.../tile/{z}/{y}/{x}), the WMTS URL, Clarity / ibasemaps tile hosts and the arcgis.com item page
+  (before, some forms got no date and the program asked for it).
+- Error messages show again in a box (in 3.13 and earlier a Python detail could hide the box; the log still had the error).
+
 NEW IN 3.13 - SIMPLER WINDOW
 The window now has three tabs. Normally only the Run tab is needed:
   1  What to measure   - heights of my objects (points file), or find objects automatically (minarets, pylons, towers,
