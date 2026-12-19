@@ -113,16 +113,27 @@ h1 em{font-style:italic;color:var(--teal)}
 .proof b{color:var(--ink);font-weight:600}
 
 /* map panel */
-.map{grid-column:2;grid-row:1/3;position:sticky;top:56px;height:calc(100vh - 56px);align-self:start;display:flex;flex-direction:column;justify-content:center;gap:22px;padding:24px 32px;overflow:hidden;border-left:4px solid #6B7339;
+.map{grid-column:2;grid-row:1/3;position:sticky;top:56px;height:calc(100vh - 56px);align-self:start;display:flex;flex-direction:column;justify-content:center;gap:16px;padding:20px 32px;overflow:hidden;border-left:4px solid #6B7339;
   background:linear-gradient(rgba(163,173,106,.06) 1px,transparent 1px) 0 0/64px 64px,linear-gradient(90deg,rgba(163,173,106,.06) 1px,transparent 1px) 0 0/64px 64px,radial-gradient(ellipse at 50% 42%,#222B1E 0%,#171E15 65%);background-color:#171E15}
-.scope{position:relative;aspect-ratio:1/1;width:min(100%,calc(100vh - 56px - 300px),600px);margin:0 auto}
+.scope{position:relative;aspect-ratio:1/1;width:min(100%,max(300px,calc(100vh - 56px - 420px)),600px);margin:0 auto}
 .track{width:100%;max-width:600px;margin:0 auto}
-.lyrs{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;max-width:600px;width:100%;margin:0 auto}
-.lyrl{font:500 10.5px var(--mono);color:#959B8F;text-transform:uppercase;letter-spacing:.1em;margin-right:4px}
+.mapbar{display:flex;justify-content:space-between;align-items:baseline;gap:12px;max-width:600px;width:100%;margin:0 auto;padding-bottom:10px;border-bottom:1px solid rgba(163,173,106,.25)}
+.mt{font:400 24px var(--serif);color:#F2F2F3;white-space:nowrap}.mt em{color:#A3AD6A}
+.mm{font:500 10.5px var(--mono);color:#959B8F;letter-spacing:.06em;text-transform:uppercase;text-align:right}.mm b{color:#C5CD8F;font-weight:500}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;font:500 10px var(--mono);color:#959B8F;letter-spacing:.04em;max-width:600px;margin:0 auto}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;font-style:normal}
+.lg-c{width:8px;height:8px;border-radius:50%;background:#A3AD6A}.lg-p{width:8px;height:8px;background:#8FB2CC}
+.lg-s{color:#D9B54A;font-size:11px}.lg-r{width:16px;border-top:2px solid #D9B54A}.lg-t{width:16px;border-top:1px dashed #D9B54A}
+.lyrs{display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:center;max-width:600px;width:100%;margin:0 auto}
+.lgp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.lyrl{font:500 10px var(--mono);color:#959B8F;text-transform:uppercase;letter-spacing:.1em;margin-right:2px}
 .lyr{font:500 10.5px var(--mono);color:#B4BAAE;background:transparent;border:1px solid rgba(163,173,106,.35);border-radius:4px;padding:5px 9px;cursor:pointer;transition:.2s}
 .lyr:hover{border-color:#A3AD6A;color:#F2F2F3}
 .lyr.on{color:#171E15;background:#A3AD6A;border-color:#A3AD6A}
 .lyr.tool.on{background:#D9B54A;border-color:#D9B54A}
+.status{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;max-width:600px;width:100%;margin:0 auto;padding:8px 12px;border:1px solid rgba(163,173,106,.25);border-radius:4px;background:rgba(0,0,0,.2);font:500 11px var(--mono);color:#959B8F}
+.status b{font-weight:500;margin-right:6px;text-transform:uppercase;font-size:10px;letter-spacing:.08em}.status i{font-style:normal;color:#F2F2F3}
 #globe.meas{cursor:crosshair}
 #globe{width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y}
 #globe.drag{cursor:grabbing}
@@ -257,6 +268,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
   .bar nav{display:none}
   .pad{padding-left:28px;padding-right:28px}
 }
+@media (max-height:780px) and (min-width:1101px){.sunline,.legend{display:none}}
 @media screen and (max-width:1100px){
   .app{display:flex;flex-direction:column;--gx:28px}
   .hero{display:contents}
@@ -275,6 +287,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
   .job{grid-template-columns:1fr;gap:4px}
   .kit{grid-template-columns:1fr;gap:6px}
   .utc{display:none}
+  .mm{font-size:9px;letter-spacing:.02em}
+  .status{font-size:10.5px}
   .leg{font-size:10px} .leg b{font-size:11px}
 }
 @media (prefers-reduced-motion:reduce){
@@ -346,22 +360,24 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
   <div class="proof"><span><b>2007</b> in geospatial</span><span><b>6</b> organisations</span><span><b>3</b> countries</span><span><b>PMP</b> · PMI-PBA · PSM · PSPO</span></div>
 </div>
 
-<aside class="map dk" id="map" aria-label="Interactive career map">
+<aside class="map dk" id="map" aria-label="Interactive career atlas">
+  <div class="mapbar"><span class="mt">Career <em>atlas</em></span><span class="mm">WGS 84 · Orthographic · <b id="mScale">1:100,000,000</b></span></div>
   <div class="scope" id="scope">
     <canvas id="globe" role="img" aria-label="Interactive globe showing Kashif's career locations in Mumbai, Dubai, Noida and Riyadh, with live day and night shading. Drag to rotate."></canvas>
-    <div class="hud h-tl">WGS 84 · Orthographic<br>Center <b id="hCenter">—</b></div>
-    <div class="hud h-tr"><span class="t" id="hUtc">—</span><br>Subsolar <b id="hSub">—</b></div>
-    <div class="hud h-bl">Cursor <b id="hCur">drag · hover</b><br>Sun elev. <b id="hCurSun">—</b></div>
-    <div class="hud h-br">Land samples <b id="hPts">—</b><br><span class="a">◆</span> Imaging satellite</div>
   </div>
+  <div class="legend" aria-hidden="true"><span><i class="lg-c"></i>Location</span><span><i class="lg-p"></i>Project</span><span><i class="lg-s">◆</i>Satellite</span><span><i class="lg-r"></i>Career route</span><span><i class="lg-t"></i>Terminator</span></div>
   <div class="lyrs" id="lyrs" role="group" aria-label="Map layers and tools">
-    <span class="lyrl">Layers</span>
-    <button type="button" class="lyr on" data-lyr="term" aria-pressed="true">Day / night</button>
-    <button type="button" class="lyr on" data-lyr="grat" aria-pressed="true">Graticule</button>
-    <button type="button" class="lyr on" data-lyr="route" aria-pressed="true">Career route</button>
-    <button type="button" class="lyr on" data-lyr="sat" aria-pressed="true">Satellite</button>
-    <button type="button" class="lyr tool" data-lyr="measure" aria-pressed="false">⌖ Measure</button>
+    <div class="lgp"><span class="lyrl">Base</span>
+      <button type="button" class="lyr on" data-lyr="grat" aria-pressed="true">Graticule</button>
+      <button type="button" class="lyr" data-lyr="tiss" aria-pressed="false">Distortion</button></div>
+    <div class="lgp"><span class="lyrl">Overlay</span>
+      <button type="button" class="lyr on" data-lyr="term" aria-pressed="true">Day / night</button>
+      <button type="button" class="lyr on" data-lyr="route" aria-pressed="true">Route</button>
+      <button type="button" class="lyr on" data-lyr="sat" aria-pressed="true">Satellite</button></div>
+    <div class="lgp"><span class="lyrl">Tool</span>
+      <button type="button" class="lyr tool" data-lyr="measure" aria-pressed="false">⌖ Measure</button></div>
   </div>
+  <div class="status" id="status"><span><b id="sLbl">Centre</b><i id="sCur">—</i></span><span><b>UTM</b><i id="sUtm">—</i></span><span><b>Sun</b><i id="sSun">—</i></span><span><i id="sUtc">—</i></span></div>
   <div class="track">
     <div class="legs" id="legs" role="group" aria-label="Career route"></div>
     <div class="caption" id="caption" aria-live="polite"></div>
@@ -600,20 +616,34 @@ var LEGS=[
   {y:'2023',p:'riyadh',org:'Neo Space Group',city:'Riyadh, Saudi Arabia · now'}
 ];
 
+function utm(lat,lon){
+  if(lat>84||lat<-80) return null;
+  var zone=Math.floor((lon+180)/6)+1, lon0=(zone-1)*6-180+3, a=6378137, f=1/298.257223563, k0=0.9996;
+  var e2=f*(2-f), ep2=e2/(1-e2), phi=lat*D, lam=(lon-lon0)*D, s=Math.sin(phi), c=Math.cos(phi), t=Math.tan(phi);
+  var N=a/Math.sqrt(1-e2*s*s), T=t*t, C=ep2*c*c, A=c*lam, e4=e2*e2, e6=e4*e2;
+  var M=a*((1-e2/4-3*e4/64-5*e6/256)*phi-(3*e2/8+3*e4/32+45*e6/1024)*Math.sin(2*phi)+(15*e4/256+45*e6/1024)*Math.sin(4*phi)-(35*e6/3072)*Math.sin(6*phi));
+  var E=k0*N*(A+(1-T+C)*Math.pow(A,3)/6+(5-18*T+T*T+72*C-58*ep2)*Math.pow(A,5)/120)+500000;
+  var Nn=k0*(M+N*t*(A*A/2+(5-T+9*C+4*C*C)*Math.pow(A,4)/24+(61-58*T+T*T+600*C-330*ep2)*Math.pow(A,6)/720));
+  if(lat<0) Nn+=1e7;
+  return {zone:zone,hemi:lat<0?'S':'N',E:E,N:Nn,epsg:(lat<0?32700:32600)+zone};
+}
+function utmTxt(lat,lon){var u=utm(lat,lon); if(!u) return 'outside UTM';return u.zone+u.hemi+' '+Math.round(u.E).toLocaleString('en')+' E '+Math.round(u.N).toLocaleString('en')+' N';}
+
 /* ================= Globe ================= */
 var cv=$('globe'), ctx=cv.getContext('2d'), W=0, H=0, Rr=0, cx=0, cy=0, dpr=1;
 var n=LAND.length/2, LX=new Float32Array(n), LY=new Float32Array(n), LZ=new Float32Array(n), LLON=new Float32Array(n), LLAT=new Float32Array(n);
 for(var i=0;i<n;i++){var lo=LAND[2*i]/10, la=LAND[2*i+1]/10, v=vec(lo,la);LX[i]=v[0];LY[i]=v[1];LZ[i]=v[2];LLON[i]=lo;LLAT[i]=la;}
 LAND=null;
-$('hPts').textContent=n.toLocaleString('en'); $('fPts').textContent=n.toLocaleString('en');
+$('fPts').textContent=n.toLocaleString('en');
 
 var view={lon:60,lat:18}, vel={lon:0,lat:0}, dragging=false, auto=!reduce, fly=null, lastInteract=0;
-var activeLeg=-1, legT=1, showSat=true, showTerm=true, showGrat=true, showRoute=true, measuring=false, mpts=[], mKm=0, down=null, mouse=null, s=sun(new Date()), sunV=vec(s.lon,s.lat);
+var activeLeg=-1, legT=1, showSat=true, showTerm=true, showTissot=false, showGrat=true, showRoute=true, measuring=false, mpts=[], mKm=0, down=null, mouse=null, s=sun(new Date()), sunV=vec(s.lon,s.lat);
 
 function resize(){
   var r=cv.getBoundingClientRect(); dpr=Math.min(window.devicePixelRatio||1,2);
   W=r.width; H=r.height; cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
-  ctx.setTransform(dpr,0,0,dpr,0,0); Rr=Math.min(W,H)*0.40; cx=W/2; cy=H/2;
+  ctx.setTransform(dpr,0,0,dpr,0,0); Rr=Math.min(W,H)*0.45; cx=W/2; cy=H/2;
+  var ms=$('mScale'); if(ms) ms.textContent='1:'+(Math.round(6.371e9/(Rr*0.2646)/1e6)*1e6).toLocaleString('en');
 }
 /* rotation: world vector -> view (x right, y up, z toward viewer) */
 var m=[1,0,0,0,1,0,0,0,1];
@@ -662,6 +692,20 @@ function draw(t){
   for(la=-75;la<=75;la+=15){pen=false;for(lo=-180;lo<=180;lo+=3){v=vec(lo,la);proj(v[0],v[1],v[2],tmp);
     if(tmp[2]>0){var X2=cx+tmp[0]*Rr,Y2=cy-tmp[1]*Rr; if(pen) ctx.lineTo(X2,Y2); else ctx.moveTo(X2,Y2); pen=true;} else pen=false;}}
   ctx.stroke();}
+
+  // Tissot indicatrices: equal circles on the sphere, shown as the projection renders them
+  if(showTissot){
+    ctx.fillStyle='rgba(217,181,74,0.17)'; ctx.strokeStyle='rgba(217,181,74,0.6)'; ctx.lineWidth=0.8;
+    for(lo=-165;lo<180;lo+=30) for(la=-60;la<=60;la+=30){
+      var tc=vec(lo,la); proj(tc[0],tc[1],tc[2],tmp); if(tmp[2]<0.08) continue;
+      var te=[-Math.sin(lo*D),Math.cos(lo*D),0], tn=[-Math.sin(la*D)*Math.cos(lo*D),-Math.sin(la*D)*Math.sin(lo*D),Math.cos(la*D)];
+      var tr=7*D, tok=true; ctx.beginPath();
+      for(var q2=0;q2<=24;q2++){var th=q2/24*2*Math.PI, ct=Math.cos(th), st=Math.sin(th);
+        proj(Math.cos(tr)*tc[0]+Math.sin(tr)*(ct*te[0]+st*tn[0]),Math.cos(tr)*tc[1]+Math.sin(tr)*(ct*te[1]+st*tn[1]),Math.cos(tr)*tc[2]+Math.sin(tr)*(ct*te[2]+st*tn[2]),tmp);
+        if(tmp[2]<=0){tok=false;break;} var X7=cx+tmp[0]*Rr,Y7=cy-tmp[1]*Rr; if(q2) ctx.lineTo(X7,Y7); else ctx.moveTo(X7,Y7);}
+      if(tok){ctx.closePath();ctx.fill();ctx.stroke();}
+    }
+  }
 
   // land dots, bucketed by illumination * limb
   for(b=0;b<BUCK;b++){bx[b].length=0;by[b].length=0;}
@@ -769,14 +813,14 @@ function draw(t){
   // cartographic furniture: scale bar (true at disc centre) + north arrow
   var nice=[250,500,1000,2000,3000,5000], km2=nice[0];
   for(var ni=0;ni<nice.length;ni++){ if(nice[ni]/6371*Rr<=Rr*0.6) km2=nice[ni]; }
-  var sbL=km2/6371*Rr, sbx=cx-sbL/2, sby=cy+Rr*1.13;
+  var sbL=km2/6371*Rr, sbx=10, sby=H-24;
   ctx.strokeStyle='rgba(242,242,243,0.85)'; ctx.lineWidth=1.4; ctx.beginPath();
   ctx.moveTo(sbx,sby-4); ctx.lineTo(sbx,sby); ctx.lineTo(sbx+sbL,sby); ctx.lineTo(sbx+sbL,sby-4); ctx.moveTo(sbx+sbL/2,sby); ctx.lineTo(sbx+sbL/2,sby-3); ctx.stroke();
-  ctx.font='500 10px "IBM Plex Mono",monospace'; ctx.fillStyle='rgba(242,242,243,0.85)'; ctx.textAlign='center';
-  ctx.fillText(km2.toLocaleString('en')+' km'+(W>520?' at centre':''),cx,sby+14);
-  var nx=cx+Rr*1.12, ny=cy-Rr*0.62;
+  ctx.font='500 10px "IBM Plex Mono",monospace'; ctx.fillStyle='rgba(242,242,243,0.85)';
+  ctx.fillText(km2.toLocaleString('en')+' km at centre',sbx,sby+14);
+  var nx=W-20, ny=30;
   ctx.fillStyle='rgba(217,181,74,0.95)'; ctx.beginPath(); ctx.moveTo(nx,ny-14); ctx.lineTo(nx+6,ny+6); ctx.lineTo(nx,ny+2); ctx.lineTo(nx-6,ny+6); ctx.closePath(); ctx.fill();
-  ctx.fillStyle='rgba(242,242,243,0.9)'; ctx.fillText('N',nx,ny-19); ctx.textAlign='left';
+  ctx.fillStyle='rgba(242,242,243,0.9)'; ctx.textAlign='center'; ctx.fillText('N',nx,ny-19); ctx.textAlign='left';
 }
 function liftPt(va,vb,ang,t){var p=slerp(va,vb,t), h=1+Math.min(0.22,ang*0.35)*Math.sin(Math.PI*t);return [p[0]*h,p[1]*h,p[2]*h];}
 function arcPath(va,vb,ang,t0,t1,steps){
@@ -788,16 +832,17 @@ function arcPath(va,vb,ang,t0,t1,steps){
 
 /* HUD */
 function updHud(){
-  $('hCenter').textContent=fmtLat(view.lat)+' '+fmtLon(((view.lon+540)%360)-180);
-  if(mouse){var ll=invert(mouse[0],mouse[1]);
-    if(ll){$('hCur').textContent=fmtLat(ll[1])+' '+fmtLon(ll[0]); var e=elevAz(ll[0],ll[1],s); $('hCurSun').textContent=e.el.toFixed(1)+'° '+(e.el>0?'day':'night');}
-    else {$('hCur').textContent='off-globe'; $('hCurSun').textContent='—';}}
+  var ll=null, lbl='Centre';
+  if(mouse){ll=invert(mouse[0],mouse[1]); if(ll) lbl='Cursor';}
+  if(!ll) ll=[((view.lon+540)%360)-180,view.lat];
+  $('sLbl').textContent=lbl; $('sCur').textContent=fmtLat(ll[1])+' '+fmtLon(ll[0]);
+  $('sUtm').textContent=utmTxt(ll[1],ll[0]);
+  var e=elevAz(ll[0],ll[1],s); $('sSun').textContent=(e.el>=0?'+':'')+e.el.toFixed(1)+'° '+(e.el>0?'day':'night');
 }
 function updSun(){
   var now=new Date(); s=sun(now); sunV=vec(s.lon,s.lat);
   var hh=('0'+now.getUTCHours()).slice(-2)+':'+('0'+now.getUTCMinutes()).slice(-2)+':'+('0'+now.getUTCSeconds()).slice(-2)+' UTC';
-  $('utc').textContent=hh; $('hUtc').textContent=hh;
-  $('hSub').textContent=fmtLat(s.lat)+' '+fmtLon(s.lon);
+  $('utc').textContent=hh; $('sUtc').textContent=hh;
   var r=elevAz(P.riyadh[0],P.riyadh[1],s), txt;
   if(r.el>0.5){var sh=10/Math.tan(r.el*D);
     txt='Riyadh now: sun <b>'+r.el.toFixed(1)+'°</b> up, so a 10 m mast casts <b>'+sh.toFixed(1)+' m</b> of shadow. <a href="#shadowCard">Shadow Height Batch</a> runs this in reverse to measure buildings.';}
@@ -839,7 +884,7 @@ cv.addEventListener('pointermove',function(e){
 });
 function endDrag(){if(!dragging)return;dragging=false;cv.classList.remove('drag');lastInteract=performance.now();}
 cv.addEventListener('pointerup',endDrag); cv.addEventListener('pointercancel',endDrag);
-cv.addEventListener('pointerleave',function(){mouse=null;$('hCur').textContent='drag · hover';$('hCurSun').textContent='—';});
+cv.addEventListener('pointerleave',function(){mouse=null;});
 
 cv.addEventListener('pointerdown',function(e){down=[e.clientX,e.clientY,performance.now()];});
 cv.addEventListener('pointerup',function(e){
@@ -858,7 +903,7 @@ function addMeasure(px,py){
 function pname(pt){return pt[2]||(fmtLat(pt[1])+' '+fmtLon(pt[0]));}
 function reportMeasure(){
   var cap=$('caption');
-  if(mpts.length===1){cap.innerHTML='<b>Measure</b> · A = '+pname(mpts[0])+' · click a second point'; return;}
+  if(mpts.length===1){cap.innerHTML='<b>Measure</b> · A = '+pname(mpts[0])+' · '+utmTxt(mpts[0][1],mpts[0][0])+' · click a second point'; return;}
   var a=vec(mpts[0][0],mpts[0][1]), b=vec(mpts[1][0],mpts[1][1]);
   mKm=Math.acos(Math.max(-1,Math.min(1,a[0]*b[0]+a[1]*b[1]+a[2]*b[2])))*6371;
   var f1=mpts[0][1]*D, f2=mpts[1][1]*D, dl=(mpts[1][0]-mpts[0][0])*D;
@@ -866,12 +911,12 @@ function reportMeasure(){
   cap.innerHTML='<b>'+pname(mpts[0]).replace(/&/g,'&amp;')+' → '+pname(mpts[1])+'</b> · '+Math.round(mKm).toLocaleString('en')+' km great-circle · initial bearing '+brg.toFixed(0)+'° · about '+(mKm/850).toFixed(1)+' h at 850 km/h';
 }
 function syncLyr(){
-  [].forEach.call(document.querySelectorAll('.lyr'),function(b){var k=b.getAttribute('data-lyr'),on=k==='term'?showTerm:k==='grat'?showGrat:k==='route'?showRoute:k==='sat'?showSat:measuring;
+  [].forEach.call(document.querySelectorAll('.lyr'),function(b){var k=b.getAttribute('data-lyr'),on=k==='term'?showTerm:k==='grat'?showGrat:k==='tiss'?showTissot:k==='route'?showRoute:k==='sat'?showSat:measuring;
     b.classList.toggle('on',on); b.setAttribute('aria-pressed',on?'true':'false');});
   cv.classList.toggle('meas',measuring);
 }
 function setLyr(k){
-  if(k==='term') showTerm=!showTerm; else if(k==='grat') showGrat=!showGrat; else if(k==='route') showRoute=!showRoute;
+  if(k==='term') showTerm=!showTerm; else if(k==='grat') showGrat=!showGrat; else if(k==='route') showRoute=!showRoute; else if(k==='tiss') showTissot=!showTissot;
   else if(k==='sat'){showSat=!showSat;sat.trail=[];}
   else if(k==='measure'){measuring=!measuring; mpts=[]; if(measuring){stopTour();$('caption').innerHTML='<b>Measure</b> · click two places on the globe, cities snap into place';}}
   syncLyr();
@@ -983,6 +1028,7 @@ var CMDS=[
   ['play career tour','globe',function(){closePal();showMap();stopTour();tour(0);}],
   ['measure distance','globe',function(){closePal();showMap();if(!measuring) setLyr('measure');}],
   ['toggle satellite','globe',function(){closePal();setLyr('sat');toast('Satellite '+(showSat?'on':'off'))}],
+  ['toggle distortion (Tissot) circles','globe',function(){closePal();showMap();setLyr('tiss');toast('Distortion circles '+(showTissot?'on':'off'))}],
   ['toggle graticule','globe',function(){closePal();setLyr('grat');toast('Graticule '+(showGrat?'on':'off'))}],
   ['toggle career route','globe',function(){closePal();setLyr('route');toast('Route '+(showRoute?'on':'off'))}],
   ['toggle day/night terminator','globe',function(){closePal();setLyr('term');toast('Terminator '+(showTerm?'on':'off'))}],
