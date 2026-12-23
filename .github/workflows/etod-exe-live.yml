@@ -1,0 +1,40 @@
+name: etod-exe-live
+on:
+  workflow_dispatch:
+  push:
+    branches: [gba-obstacles]
+    paths: ['.github/workflows/etod-exe-live.yml']
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: results_tool }
+      - name: Live eTOD gap finder with the built exe (real Atlas download, OurAirports, Copernicus, Esri imagery)
+        shell: bash
+        run: |
+          cd results_tool
+          if ls ShadowHeightBatch_v3_14.zip.part_* >/dev/null 2>&1; then cat ShadowHeightBatch_v3_14.zip.part_* > ../eng.zip; else cp ShadowHeightBatch_v3_14.zip ../eng.zip; fi
+          cd .. && 7z x -y -oeng eng.zip > /dev/null
+          printf 'name,lat,lon\nA,24.66,46.67\nB,24.77,46.79\n' > area.csv
+          printf 'obst_id,lat,lon,HGT_AGL_FT\nX1,24.7467459,46.7229488,65\n' > et.csv
+          set +e
+          ./eng/ShadowHeightBatch/ShadowHeightBatch.exe --etod-gaps --progress-lines --airports OERY --area area.csv --data-dir data --etod "et.csv|HGT_AGL_FT|ft" \
+            --image "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer" --out out > exe_live.log 2>&1
+          echo "exit code $?" | tee -a exe_live.log
+          set -e
+          grep -v PROGRESS exe_live.log | tail -40
+          ls out
+          test -f out/etod_missing_buildings_polygons.shp && echo "exe live eTOD run: OK" | tee -a exe_live.log
+      - name: Commit
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p results_etod_exe && cp exe_live.log results_etod_exe/ 2>/dev/null || true
+          (cd out 2>/dev/null && 7z a -tzip ../results_etod_exe/out.zip . > /dev/null) || true
+          git config user.name "github-actions"; git config user.email "actions@github.com"
+          git add results_etod_exe && git commit -m "eTOD exe live test ${{ github.run_id }} [skip ci]" || exit 0
+          for i in 1 2 3 4 5; do git pull --rebase -q origin gba-obstacles && git push -q origin HEAD:gba-obstacles && break; sleep 10; done
