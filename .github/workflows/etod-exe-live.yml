@@ -36,5 +36,5 @@ jobs:
           mkdir -p results_etod_exe && cp exe_live.log results_etod_exe/ 2>/dev/null || true
           (cd out 2>/dev/null && 7z a -tzip ../results_etod_exe/out.zip . > /dev/null) || true
           git config user.name "github-actions"; git config user.email "actions@github.com"
-          git add results_etod_exe && git commit -m "eTOD exe live test ${{ github.run_id }} [skip ci]" || exit 0
+          git add --sparse results_etod_exe && git commit -m "eTOD exe live test ${{ github.run_id }} [skip ci]" || exit 0
           for i in 1 2 3 4 5; do git pull --rebase -q origin gba-obstacles && git push -q origin HEAD:gba-obstacles && break; sleep 10; done

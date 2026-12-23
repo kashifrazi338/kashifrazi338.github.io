@@ -812,9 +812,23 @@ def shadow_check(o, shb, B, etod, b_of, miss, log, progress, stop):
         area_csv = os.path.join(o["out_dir"], "_shadow_area.csv")
         with open(area_csv, "w") as f:
             f.write(f"name,lat,lon\na,{la0},{lo0}\nb,{la1},{lo1}\n")
-        img, _ = shb.open_service_image(dict(image=spec, area=area_csv, out_dir=o["out_dir"]), log)
+        img, dates = shb.open_service_image(dict(image=spec, area=area_csv, out_dir=o["out_dir"]), log)
+        try:
+            os.remove(area_csv)
+        except OSError:
+            pass
     else:
-        img = shb.Img(spec)
+        img, dates = shb.Img(spec), []
+    try:
+        return _shadow_check(o, shb, B, etod, b_of, miss, log, progress, stop, img, dates, n, sh_h, note)
+    finally:
+        try:
+            img.close()
+        except Exception:
+            pass
+
+
+def _shadow_check(o, shb, B, etod, b_of, miss, log, progress, stop, img, dates, n, sh_h, note):
     ref = [(int(i), etod[j]["h"]) for j, i in enumerate(b_of) if i >= 0 and etod[j].get("h") and etod[j]["h"] >= 6]
     shaz = o.get("shadow_az")
     if shaz is None:
@@ -828,16 +842,29 @@ def shadow_check(o, shb, B, etod, b_of, miss, log, progress, stop):
         if r and r[0] and r[0] > 1:
             ratios.append((B["lat"][i], B["lon"][i], h / r[0]))
         progress(0.3 * k / max(1, len(ref)))
-    if len(ratios) < 3:
+    calibrated = len(ratios) >= 3
+    if not calibrated:
+        la_c, lo_c = float(np.median(B["lat"][miss])), float(np.median(B["lon"][miss]))
+        days = sorted({d[:8] for d in (dates or []) if re.match(r"\d{8}", d)})
         if o.get("sun_elev"):
             log(f"  {len(ratios)} eTOD buildings with a clear shadow - using the sun elevation given ({o['sun_elev']} deg)")
-            ratios = [(B["lat"][miss[0]], B["lon"][miss[0]], math.tan(o["sun_elev"] * D2R))]
+            ratios = [(la_c, lo_c, math.tan(o["sun_elev"] * D2R))]
+        elif len(days) == 1:
+            import datetime as _dt
+            day = _dt.date(int(days[0][:4]), int(days[0][4:6]), int(days[0][6:8]))
+            el, saz, hhmm, nt = shb.sun_for_acquisition(day, round(lo_c / 15.0), la_c, lo_c, shaz)
+            log(f"  only {len(ratios)} eTOD buildings with a clear shadow - sun from the acquisition date {day} "
+                f"(about {hhmm} local, shadow {saz:.0f} deg): {el:.1f} deg" + (f" - {nt}" if nt else ""))
+            log("  (building shadows are often cut by the next building: without eTOD calibration the shadow heights read low)")
+            ratios = [(la_c, lo_c, math.tan(el * D2R))]
         else:
-            raise ValueError(f"only {len(ratios)} eTOD buildings with a clear shadow to calibrate the sun (give the sun elevation)")
+            raise ValueError(f"only {len(ratios)} eTOD buildings with a clear shadow to calibrate the sun and no single "
+                             f"acquisition date (give the sun elevation)")
     R = np.array(ratios)
     med = float(np.median(R[:, 2]))
-    log(f"  sun from {len(R)} eTOD buildings' shadows: {math.degrees(math.atan(med)):.1f} deg "
-        f"(middle half {math.degrees(math.atan(np.percentile(R[:, 2], 25))):.1f}-{math.degrees(math.atan(np.percentile(R[:, 2], 75))):.1f})")
+    if calibrated:
+        log(f"  sun from {len(R)} eTOD buildings' shadows: {math.degrees(math.atan(med)):.1f} deg "
+            f"(middle half {math.degrees(math.atan(np.percentile(R[:, 2], 25))):.1f}-{math.degrees(math.atan(np.percentile(R[:, 2], 75))):.1f})")
     for k, i in enumerate(miss):
         if stop():
             raise ValueError("Stopped by user.")
