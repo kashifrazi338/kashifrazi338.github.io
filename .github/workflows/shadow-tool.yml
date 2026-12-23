@@ -17,7 +17,7 @@ jobs:
       - name: Install
         run: |
           python -m pip install --upgrade pip
-          pip install nuitka ordered-set zstandard "numpy==2.2.6" rasterio opencv-python-headless pyshp pillow requests truststore requests-negotiate-sspi pywin32
+          pip install nuitka ordered-set zstandard "numpy==2.2.6" rasterio opencv-python-headless pyshp pillow requests truststore requests-negotiate-sspi pywin32 ijson huggingface_hub
       - name: Test source
         shell: bash
         run: |
@@ -35,8 +35,8 @@ jobs:
           --include-data-files=tools/shadow_height_batch/shadow_training_data.npz=shadow_training_data.npz
           --nofollow-import-to=pytest --nofollow-import-to=IPython --nofollow-import-to=matplotlib
           --windows-console-mode=attach
-          --include-module=requests_negotiate_sspi --include-module=truststore
-          --company-name="Shadow Height" --product-name="Shadow Height Batch" --file-version=3.13.1.0 --product-version=3.13.1.0
+          --include-module=requests_negotiate_sspi --include-module=truststore --include-module=etod_gaps --include-package=ijson --include-package=huggingface_hub
+          --company-name="Shadow Height" --product-name="Shadow Height Batch" --file-version=3.14.0.0 --product-version=3.14.0.0
           --file-description="Shadow Height Batch - object heights from satellite image shadows" --copyright="Kashif Razi"
           --output-filename=ShadowHeightBatch.exe --output-dir=build
           tools/shadow_height_batch/shadow_height_batch.py
@@ -51,6 +51,10 @@ jobs:
           grep -q "nDSM as VO points / polygons.*OK" exe_test.log
           grep -q "Sun calibration from known heights.*OK" exe_test.log
           grep -q "Metadata without azimuth.*OK" exe_test.log
+          grep -q "eTOD gap finder (etod.shp).*OK" exe_test.log
+          grep -q "eTOD gap finder (etod.xml).*OK" exe_test.log
+          ./build/shadow_height_batch.dist/ShadowHeightBatch.exe --etod-gaps --progress-lines --no-download --etod exe_test/etod_gaps_test/etod.xml --runways exe_test/etod_gaps_test/runways.csv --dtm exe_test/etod_gaps_test/dtm.tif --gba-dir exe_test/etod_gaps_test/gba --data-dir exe_test/etod_gaps_test/cache --image exe_test/etod_gaps_test/image.tif --out exe_etod 2>&1 | tee -a exe_test.log | tail -8
+          ls exe_etod/etod_missing_buildings_polygons.shp exe_etod/etod_height_qc.shp exe_etod/etod_collection_areas.shp && echo "eTOD gap finder CLI from the exe: OK" | tee -a exe_test.log
           ./build/shadow_height_batch.dist/ShadowHeightBatch.exe --correct exe_test/selftest_refcal/edited_points.shp 2>&1 | tee -a exe_test.log | tail -4
           test -f exe_test/selftest_refcal/edited_corrected_points.shp && echo "CLI correct: OK" | tee -a exe_test.log
           python -c "import sqlite3,os;os.makedirs('badproj',exist_ok=True);c=sqlite3.connect('badproj/proj.db');c.execute('create table metadata(key text,value text)');c.executemany('insert into metadata values(?,?)',[('DATABASE.LAYOUT.VERSION.MAJOR','1'),('DATABASE.LAYOUT.VERSION.MINOR','0')]);c.commit()"
@@ -82,19 +86,19 @@ jobs:
           mkdir -p results_tool pkg
           mv build/shadow_height_batch.dist pkg/ShadowHeightBatch
           cp tools/shadow_height_batch/README.txt tools/shadow_height_batch/points_template.csv pkg/ShadowHeightBatch/
-          (cd pkg && 7z a -tzip -mx=7 ../results_tool/ShadowHeightBatch_v3_13_1.zip ShadowHeightBatch)
-          (certutil -hashfile pkg/ShadowHeightBatch/ShadowHeightBatch.exe SHA256 | sed -n 2p) > results_tool/ShadowHeightBatch_v3_13_1_exe_sha256.txt
+          (cd pkg && 7z a -tzip -mx=7 ../results_tool/ShadowHeightBatch_v3_14.zip ShadowHeightBatch)
+          (certutil -hashfile pkg/ShadowHeightBatch/ShadowHeightBatch.exe SHA256 | sed -n 2p) > results_tool/ShadowHeightBatch_v3_14_exe_sha256.txt
           cp exe_test.log results_tool/; cp gui_run.png results_tool/ || true
           ls -la results_tool/
-          if [ $(stat -c %s results_tool/ShadowHeightBatch_v3_13_1.zip) -gt 95000000 ]; then (cd results_tool && split -b 90m ShadowHeightBatch_v3_13_1.zip ShadowHeightBatch_v3_13_1.zip.part_ && cp ShadowHeightBatch_v3_13_1.zip ../pkg_big.zip && rm ShadowHeightBatch_v3_13_1.zip); echo "zip split into parts for git"; fi
+          if [ $(stat -c %s results_tool/ShadowHeightBatch_v3_14.zip) -gt 95000000 ]; then (cd results_tool && split -b 90m ShadowHeightBatch_v3_14.zip ShadowHeightBatch_v3_14.zip.part_ && cp ShadowHeightBatch_v3_14.zip ../pkg_big.zip && rm ShadowHeightBatch_v3_14.zip); echo "zip split into parts for git"; fi
           git config user.name "github-actions"; git config user.email "actions@github.com"
           git add results_tool
           git commit -m "Shadow height batch tool build ${{ github.run_id }} [skip ci]"
-          git pull --rebase origin gba-obstacles && git push origin HEAD:gba-obstacles
+          for i in 1 2 3 4 5; do git pull --rebase -q origin gba-obstacles && git push -q origin HEAD:gba-obstacles && break; sleep 15; done
       - uses: actions/upload-artifact@v4
         with:
           name: ShadowHeightBatch
           path: |
             pkg_big.zip
-            results_tool/ShadowHeightBatch_v3_13_1.zip
+            results_tool/ShadowHeightBatch_v3_14.zip
           if-no-files-found: ignore
