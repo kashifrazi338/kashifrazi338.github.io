@@ -1,0 +1,225 @@
+--- eTOD gap finder (Shadow Height Batch 3.14)  2026-12-23 22:05
+STEP 1/6 eTOD obstacles and runways
+eTOD obstacles: 1 from et.csv (height field: hgt_agl_ft, elevation field: none)
+  downloading OurAirports airports.csv
+  downloading OurAirports runways.csv
+Runways: 1 from OurAirports for OERY
+  OERY Riyadh Air Base 01/19: ends 24.70510,46.72450 - 24.74180,46.73020, elevation 623.3 / 634.6 m
+  area: lon 46.6700 to 46.7900, lat 24.6600 to 24.7700
+STEP 2/6 Buildings and heights (GlobalBuildingAtlas)
+  listing GlobalBuildingAtlas files on Hugging Face
+  downloading GBA.LoD1/LoD1/africa/e045_n25_e050_n20.json (large - once, then kept in data\gba)
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Xet Storage is enabled for this repo, but the 'hf_xet' package is not installed. Falling back to regular HTTP download. For better performance, install the package with: `pip install huggingface_hub[hf_xet]` or `pip install hf_xet`
+  downloading GBA.LoD1/Polygon/africa/e045_n25_e050_n20.geojson (large - once, then kept in data\gba)
+  downloading GBA.ODbLPolygon/africa/e045_n25_e050_n20.geojson (large - once, then kept in data\gba)
+Xet Storage is enabled for this repo, but the 'hf_xet' package is not installed. Falling back to regular HTTP download. For better performance, install the package with: `pip install huggingface_hub[hf_xet]` or `pip install hf_xet`
+  africa/e045_n25_e050_n20: 722,653 buildings >= 3 m listed (4 s); reading their outlines
+PROGRESS 5
+PROGRESS 7
+PROGRESS 10
+PROGRESS 13
+PROGRESS 16
+PROGRESS 19
+PROGRESS 22
+PROGRESS 26
+PROGRESS 28
+PROGRESS 32
+PROGRESS 35
+PROGRESS 38
+PROGRESS 41
+PROGRESS 44
+  africa/e045_n25_e050_n20: 722,653 buildings >= 3 m with outlines (55 s, cached)
+  africa/e045_n25_e050_n20: 81,622 of them in the area
+  81,622 buildings of 3 m or more in the area
+STEP 3/6 eTOD obstacles on the buildings
+  1 of 1 eTOD obstacles sit on an Atlas building
+Atlas heights: only 1 eTOD obstacles with a height on an Atlas building - Atlas heights used as they are
+PROGRESS 50
+STEP 4/6 ICAO obstacle collection surfaces
+  downloading ground elevation tile Copernicus_DSM_COG_10_N24_00_E046_00_DEM (Copernicus GLO-30)
+  Copernicus is a surface model: buildings taken off it (opening ~450 m). A real DTM is better in towns.
+  ground elevation from Copernicus GLO-30
+  161 buildings are obstacles: Area 2b: 145, Area 2c: 16
+  0 of them are in the eTOD data, 161 are MISSING
+PROGRESS 60
+STEP 5/6 Shadow check of the missing buildings
+Area: lat 24.68222 to 24.76048, lon 46.68057 to 46.74109 (53.0 km2) - imagery is read from the service only where needed, in memory (nothing is saved to disk)
+Acquisition(s) in this area: 20251208 GE01
+  shadow direction 335 deg
+PROGRESS 60
+  only 1 eTOD buildings with a clear shadow - sun from the acquisition date 2025-12-08 (about 10:21 local, shadow 335 deg): 38.3 deg
+  (building shadows are often cut by the next building: without eTOD calibration the shadow heights read low)
+PROGRESS 69
+PROGRESS 69
+PROGRESS 69
+PROGRESS 69
+PROGRESS 69
+PROGRESS 69
+PROGRESS 69
+PROGRESS 69
+PROGRESS 70
+PROGRESS 70
+PROGRESS 70
+PROGRESS 70
+PROGRESS 70
+PROGRESS 70
+PROGRESS 70
+PROGRESS 70
+PROGRESS 71
+PROGRESS 71
+PROGRESS 71
+PROGRESS 71
+PROGRESS 71
+PROGRESS 71
+PROGRESS 71
+PROGRESS 72
+PROGRESS 72
+PROGRESS 72
+PROGRESS 72
+PROGRESS 72
+PROGRESS 72
+PROGRESS 72
+PROGRESS 72
+PROGRESS 73
+PROGRESS 73
+PROGRESS 73
+PROGRESS 73
+PROGRESS 73
+PROGRESS 73
+PROGRESS 73
+PROGRESS 73
+PROGRESS 74
+PROGRESS 74
+PROGRESS 74
+PROGRESS 74
+PROGRESS 74
+PROGRESS 74
+PROGRESS 74
+PROGRESS 75
+PROGRESS 75
+PROGRESS 75
+PROGRESS 75
+PROGRESS 75
+PROGRESS 75
+PROGRESS 75
+PROGRESS 75
+PROGRESS 76
+PROGRESS 76
+PROGRESS 76
+PROGRESS 76
+PROGRESS 76
+PROGRESS 76
+PROGRESS 76
+PROGRESS 76
+PROGRESS 77
+PROGRESS 77
+PROGRESS 77
+PROGRESS 77
+PROGRESS 77
+PROGRESS 77
+PROGRESS 77
+PROGRESS 78
+PROGRESS 78
+PROGRESS 78
+PROGRESS 78
+PROGRESS 78
+PROGRESS 78
+PROGRESS 78
+PROGRESS 78
+PROGRESS 79
+PROGRESS 79
+PROGRESS 79
+PROGRESS 79
+PROGRESS 79
+PROGRESS 79
+PROGRESS 79
+PROGRESS 79
+PROGRESS 80
+PROGRESS 80
+PROGRESS 80
+PROGRESS 80
+PROGRESS 80
+PROGRESS 80
+PROGRESS 80
+PROGRESS 81
+PROGRESS 81
+PROGRESS 81
+PROGRESS 81
+PROGRESS 81
+PROGRESS 81
+PROGRESS 81
+PROGRESS 81
+PROGRESS 82
+PROGRESS 82
+PROGRESS 82
+PROGRESS 82
+PROGRESS 82
+PROGRESS 82
+PROGRESS 82
+PROGRESS 82
+PROGRESS 83
+PROGRESS 83
+PROGRESS 83
+PROGRESS 83
+PROGRESS 83
+PROGRESS 83
+PROGRESS 83
+PROGRESS 84
+PROGRESS 84
+PROGRESS 84
+PROGRESS 84
+PROGRESS 84
+PROGRESS 84
+PROGRESS 84
+PROGRESS 84
+PROGRESS 85
+PROGRESS 85
+PROGRESS 85
+PROGRESS 85
+PROGRESS 85
+PROGRESS 85
+PROGRESS 85
+PROGRESS 85
+PROGRESS 86
+PROGRESS 86
+PROGRESS 86
+PROGRESS 86
+PROGRESS 86
+PROGRESS 86
+PROGRESS 86
+PROGRESS 86
+PROGRESS 87
+PROGRESS 87
+PROGRESS 87
+PROGRESS 87
+PROGRESS 87
+PROGRESS 87
+PROGRESS 87
+PROGRESS 88
+PROGRESS 88
+PROGRESS 88
+PROGRESS 88
+PROGRESS 88
+PROGRESS 88
+PROGRESS 88
+PROGRESS 88
+PROGRESS 89
+PROGRESS 89
+PROGRESS 89
+PROGRESS 89
+PROGRESS 89
+PROGRESS 89
+PROGRESS 89
+  shadow heights for 143 of 161 missing buildings
+STEP 6/6 Writing results
+eTOD gap finder - 2026-12-23 22:08
+Buildings that are obstacles (ICAO Area 1 / 2a-2d): 161
+  in the eTOD data: 0
+  MISSING from the eTOD data: 161  (Area 2b: 145, Area 2c: 16)
+  of these confirmed by the image shadow: 83
+  no shadow at all on the image (check the building still stands): 8
+PROGRESS 100
+Done.
+exit code 0
+exe live eTOD run: OK
