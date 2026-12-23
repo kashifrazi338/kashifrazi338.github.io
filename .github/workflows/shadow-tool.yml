@@ -55,7 +55,8 @@ jobs:
           grep -q "eTOD gap finder (etod.xml).*OK" exe_test.log
           ./build/shadow_height_batch.dist/ShadowHeightBatch.exe --etod-gaps --progress-lines --no-download --etod exe_test/etod_gaps_test/etod.xml --runways exe_test/etod_gaps_test/runways.csv --dtm exe_test/etod_gaps_test/dtm.tif --gba-dir exe_test/etod_gaps_test/gba --data-dir exe_test/etod_gaps_test/cache --image exe_test/etod_gaps_test/image.tif --out exe_etod 2>&1 | tee -a exe_test.log | tail -8
           ls exe_etod/etod_missing_buildings_polygons.shp exe_etod/etod_height_qc.shp exe_etod/etod_collection_areas.shp && echo "eTOD gap finder CLI from the exe: OK" | tee -a exe_test.log
-          ./build/shadow_height_batch.dist/ShadowHeightBatch.exe --correct exe_test/selftest_refcal/edited_points.shp 2>&1 | tee -a exe_test.log | tail -4
+          set +e; ./build/shadow_height_batch.dist/ShadowHeightBatch.exe --correct exe_test/selftest_refcal/edited_points.shp > correct.log 2>&1; rc=$?; set -e
+          cat correct.log >> exe_test.log; tail -12 correct.log; echo "exit code $rc"; ls exe_test/selftest_refcal/ | head -40
           test -f exe_test/selftest_refcal/edited_corrected_points.shp && echo "CLI correct: OK" | tee -a exe_test.log
           python -c "import sqlite3,os;os.makedirs('badproj',exist_ok=True);c=sqlite3.connect('badproj/proj.db');c.execute('create table metadata(key text,value text)');c.executemany('insert into metadata values(?,?)',[('DATABASE.LAYOUT.VERSION.MAJOR','1'),('DATABASE.LAYOUT.VERSION.MINOR','0')]);c.commit()"
           PROJ_LIB=$PWD/badproj PROJ_DATA=$PWD/badproj GDAL_DATA=$PWD/badproj GDAL_DRIVER_PATH=$PWD/badproj ./build/shadow_height_batch.dist/ShadowHeightBatch.exe --selftest exe_test_projconflict 2>&1 | tee exe_projconflict.log | tail -3
