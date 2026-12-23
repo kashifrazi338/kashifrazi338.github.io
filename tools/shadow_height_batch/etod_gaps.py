@@ -95,6 +95,11 @@ _EFT_COLS = ("elevft", "elevationft", "amslft", "topelevft", "elevamslft")
 def read_etod(path, shb, log=print):
     """eTOD obstacles from a shapefile / CSV / GeoJSON (points, lines or polygons) or an AIXM 5.1 XML.
     Returns list of dict(id, name, type, lat, lon, h (m AGL or None), elev (m AMSL top or None))."""
+    force, force_ft = None, False                      # "file|FIELD" or "file|FIELD|ft": the height field is given
+    if "|" in str(path):
+        parts = str(path).split("|")
+        path, force = parts[0], (parts[1].strip() or None)
+        force_ft = len(parts) > 2 and parts[2].strip().lower() in ("ft", "feet", "foot")
     if str(path).lower().endswith((".xml", ".aixm", ".gml")):
         return read_aixm(path, log)
     if str(path).lower().endswith((".geojson", ".json")):
@@ -117,6 +122,12 @@ def read_etod(path, shb, log=print):
     nk = {_nk(f): f for f in fields}
     hc = next((nk[c] for c in _H_COLS if c in nk), None)
     hfc = next((nk[c] for c in _HFT_COLS if c in nk), None)
+    if force:
+        fld = nk.get(_nk(force)) or next((nk[k] for k in sorted(nk, key=len, reverse=True)
+                                          if len(k) >= 6 and _nk(force).startswith(k)), None)   # shapefile cut the name to 10
+        if fld is None:
+            raise ValueError(f"{os.path.basename(path)}: height field '{force}' not found (fields: {', '.join(fields)})")
+        hc, hfc = (None, fld) if force_ft else (fld, None)
     ec = next((nk[c] for c in _E_COLS if c in nk), None)
     efc = next((nk[c] for c in _EFT_COLS if c in nk), None)
     idc = next((nk[c] for c in ("obstacleid", "obstid", "obsid", "id", "identifier", "uuid", "objectid", "fid", "name") if c in nk), None)
@@ -296,7 +307,19 @@ class Ground:
                 self.tiles[key] = None
                 return None
         import rasterio
-        self.tiles[key] = rasterio.open(p)
+        import cv2
+        with rasterio.open(p) as ds:
+            a = ds.read(1).astype(np.float32)
+            tr = ds.transform
+        # GLO-30 is a surface model: in towns it sits on the roofs. A grey opening (about 210 m) takes the buildings off,
+        # leaving the ground between them - the usual DSM -> DTM step. Flat Gulf cities: good to a metre or two.
+        k = cv2.getStructuringElement(cv2.MORPH_RECT, (7, 7))
+        g = cv2.morphologyEx(a, cv2.MORPH_OPEN, k)
+        g = cv2.blur(g, (3, 3))
+        self.tiles[key] = (g, tr)
+        if not getattr(self, "_said", False):
+            self.log("  Copernicus is a surface model: buildings taken off it (opening ~210 m). A real DTM is better in towns.")
+            self._said = True
         return self.tiles[key]
 
     def sample(self, lats, lons):
@@ -316,12 +339,15 @@ class Ground:
             return out
         li, lo_ = np.floor(lats).astype(int), np.floor(lons).astype(int)
         for key in set(zip(li.tolist(), lo_.tolist())):
-            ds = self._cop_tile(*key)
-            if ds is None:
+            t = self._cop_tile(*key)
+            if t is None:
                 continue
+            g, tr = t
             m = (li == key[0]) & (lo_ == key[1])
-            vals = [float(v[0]) for v in ds.sample(list(zip(lons[m], lats[m])))]
-            out[np.nonzero(m)[0]] = vals
+            inv = ~tr
+            cc, rr = inv * (lons[m], lats[m])
+            r = np.clip(np.floor(rr).astype(int), 0, g.shape[0] - 1); c = np.clip(np.floor(cc).astype(int), 0, g.shape[1] - 1)
+            out[np.nonzero(m)[0]] = g[r, c]
         return out
 
 
@@ -646,7 +672,7 @@ def building_shadow(img, ring, shaz, max_m=150.0):
     lens = np.array(lens)
     frac = float((lens > 1.0).mean())
     if frac < 0.4:
-        return None
+        return None, 0, frac                            # looked, but no shadow along most of the edge
     return float(np.percentile(lens[lens > 1.0], 70)), int((lens > 1.0).sum()), frac
 
 
@@ -799,7 +825,7 @@ def shadow_check(o, shb, B, etod, b_of, miss, log, progress, stop):
     ratios = []
     for k, (i, h) in enumerate(ref[:200]):
         r = building_shadow(img, B["rings"][i], shaz)
-        if r and r[0] > 1:
+        if r and r[0] and r[0] > 1:
             ratios.append((B["lat"][i], B["lon"][i], h / r[0]))
         progress(0.3 * k / max(1, len(ref)))
     if len(ratios) < 3:
@@ -817,12 +843,16 @@ def shadow_check(o, shb, B, etod, b_of, miss, log, progress, stop):
             raise ValueError("Stopped by user.")
         progress(0.3 + 0.7 * k / max(1, len(miss)))
         r = building_shadow(img, B["rings"][i], shaz)
-        if not r:
-            note[i] = "no clear shadow"
-            continue
         d = np.hypot((R[:, 0] - B["lat"][i]) * 110.5, (R[:, 1] - B["lon"][i]) * 111.3 * math.cos(B["lat"][i] * D2R))
         nn = np.argsort(d)[:6]
         t_ = float(np.median(R[nn, 2])) if len(R) >= 3 else med
+        if not r or not r[0]:
+            # a building this tall should throw a shadow of h / tan(sun); none at all along its edge = check it still stands
+            if r and r[2] < 0.15 and B["h_use"][i] / t_ >= 5:
+                note[i] = "no shadow seen"
+            else:
+                note[i] = "no clear shadow"
+            continue
         sh_h[i] = r[0] * t_
         note[i] = f"shadow {r[0]:.1f} m"
     log(f"  shadow heights for {int(np.isfinite(sh_h).sum())} of {len(miss)} missing buildings")
@@ -842,7 +872,8 @@ def write_results(o, B, etod, b_of, mdist, area_, pen, surf, rwy, ground, obst, 
             status = "missing - confirmed by shadow" if agree else f"missing - check (shadow {sh:.0f} m, Atlas {ch:.0f} m)"
         else:
             final = ch
-            status = "missing - Atlas height" + (f" ({sh_note[i]})" if sh_note[i] else "")
+            status = ("check on the image - no shadow seen (building may be gone or hidden)" if sh_note[i] == "no shadow seen"
+                      else "missing - Atlas height" + (f" ({sh_note[i]})" if sh_note[i] else ""))
         top = ground[i] + final
         rows.append(dict(i=int(i), id=f"GBA-{len(rows) + 1:05d}", gba_key=str(B["key"][i]), area=area_[i], runway=rwy[i],
                          lat=round(float(B["lat"][i]), 7), lon=round(float(B["lon"][i]), 7), footprint_m2=round(float(B["area"][i]), 1),
@@ -935,6 +966,7 @@ def write_results(o, B, etod, b_of, mdist, area_, pen, surf, rwy, ground, obst, 
             f"  in the eTOD data: {int((obst & in_etod).sum())}",
             f"  MISSING from the eTOD data: {len(rows)}  (" + ", ".join(f"Area {k}: {v}" for k, v in sorted(c.items())) + ")",
             f"  of these confirmed by the image shadow: {sum(1 for r in rows if 'confirmed' in r['status'])}",
+            f"  no shadow at all on the image (check the building still stands): {sum(1 for r in rows if 'no shadow seen' in r['status'])}",
             f"eTOD obstacles checked against the Atlas: {len(qc)}; height differences flagged: {nflag}",
             "", "Files:", "  etod_missing_buildings_points.shp / _polygons.shp / .csv / .kml - the missing obstacles, tallest penetration first",
             "  etod_height_qc.shp / .csv - every eTOD obstacle with the Atlas height of its building and a flag",
@@ -1036,6 +1068,7 @@ def selftest(folder, shb, log=print):
           (1320, 1080, 60.0, True), (1200, 1160, 50.0, False), (1260, 1160, 35.0, False), (1320, 1160, 65.0, False)]
     for x, y, t, e in cl:
         T.append(dict(x=x, y=y, s=20, t=t, e=e, area="2c", obst=True))
+    T.append(dict(x=1420, y=1250, s=20, t=45.0, e=False, area="2c", obst=True, ghost=True))   # in the Atlas, not on the image
     # Atlas files: heights = TRUE / 1.25 (the Atlas reads low); polygons in Web Mercator
     tile = "e045_n25_e050_n20"
     os.makedirs(os.path.join(d, "gba", "LoD1", "asiaeast"), exist_ok=True); os.makedirs(os.path.join(d, "gba", "Polygon", "asiaeast"), exist_ok=True)
@@ -1085,7 +1118,7 @@ def selftest(folder, shb, log=print):
     img = np.full((H, W), 175, np.uint8)
     sx, sy = math.sin(300 * D2R), -math.cos(300 * D2R)
     for b in T:
-        if b["area"] != "2c" or b["x"] < 1000 or b["x"] > 1400:
+        if b["area"] != "2c" or b["x"] < 1000 or b["x"] > 1400 or b.get("ghost"):
             continue
         corners = []
         for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
@@ -1120,8 +1153,12 @@ def selftest(folder, shb, log=print):
                 err.append(99); continue
             err.append(abs(float(r["final_h"]) - b["t"]))
         conf = sum(1 for r in rows if "confirmed" in r["status"])
-        good = got_areas == exp_areas and max(err) <= 3.0 and conf >= 3 and res["in_etod"] == 6
+        gl, go = ll(1420, 1250)
+        gone = [r for r in rows if "no shadow seen" in r["status"]]
+        ghost_ok = len(gone) == 1 and abs(float(gone[0]["lat"]) - gl) < 1e-4 and abs(float(gone[0]["lon"]) - go) < 1e-4
+        good = got_areas == exp_areas and max(err) <= 3.0 and conf >= 3 and res["in_etod"] == 6 and ghost_ok
         log(f"eTOD gap finder ({src}): missing {len(rows)} (areas {got_areas}, expected {exp_areas}), height error max {max(err):.1f} m, "
-            f"{conf} confirmed by shadow, {res['in_etod']} obstacles in eTOD " + ("OK" if good else "FAILED"))
+            f"{conf} confirmed by shadow, {len(gone)} without a shadow ({'the right one' if ghost_ok else 'WRONG'}), "
+            f"{res['in_etod']} obstacles in eTOD " + ("OK" if good else "FAILED"))
         ok = ok and good
     return ok
