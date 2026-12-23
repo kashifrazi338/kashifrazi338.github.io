@@ -1,0 +1,110 @@
+<UserControl x:Class="EtodGapFinder.EtodGapDockpaneView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:extensions="clr-namespace:ArcGIS.Desktop.Extensions;assembly=ArcGIS.Desktop.Extensions"
+             mc:Ignorable="d" d:DesignHeight="760" d:DesignWidth="360">
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <extensions:DesignOnlyResourceDictionary Source="pack://application:,,,/ArcGIS.Desktop.Framework;component\Themes\Default.xaml"/>
+      </ResourceDictionary.MergedDictionaries>
+      <Style TargetType="GroupBox"><Setter Property="Margin" Value="0,0,0,6"/><Setter Property="Padding" Value="4"/></Style>
+      <Style TargetType="TextBlock" x:Key="Hint"><Setter Property="Foreground" Value="Gray"/><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="FontSize" Value="11"/></Style>
+    </ResourceDictionary>
+  </UserControl.Resources>
+  <Grid Margin="6">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="140"/>
+    </Grid.RowDefinitions>
+    <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
+      <StackPanel IsEnabled="{Binding IsIdle}">
+        <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6"
+                   Text="Buildings that are ICAO Area 1 / 2 obstacles but missing from your eTOD data. Heights: GlobalBuildingAtlas, corrected with your eTOD heights, checked by the image shadows."/>
+        <GroupBox Header="1  eTOD obstacles">
+          <StackPanel>
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Content="&#x21bb;" Width="24" Command="{Binding RefreshCommand}" ToolTip="Refresh the layer lists"/>
+              <ComboBox ItemsSource="{Binding FeatureLayers}" SelectedItem="{Binding EtodLayer}" ToolTip="A point / polygon layer of the eTOD obstacles with a height field"/>
+            </DockPanel>
+            <TextBlock Style="{StaticResource Hint}" Text="or a file (AIXM 5.1 XML, shapefile, CSV):"/>
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Content="..." Width="24" Command="{Binding BrowseAixmCommand}"/>
+              <TextBox Text="{Binding AixmPath, UpdateSourceTrigger=PropertyChanged}"/>
+            </DockPanel>
+          </StackPanel>
+        </GroupBox>
+        <GroupBox Header="2  Runways">
+          <StackPanel>
+            <TextBlock Style="{StaticResource Hint}" Text="Airport ICAO codes (runways from OurAirports), e.g. OERK, OERY"/>
+            <TextBox Text="{Binding Airports, UpdateSourceTrigger=PropertyChanged}"/>
+            <TextBlock Style="{StaticResource Hint}" Text="or a runways CSV: airport, runway, lat1, lon1, elev1, lat2, lon2, elev2 (m)"/>
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Content="..." Width="24" Command="{Binding BrowseRunwaysCommand}"/>
+              <TextBox Text="{Binding RunwaysCsv, UpdateSourceTrigger=PropertyChanged}"/>
+            </DockPanel>
+          </StackPanel>
+        </GroupBox>
+        <GroupBox Header="3  Image for the shadow check (optional)">
+          <StackPanel>
+            <ComboBox ItemsSource="{Binding RasterLayers}" SelectedItem="{Binding ImageLayer}" ToolTip="An image or imagery service layer of the map"/>
+            <DockPanel Margin="0,3,0,0">
+              <Button DockPanel.Dock="Right" Content="..." Width="24" Command="{Binding BrowseImageCommand}"/>
+              <Button DockPanel.Dock="Right" Content="Esri" Width="34" Command="{Binding WorldImageryCommand}" ToolTip="Esri World Imagery"/>
+              <TextBox Text="{Binding ImagePath, UpdateSourceTrigger=PropertyChanged}"/>
+            </DockPanel>
+          </StackPanel>
+        </GroupBox>
+        <GroupBox Header="4  Ground elevation (optional)">
+          <StackPanel>
+            <ComboBox ItemsSource="{Binding RasterLayers}" SelectedItem="{Binding DtmLayer}" ToolTip="Your DTM layer"/>
+            <DockPanel Margin="0,3,0,0">
+              <Button DockPanel.Dock="Right" Content="..." Width="24" Command="{Binding BrowseDtmCommand}"/>
+              <TextBox Text="{Binding DtmPath, UpdateSourceTrigger=PropertyChanged}"/>
+            </DockPanel>
+            <TextBlock Style="{StaticResource Hint}" Text="Blank = Copernicus GLO-30 (downloaded once). In towns your DTM is better."/>
+          </StackPanel>
+        </GroupBox>
+        <GroupBox Header="5  Area">
+          <StackPanel>
+            <RadioButton Content="Current map extent" IsChecked="{Binding UseExtent}" GroupName="area"/>
+            <RadioButton Content="Everything within 45 km of the runways (Area 2)" IsChecked="{Binding UseRunwayArea}" GroupName="area"/>
+          </StackPanel>
+        </GroupBox>
+        <GroupBox Header="6  Folders">
+          <StackPanel>
+            <TextBlock Style="{StaticResource Hint}" Text="Results"/>
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Content="..." Width="24" Command="{Binding BrowseOutCommand}"/>
+              <TextBox Text="{Binding OutFolder, UpdateSourceTrigger=PropertyChanged}"/>
+            </DockPanel>
+            <TextBlock Style="{StaticResource Hint}" Text="Downloaded data (Atlas tiles are large - blank = your user folder)"/>
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Content="..." Width="24" Command="{Binding BrowseDataCommand}"/>
+              <TextBox Text="{Binding DataFolder, UpdateSourceTrigger=PropertyChanged}"/>
+            </DockPanel>
+            <TextBlock Style="{StaticResource Hint}" Text="Engine (ShadowHeightBatch.exe)"/>
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Content="..." Width="24" Command="{Binding BrowseEngineCommand}"/>
+              <TextBox Text="{Binding EnginePath, UpdateSourceTrigger=PropertyChanged}"/>
+            </DockPanel>
+          </StackPanel>
+        </GroupBox>
+      </StackPanel>
+    </ScrollViewer>
+    <StackPanel Grid.Row="1" Margin="0,4,0,4">
+      <StackPanel Orientation="Horizontal">
+        <Button Content="Run" Width="80" Command="{Binding RunCommand}" IsEnabled="{Binding IsIdle}"/>
+        <Button Content="Stop" Width="60" Margin="6,0,0,0" Command="{Binding StopCommand}" IsEnabled="{Binding IsRunning}"/>
+        <Button Content="Open results folder" Margin="6,0,0,0" Command="{Binding OpenFolderCommand}"/>
+      </StackPanel>
+      <ProgressBar Height="10" Margin="0,4,0,0" Minimum="0" Maximum="100" Value="{Binding Progress}"/>
+      <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+    </StackPanel>
+    <TextBox Grid.Row="2" Text="{Binding LogText, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas" FontSize="11"
+             VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" TextWrapping="NoWrap" x:Name="LogBox" TextChanged="LogBox_TextChanged"/>
+  </Grid>
+</UserControl>
