@@ -1,6 +1,6 @@
---- eTOD gap finder (Shadow Height Batch 3.14)  2026-12-23 20:04
+--- eTOD gap finder (Shadow Height Batch 3.14)  2026-12-23 20:11
 STEP 1/6 eTOD obstacles and runways
-eTOD obstacles: 122 from fake_etod.csv (height field: height, elevation field: none)
+eTOD obstacles: 80 from fake_etod.csv (height field: height, elevation field: none)
 Runways: 1 from OurAirports for OERY
   OERY Riyadh Air Base 01/19: ends 24.70510,46.72450 - 24.74180,46.73020, elevation 623.3 / 634.6 m
   area: lon 46.6700 to 46.7900, lat 24.6600 to 24.7700
@@ -9,24 +9,24 @@ STEP 2/6 Buildings and heights (GlobalBuildingAtlas)
   africa/e045_n25_e050_n20: 81,622 of them in the area
   81,622 buildings of 3 m or more in the area
 STEP 3/6 eTOD obstacles on the buildings
-  122 of 122 eTOD obstacles sit on an Atlas building
-Atlas heights vs eTOD: 102 matched buildings, eTOD / Atlas median 1.20 (middle half 1.20-1.20)
+  80 of 80 eTOD obstacles sit on an Atlas building
+Atlas heights vs eTOD: 57 matched buildings, eTOD / Atlas median 1.20 (middle half 1.20-1.20)
 STEP 4/6 ICAO obstacle collection surfaces
-  Copernicus is a surface model: buildings taken off it (opening ~210 m). A real DTM is better in towns.
+  Copernicus is a surface model: buildings taken off it (opening ~450 m). A real DTM is better in towns.
   ground elevation from Copernicus GLO-30
-  318 buildings are obstacles: Area 2b: 233, Area 2c: 85
-  122 of them are in the eTOD data, 196 are MISSING
+  245 buildings are obstacles: Area 2b: 165, Area 2c: 80
+  80 of them are in the eTOD data, 165 are MISSING
 STEP 5/6 Shadow check of the missing buildings
-Area: lat 24.66993 to 24.76230, lon 46.68057 to 46.75053 (72.3 km2) - imagery is read from the service only where needed, in memory (nothing is saved to disk)
+Area: lat 24.66993 to 24.76228, lon 46.68057 to 46.75053 (72.3 km2) - imagery is read from the service only where needed, in memory (nothing is saved to disk)
 Acquisition(s) in this area: 20251208 GE01
   shadow direction 340 deg
-  sun from 91 eTOD buildings' shadows: 54.8 deg (middle half 47.4-62.4)
-  shadow heights for 155 of 196 missing buildings
+  sun from 57 eTOD buildings' shadows: 56.8 deg (middle half 48.5-63.5)
+  shadow heights for 120 of 165 missing buildings
 STEP 6/6 Writing results
-eTOD gap finder - 2026-12-23 20:06
-Buildings that are obstacles (ICAO Area 1 / 2a-2d): 318
-  in the eTOD data: 122
-  MISSING from the eTOD data: 196  (Area 2b: 125, Area 2c: 71)
-  of these confirmed by the image shadow: 84
-  no shadow at all on the image (check the building still stands): 23
+eTOD gap finder - 2026-12-23 20:12
+Buildings that are obstacles (ICAO Area 1 / 2a-2d): 245
+  in the eTOD data: 80
+  MISSING from the eTOD data: 165  (Area 2b: 93, Area 2c: 72)
+  of these confirmed by the image shadow: 66
+  no shadow at all on the image (check the building still stands): 22
 Done.
