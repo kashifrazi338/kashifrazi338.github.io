@@ -45,13 +45,14 @@ jobs:
           python shadow_height_batch.py --etod-gaps --airports OERY --area area.csv --data-dir data --etod fake_etod.csv \
             --image "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer" --out out2 2>&1 | tee run2.log | tail -40
           python review_sheet.py out2 16
+          python review_sheet.py out2 12 "no shadow seen" review_no_shadow.jpg || true
           head -5 out2/etod_missing_buildings.csv; head -5 out2/etod_height_qc.csv
       - name: Commit
         if: always()
         run: |
           mkdir -p results_etod_gaps && cd tools/etod_gaps_test && zip -q -r ../../results_etod_gaps/out.zip out1 out2 run1.log run2.log fake_etod.csv 2>/dev/null; cp run1.log run2.log ../../results_etod_gaps/ 2>/dev/null; cd ../..
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          cp tools/etod_gaps_test/out2/review_missing_buildings.jpg results_etod_gaps/ 2>/dev/null || true
+          cp tools/etod_gaps_test/out2/review_*.jpg results_etod_gaps/ 2>/dev/null || true
           git add results_etod_gaps && git commit -m "etod gaps live test ${{ github.run_id }} [skip ci]"
           for i in 1 2 3 4 5; do git pull --rebase -q origin gba-obstacles && git push -q origin HEAD:gba-obstacles && break; sleep 10; done
       - uses: actions/upload-artifact@v4

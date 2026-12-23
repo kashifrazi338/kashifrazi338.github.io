@@ -311,14 +311,14 @@ class Ground:
         with rasterio.open(p) as ds:
             a = ds.read(1).astype(np.float32)
             tr = ds.transform
-        # GLO-30 is a surface model: in towns it sits on the roofs. A grey opening (about 210 m) takes the buildings off,
-        # leaving the ground between them - the usual DSM -> DTM step. Flat Gulf cities: good to a metre or two.
-        k = cv2.getStructuringElement(cv2.MORPH_RECT, (7, 7))
+        # GLO-30 is a surface model: in towns it sits on the roofs. A grey opening (about 450 m) takes buildings and blocks
+        # off and keeps the ground between them - the usual DSM -> DTM step (an opening keeps even slopes as they are).
+        k = cv2.getStructuringElement(cv2.MORPH_RECT, (15, 15))
         g = cv2.morphologyEx(a, cv2.MORPH_OPEN, k)
         g = cv2.blur(g, (3, 3))
         self.tiles[key] = (g, tr)
         if not getattr(self, "_said", False):
-            self.log("  Copernicus is a surface model: buildings taken off it (opening ~210 m). A real DTM is better in towns.")
+            self.log("  Copernicus is a surface model: buildings taken off it (opening ~450 m). A real DTM is better in towns.")
             self._said = True
         return self.tiles[key]
 
