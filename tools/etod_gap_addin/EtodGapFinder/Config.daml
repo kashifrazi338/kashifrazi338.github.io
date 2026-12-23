@@ -23,7 +23,7 @@
       </groups>
       <controls>
         <button id="EtodGapFinder_ShowButton" caption="eTOD Gap Finder" className="ShowDockpaneButton" loadOnClick="true"
-                smallImage="Images\EtodGap16.png" largeImage="Images\EtodGap32.png">
+                smallImage="pack://application:,,,/EtodGapFinder;component/Images/EtodGap16.png" largeImage="pack://application:,,,/EtodGapFinder;component/Images/EtodGap32.png">
           <tooltip heading="eTOD Gap Finder">Find buildings that are ICAO Area 1 / 2 obstacles but missing from the eTOD data.<disabledText /></tooltip>
         </button>
       </controls>

@@ -18,9 +18,8 @@
   </ItemGroup>
   <ItemGroup>
     <Content Include="Config.daml" />
-    <Content Include="Images\EtodGap16.png" />
     <Content Include="Images\EtodGap32.png" />
-    <Content Include="DarkImages\EtodGap16.png" />
-    <Content Include="DarkImages\EtodGap32.png" />
+    <Resource Include="Images\EtodGap16.png" />
+    <Resource Include="Images\EtodGap32.png" />
   </ItemGroup>
 </Project>

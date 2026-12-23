@@ -28,16 +28,21 @@ jobs:
         run: |
           mkdir -p ../out
           A=$(find . -name "*.esriAddinX" | grep -v obj | head -1)
-          if [ -n "$A" ]; then cp "$A" ../out/EtodGapFinder.esriAddinX; echo "SDK packaged: $A"; else
+          if [ -n "$A" ]; then cp "$A" ../out/EtodGapFinder.esriAddinX; echo "SDK packaged: $A"; 7z a -tzip ../out/EtodGapFinder.esriAddinX Images >/dev/null; else
             D=$(dirname $(find bin -name EtodGapFinder.dll | head -1))
-            rm -rf pk && mkdir -p pk/Install pk/Images pk/DarkImages
-            cp Config.daml pk/; cp Images/* pk/Images/; cp DarkImages/* pk/DarkImages/
+            rm -rf pk && mkdir -p pk/Install pk/Images
+            cp Config.daml pk/; cp Images/* pk/Images/
             cp "$D/EtodGapFinder.dll" "$D/EtodGapFinder.pdb" pk/Install/ 2>/dev/null || cp "$D/EtodGapFinder.dll" pk/Install/
             (cd pk && 7z a -tzip ../../out/EtodGapFinder.esriAddinX . >/dev/null); echo "packaged by hand"; fi
           7z l ../out/EtodGapFinder.esriAddinX
           7z x -y -o../out/check ../out/EtodGapFinder.esriAddinX >/dev/null
           test -f ../out/check/Config.daml && ls ../out/check/Install/EtodGapFinder.dll
-          powershell -NoProfile -Command "$a=[Reflection.Assembly]::LoadFile((Resolve-Path '../out/check/Install/EtodGapFinder.dll')); $a.GetName().FullName; ($a.GetTypes() | % FullName) -join ', '" 2>&1 | tee -a ../build.log || true
+          test -f ../out/check/Images/EtodGap32.png
+          strings -el ../out/check/Install/EtodGapFinder.dll | grep -i "etodgap16\|etodgap32" | head -3 || true
+          grep -a -c "images/etodgap16.png" ../out/check/Install/EtodGapFinder.dll && echo "button icons embedded: OK" | tee -a ../build.log
+          grep -a -c "etodgapdockpane.baml" ../out/check/Install/EtodGapFinder.dll && echo "dock pane XAML compiled: OK" | tee -a ../build.log
+          for c in Module1 ShowDockpaneButton EtodGapDockpaneViewModel EtodGapDockpaneView; do grep -q "className=\"$c\"" ../out/check/Config.daml && grep -a -q "$c" ../out/check/Install/EtodGapFinder.dll && echo "DAML class $c in the dll: OK" | tee -a ../build.log; done
+          test $(grep -c "in the dll: OK" ../build.log) -eq 4
       - name: Commit
         shell: bash
         run: |
