@@ -1,7 +1,7 @@
 MSBuild version 18.13.1-1.26561.2+ed0dd0e9b for .NET Framework
 
   Determining projects to restore...
-  Restored D:\a\kashifrazi338.github.io\kashifrazi338.github.io\tools\etod_gap_addin\EtodGapFinder\EtodGapFinder.csproj (in 3.36 sec).
+  Restored D:\a\kashifrazi338.github.io\kashifrazi338.github.io\tools\etod_gap_addin\EtodGapFinder\EtodGapFinder.csproj (in 3.13 sec).
   EtodGapFinder -> D:\a\kashifrazi338.github.io\kashifrazi338.github.io\tools\etod_gap_addin\EtodGapFinder\bin\Release\EtodGapFinder.dll
   IntermediateOutputPath Name: obj\Release\...
   CleanFile Name: EtodGapFinder.csproj.FileListAbsolute.txt...
@@ -19,6 +19,7 @@ MSBuild version 18.13.1-1.26561.2+ed0dd0e9b for .NET Framework
   Deploying Addin...
   ArcGISFolder Name: ...
   Unable to execute RegisterAddIn.exe. ArcGIS Pro is not installed.
+button icons + dock pane XAML embedded: OK
 DAML class Module1 in the dll: OK
 DAML class ShowDockpaneButton in the dll: OK
 DAML class EtodGapDockpaneViewModel in the dll: OK
