@@ -14,12 +14,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: '6.0.x' }
+      - uses: microsoft/setup-msbuild@v2
       - name: Build add-in
         shell: bash
         working-directory: tools/etod_gap_addin/EtodGapFinder
         run: |
           dotnet --list-sdks
-          dotnet build EtodGapFinder.csproj -c Release -p:Platform=AnyCPU -v:n 2>&1 | tee ../build.log | tail -60
+          MSBuild.exe EtodGapFinder.csproj -restore -p:Configuration=Release -v:m 2>&1 | tee ../build.log | tail -60
           grep -q "Build succeeded" ../build.log
           find . -name "*.esriAddinX" -o -name "EtodGapFinder.dll" | grep -v obj
       - name: Package the add-in (Esri layout) if the SDK did not
