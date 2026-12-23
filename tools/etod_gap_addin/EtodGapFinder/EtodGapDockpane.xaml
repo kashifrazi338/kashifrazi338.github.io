@@ -35,6 +35,11 @@
               <Button DockPanel.Dock="Right" Content="..." Width="24" Command="{Binding BrowseAixmCommand}"/>
               <TextBox Text="{Binding AixmPath, UpdateSourceTrigger=PropertyChanged}"/>
             </DockPanel>
+            <DockPanel Margin="0,3,0,0">
+              <CheckBox DockPanel.Dock="Right" Content="feet" VerticalAlignment="Center" Margin="6,0,0,0" IsChecked="{Binding HeightFeet}"/>
+              <TextBlock DockPanel.Dock="Left" Text="Height field " VerticalAlignment="Center"/>
+              <TextBox Text="{Binding HeightField, UpdateSourceTrigger=PropertyChanged}" ToolTip="Blank = found by name (HEIGHT, HEIGHT_AGL, AGL, VERTEXTENT...). Not used for AIXM XML."/>
+            </DockPanel>
           </StackPanel>
         </GroupBox>
         <GroupBox Header="2  Runways">

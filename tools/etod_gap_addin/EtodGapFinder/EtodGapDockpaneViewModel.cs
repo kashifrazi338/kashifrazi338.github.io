@@ -36,11 +36,14 @@ namespace EtodGapFinder
 
         private string _etodLayer, _aixmPath = "", _airports = "", _runwaysCsv = "", _imageLayer, _imagePath = "", _dtmLayer, _dtmPath = "";
         private string _outFolder = "", _dataFolder = "", _enginePath = "", _log = "", _status = "";
-        private bool _useExtent = true, _useRunwayArea, _running;
+        private bool _useExtent = true, _useRunwayArea, _running, _heightFeet;
+        private string _heightField = "";
         private int _progress;
 
         public string EtodLayer { get => _etodLayer; set { SetProperty(ref _etodLayer, value, () => EtodLayer); } }
         public string AixmPath { get => _aixmPath; set { SetProperty(ref _aixmPath, value, () => AixmPath); } }
+        public string HeightField { get => _heightField; set { SetProperty(ref _heightField, value, () => HeightField); } }
+        public bool HeightFeet { get => _heightFeet; set { SetProperty(ref _heightFeet, value, () => HeightFeet); } }
         public string Airports { get => _airports; set { SetProperty(ref _airports, value, () => Airports); } }
         public string RunwaysCsv { get => _runwaysCsv; set { SetProperty(ref _runwaysCsv, value, () => RunwaysCsv); } }
         public string ImageLayer { get => _imageLayer; set { SetProperty(ref _imageLayer, value, () => ImageLayer); _ = FillPathFromLayer(value, p => ImagePath = p); } }
@@ -184,8 +187,9 @@ namespace EtodGapFinder
                 var args = new List<string> { "--etod-gaps", "--progress-lines", "--out", OutFolder };
 
                 // eTOD obstacles: a file, or the chosen layer copied to a shapefile
+                string etodArg = null;
                 if (!string.IsNullOrWhiteSpace(AixmPath))
-                    args.AddRange(new[] { "--etod", AixmPath });
+                    etodArg = AixmPath.Trim();
                 else if (!string.IsNullOrWhiteSpace(EtodLayer))
                 {
                     var shp = Path.Combine(work, "etod_obstacles.shp");
@@ -193,7 +197,12 @@ namespace EtodGapFinder
                     AppendLog($"Copying the layer '{EtodLayer}' for the engine...");
                     var ok = await RunGp("management.CopyFeatures", await LayerByName(EtodLayer), shp);
                     if (!ok) { Finish("Could not copy the eTOD layer."); return; }
-                    args.AddRange(new[] { "--etod", shp });
+                    etodArg = shp;
+                }
+                if (etodArg != null)
+                {
+                    if (!string.IsNullOrWhiteSpace(HeightField)) etodArg += "|" + HeightField.Trim() + (HeightFeet ? "|ft" : "");
+                    args.AddRange(new[] { "--etod", etodArg });
                 }
                 if (!string.IsNullOrWhiteSpace(RunwaysCsv)) args.AddRange(new[] { "--runways", RunwaysCsv });
                 else if (!string.IsNullOrWhiteSpace(Airports)) args.AddRange(new[] { "--airports", Airports.Replace(" ", "") });
@@ -384,7 +393,7 @@ namespace EtodGapFinder
                 Directory.CreateDirectory(Path.GetDirectoryName(SettingsFile));
                 var d = new Dictionary<string, string>
                 {
-                    ["airports"] = Airports, ["runways"] = RunwaysCsv, ["aixm"] = AixmPath, ["image"] = ImagePath, ["dtm"] = DtmPath,
+                    ["airports"] = Airports, ["hfield"] = HeightField, ["hfeet"] = HeightFeet ? "1" : "", ["runways"] = RunwaysCsv, ["aixm"] = AixmPath, ["image"] = ImagePath, ["dtm"] = DtmPath,
                     ["out"] = OutFolder, ["data"] = DataFolder, ["engine"] = EnginePath
                 };
                 File.WriteAllText(SettingsFile, JsonSerializer.Serialize(d));
@@ -399,7 +408,7 @@ namespace EtodGapFinder
                 if (!File.Exists(SettingsFile)) return;
                 var d = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(SettingsFile));
                 string g(string k) => d != null && d.TryGetValue(k, out var v) ? v ?? "" : "";
-                _airports = g("airports"); _runwaysCsv = g("runways"); _aixmPath = g("aixm"); _imagePath = g("image"); _dtmPath = g("dtm");
+                _airports = g("airports"); _heightField = g("hfield"); _heightFeet = g("hfeet") == "1"; _runwaysCsv = g("runways"); _aixmPath = g("aixm"); _imagePath = g("image"); _dtmPath = g("dtm");
                 _outFolder = g("out"); _dataFolder = g("data"); _enginePath = g("engine");
             }
             catch { }
