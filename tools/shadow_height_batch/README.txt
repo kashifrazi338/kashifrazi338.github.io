@@ -1,4 +1,4 @@
-SHADOW HEIGHT BATCH 3.7  -  heights of minarets, towers, poles and pylons from satellite shadows
+SHADOW HEIGHT BATCH 3.14  -  heights of minarets, towers, poles and pylons from satellite shadows
 ================================================================================================
 
 WHAT IT DOES
@@ -61,6 +61,24 @@ ranked list holds half of the real minarets, the top 49% holds 85%. Every Train 
 In dense blocks, narrow gaps between buildings still look like minaret shadows, so ALWAYS check the review page.
 About 200-300 labelled examples from your own imagery should improve it clearly.
 Shadows that fall into a dark courtyard or onto another building's shadow cannot be seen - those minarets are missed.
+
+NEW IN 3.14 - eTOD GAP FINDER (buildings missing from the eTOD obstacle data)
+Used from ArcGIS Pro (add-in "eTOD Gap Finder") or from the command line:
+  ShadowHeightBatch.exe --etod-gaps --airports OERK --etod obstacles.xml --image <image or Esri URL> --out results
+What it does:
+  1. Buildings and heights for the area from the GlobalBuildingAtlas (worldwide, 5 deg tiles, downloaded once into
+     --data-dir; a Riyadh tile is about 850 MB). Outlines come from both Atlas repositories (Google/CLSM and Microsoft/OSM).
+  2. Your eTOD obstacles (AIXM 5.1 XML, shapefile, feature class or CSV with a height field) are matched to the buildings.
+     The Atlas heights are corrected with your eTOD heights (local ratio of the 12 nearest, 0.7-2.0).
+  3. ICAO Annex 15 collection areas: Area 1 (100 m everywhere), 2a (runway strip, 3 m), 2b (10 km, 15% splay, 1.2%),
+     2c (10 km around, 1.2%, 15 m), 2d (to 45 km, 100 m). Ground from your DTM (--dtm) or Copernicus GLO-30.
+     Runways from --runways CSV (airport,runway,lat1,lon1,elev1,lat2,lon2,elev2) or --airports ICAO codes (OurAirports).
+  4. Buildings that penetrate a surface and are NOT in your eTOD = MISSING. Their height is checked on the image shadow
+     (the sun is calibrated on your eTOD buildings' shadows). Shadow and corrected Atlas agree -> "confirmed by shadow".
+Outputs: etod_missing_buildings (CSV, points + polygons shapefile, KML), etod_height_qc (your eTOD heights vs Atlas),
+etod_collection_areas.shp, etod_gap_summary.txt.
+Notes: buildings only (minarets, masts, pylons: use the shadow tool). Atlas licence CC BY-NC 4.0 - internal QC use;
+check with your data manager before using Atlas heights in a delivered product.
 
 NEW IN 3.13.1
 - 'Limit to area' is back as its own line under the image (step 2), for every mode.
