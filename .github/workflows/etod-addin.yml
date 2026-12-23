@@ -38,9 +38,7 @@ jobs:
           7z x -y -o../out/check ../out/EtodGapFinder.esriAddinX >/dev/null
           test -f ../out/check/Config.daml && ls ../out/check/Install/EtodGapFinder.dll
           test -f ../out/check/Images/EtodGap32.png
-          strings -el ../out/check/Install/EtodGapFinder.dll | grep -i "etodgap16\|etodgap32" | head -3 || true
-          grep -a -c "images/etodgap16.png" ../out/check/Install/EtodGapFinder.dll && echo "button icons embedded: OK" | tee -a ../build.log
-          grep -a -c "etodgapdockpane.baml" ../out/check/Install/EtodGapFinder.dll && echo "dock pane XAML compiled: OK" | tee -a ../build.log
+          python -c "import sys;b=open('../out/check/Install/EtodGapFinder.dll','rb').read();miss=[n for n in ('images/etodgap16.png','images/etodgap32.png','etodgapdockpane.baml') if n.encode('utf-16-le') not in b];print('resources missing:',miss) if miss else print('button icons + dock pane XAML embedded: OK');sys.exit(1 if miss else 0)" | tee -a ../build.log
           for c in Module1 ShowDockpaneButton EtodGapDockpaneViewModel EtodGapDockpaneView; do grep -q "className=\"$c\"" ../out/check/Config.daml && grep -a -q "$c" ../out/check/Install/EtodGapFinder.dll && echo "DAML class $c in the dll: OK" | tee -a ../build.log; done
           test $(grep -c "in the dll: OK" ../build.log) -eq 4
       - name: Commit

@@ -185,6 +185,9 @@ namespace EtodGapFinder
                 var work = Path.Combine(OutFolder, "_inputs");
                 Directory.CreateDirectory(work);
                 var args = new List<string> { "--etod-gaps", "--progress-lines", "--out", OutFolder };
+                Envelope mapExt = null;
+                if (UseExtent && MapView.Active != null)
+                    mapExt = await QueuedTask.Run(() => MapView.Active.Extent);
 
                 // eTOD obstacles: a file, or the chosen layer copied to a shapefile
                 string etodArg = null;
@@ -227,7 +230,7 @@ namespace EtodGapFinder
                     {
                         var tif = Path.Combine(work, "image.tif");
                         AppendLog("Copying the image to GeoTIFF...");
-                        if (!await RunGp("management.CopyRaster", img, tif)) { Finish("Could not copy the image."); return; }
+                        if (!await RunGp("management.CopyRaster", img, tif, mapExt)) { Finish("Could not copy the image."); return; }
                         img = tif;
                     }
                     args.AddRange(new[] { "--image", img });
@@ -235,10 +238,9 @@ namespace EtodGapFinder
                 if (!string.IsNullOrWhiteSpace(DataFolder)) args.AddRange(new[] { "--data-dir", DataFolder });
 
                 // area: the current map extent, or (blank) 45 km around the runways
-                if (UseExtent && MapView.Active != null)
+                if (mapExt != null)
                 {
-                    var env = await QueuedTask.Run(() =>
-                        GeometryEngine.Instance.Project(MapView.Active.Extent, SpatialReferences.WGS84) as Envelope);
+                    var env = await QueuedTask.Run(() => GeometryEngine.Instance.Project(mapExt, SpatialReferences.WGS84) as Envelope);
                     if (env != null)
                     {
                         var csv = Path.Combine(work, "area.csv");
@@ -331,10 +333,15 @@ namespace EtodGapFinder
                 fl.SetRenderer(new CIMSimpleRenderer { Symbol = sym.MakeSymbolReference() });
         }
 
-        private static async Task<bool> RunGp(string tool, object input, string output)
+        /// <summary>Runs a copy tool; with an extent only that part is copied (a mosaic dataset can be a whole country).</summary>
+        private async Task<bool> RunGp(string tool, object input, string output, Envelope extent = null)
         {
             var vals = Geoprocessing.MakeValueArray(input, output);
-            var r = await Geoprocessing.ExecuteToolAsync(tool, vals, null, null, null, GPExecuteToolFlags.None);
+            var env = extent != null ? Geoprocessing.MakeEnvironmentArray(extent: extent, overwriteoutput: true)
+                                     : Geoprocessing.MakeEnvironmentArray(overwriteoutput: true);
+            var r = await Geoprocessing.ExecuteToolAsync(tool, vals, env, null, null, GPExecuteToolFlags.None);
+            if (r.IsFailed)
+                foreach (var m in r.Messages) AppendLog("  " + m.Text);
             return !r.IsFailed;
         }
 
