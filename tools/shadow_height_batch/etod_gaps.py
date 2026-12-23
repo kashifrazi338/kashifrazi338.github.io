@@ -34,6 +34,7 @@ D2R = math.pi / 180.0
 MERC_R = 6378137.0
 LOD1_REPO = "zhu-xlab/GBA.LoD1"
 ODBL_REPO = "zhu-xlab/GBA.ODbLPolygon"
+ODBL_REPO = "zhu-xlab/GBA.ODbLPolygon"
 OURAIRPORTS = "https://davidmegginson.github.io/ourairports-data/"
 COPDEM = "https://copernicus-dem-30m.s3.amazonaws.com/"
 
@@ -344,13 +345,26 @@ def tile_names(bbox):
 
 
 def gba_files(tiles, data_dir, log=print, download=True):
-    """(tile, heights json, polygons geojson) for each tile, downloaded once into data_dir (same layout as Hugging Face)."""
+    """(tile label, heights json, [polygon geojsons]) per tile and region. Heights come from GBA.LoD1; the outlines are split over
+    two repositories: GBA.LoD1/Polygon (Google, CLSM, own) and GBA.ODbLPolygon (Microsoft and OSM - most of the Gulf).
+    Kept in data_dir with the Hugging Face layout: LoD1/<region>/<tile>.json, Polygon/<region>/<tile>.geojson,
+    ODbLPolygon/<region>/<tile>.geojson."""
+    def local(t):
+        res = []
+        for js in _glob(data_dir, f"LoD1/*/{t}.json"):
+            reg = os.path.basename(os.path.dirname(js))
+            pgs = [q for q in (os.path.join(data_dir, "Polygon", reg, t + ".geojson"), os.path.join(data_dir, "ODbLPolygon", reg, t + ".geojson"))
+                   if os.path.exists(q)]
+            if pgs:
+                res.append((f"{reg}/{t}", js, pgs))
+        return res
+
     out, missing = [], []
     for t in tiles:
-        js = next(iter(_glob(data_dir, f"LoD1/**/{t}.json")), None)
-        pg = next(iter(_glob(data_dir, f"Polygon/**/{t}.geojson")), None)
-        if js and pg:
-            out.append((t, js, pg))
+        got = local(t)
+        complete = got and all(len(g[2]) == 2 for g in got)
+        if complete or (got and not download):
+            out += got
         else:
             missing.append(t)
     if missing and download:
@@ -359,18 +373,30 @@ def gba_files(tiles, data_dir, log=print, download=True):
         except ImportError:
             raise ValueError("The GlobalBuildingAtlas download needs the huggingface_hub package.")
         log("  listing GlobalBuildingAtlas files on Hugging Face")
-        files = HfApi().list_repo_files(LOD1_REPO, repo_type="dataset")
+        api = HfApi()
+        f_lod = api.list_repo_files(LOD1_REPO, repo_type="dataset")
+        try:
+            f_odbl = api.list_repo_files(ODBL_REPO, repo_type="dataset")
+        except Exception as e:
+            log(f"  {ODBL_REPO} not reachable ({e}) - Microsoft / OSM outlines missing")
+            f_odbl = []
         for t in missing:
-            js = [f for f in files if f.startswith("LoD1/") and f.endswith("/" + t + ".json")]
-            pg = [f for f in files if f.startswith("Polygon/") and f.endswith("/" + t + ".geojson")]
-            if not js or not pg:
+            regs = sorted({f.split("/")[1] for f in f_lod if f.startswith("LoD1/") and f.endswith("/" + t + ".json")})
+            if not regs:
                 log(f"  tile {t}: not in the GlobalBuildingAtlas (no buildings, or not covered)")
                 continue
-            got = []
-            for f in (js[0], pg[0]):
-                log(f"  downloading {f} (large - once, then kept in {data_dir})")
-                got.append(hf_hub_download(repo_id=LOD1_REPO, filename=f, repo_type="dataset", local_dir=data_dir))
-            out.append((t, got[0], got[1]))
+            for reg in regs:
+                todo = [(LOD1_REPO, f"LoD1/{reg}/{t}.json", data_dir)]
+                if f"Polygon/{reg}/{t}.geojson" in f_lod:
+                    todo.append((LOD1_REPO, f"Polygon/{reg}/{t}.geojson", data_dir))
+                if f"{reg}/{t}.geojson" in f_odbl:
+                    todo.append((ODBL_REPO, f"{reg}/{t}.geojson", os.path.join(data_dir, "ODbLPolygon")))
+                for repo, f, ld in todo:
+                    if os.path.exists(os.path.join(ld, f)):
+                        continue
+                    log(f"  downloading {repo.split('/')[-1]}/{f} (large - once, then kept in {data_dir})")
+                    hf_hub_download(repo_id=repo, filename=f, repo_type="dataset", local_dir=ld)
+            out += local(t)
     elif missing:
         log(f"  tiles not in {data_dir}: {', '.join(missing)}")
     return out
@@ -381,43 +407,47 @@ def _glob(d, pat):
     return sorted(glob.glob(os.path.join(d, pat), recursive=True))
 
 
-def _to_ll(x, y):
-    if abs(x) > 180 or abs(y) > 90:                     # GBA polygons are EPSG:3857
-        return x / MERC_R / D2R, (2 * math.atan(math.exp(y / MERC_R)) - math.pi / 2) / D2R
-    return x, y
+def _to_ll_arr(xy):
+    xy = np.asarray(xy, float)[:, :2]
+    if np.abs(xy).max() > 180:                         # GBA polygons are EPSG:3857
+        return np.column_stack([xy[:, 0] / MERC_R / D2R, (2 * np.arctan(np.exp(xy[:, 1] / MERC_R)) - math.pi / 2) / D2R])
+    return xy
 
 
-def load_buildings(tiles_files, bbox, min_h, cache_dir, log=print, progress=lambda f: None):
-    """All Atlas buildings >= min_h m with their centre inside bbox: dict of arrays + outer rings. Cached per tile + box."""
-    keys, lon, lat, hh, var, area, ring_off, ring_xy = [], [], [], [], [], [], [0], []
-    for ti, (t, js, pg) in enumerate(tiles_files):
-        ck = os.path.join(cache_dir, f"gba_{t}_{bbox[0]:.3f}_{bbox[1]:.3f}_{bbox[2]:.3f}_{bbox[3]:.3f}_{min_h:g}.npz")
-        if os.path.exists(ck) and os.path.getmtime(ck) >= os.path.getmtime(pg):
-            z = np.load(ck, allow_pickle=False)
-            off = z["ring_off"]
-            base = len(ring_xy) and sum(len(r) for r in ring_xy)
-            keys += list(z["keys"]); lon += list(z["lon"]); lat += list(z["lat"]); hh += list(z["h"]); var += list(z["var"]); area += list(z["area"])
-            xy = z["ring_xy"]
-            for i in range(len(off) - 1):
-                ring_xy.append(xy[off[i]:off[i + 1]])
-            log(f"  {t}: {len(z['lon'])} buildings >= {min_h:g} m in the area (from the cache)")
-            continue
-        import ijson
-        t0 = time.time()
-        heights = {}
-        with open(js, "rb") as f:
-            for k, v in ijson.kvitems(f, ""):
-                h = v.get("height") if isinstance(v, dict) else None
-                if h is not None and float(h) >= min_h:
-                    heights[k] = (float(h), float(v.get("var")) if v.get("var") is not None else -1.0)
-        log(f"  {t}: {len(heights):,} buildings >= {min_h:g} m in the tile ({time.time() - t0:.0f} s); reading their outlines")
-        w, s, e, n = bbox
-        tk, tlo, tla, th, tv, ta, trings = [], [], [], [], [], [], []
+def _ijson_items(f, prefix):
+    import ijson
+    try:
+        return ijson.items(f, prefix, use_float=True)
+    except TypeError:                                   # old ijson
+        return ijson.items(f, prefix)
+
+
+def _tile_buildings(label, js, pgs, min_h, cache_dir, log, progress):
+    """Every building >= min_h m of one tile (all its polygon files), cached once per tile as npz."""
+    safe = label.replace("/", "_")
+    ck = os.path.join(cache_dir, f"gbatile_{safe}_{min_h:g}.npz")
+    newest = max(os.path.getmtime(q) for q in [js] + pgs)
+    if os.path.exists(ck) and os.path.getmtime(ck) >= newest:
+        z = np.load(ck, allow_pickle=False)
+        log(f"  {label}: {len(z['lon']):,} buildings >= {min_h:g} m (from the cache)")
+        return {k: z[k] for k in z.files}
+    import ijson
+    t0 = time.time()
+    heights = {}
+    with open(js, "rb") as f:
+        for k, v in ijson.kvitems(f, ""):
+            h = v.get("height") if isinstance(v, dict) else None
+            if h is not None and float(h) >= min_h:
+                heights[k] = (float(h), float(v.get("var")) if v.get("var") is not None else -1.0)
+    log(f"  {label}: {len(heights):,} buildings >= {min_h:g} m listed ({time.time() - t0:.0f} s); reading their outlines")
+    tk, tlo, tla, th, tv, ta, trings = [], [], [], [], [], [], []
+    tot = sum(os.path.getsize(q) for q in pgs); done = 0
+    for pg in pgs:
         sz = os.path.getsize(pg)
         with open(pg, "rb") as f:
-            for cnt, feat in enumerate(ijson.items(f, "features.item")):
-                if cnt % 200000 == 0:
-                    progress((ti + min(0.99, f.tell() / max(1, sz))) / len(tiles_files))
+            for cnt, feat in enumerate(_ijson_items(f, "features.item")):
+                if cnt % 100000 == 0:
+                    progress(min(0.99, (done + f.tell()) / max(1, tot)))
                 p = feat.get("properties") or {}
                 k = str(p.get("source", "")) + str(p.get("id", "")) + str(p.get("region", ""))
                 hv = heights.get(k)
@@ -427,24 +457,39 @@ def load_buildings(tiles_files, bbox, min_h, cache_dir, log=print, progress=lamb
                 c = g.get("coordinates") or []
                 if g.get("type") == "MultiPolygon":
                     c = c[0] if c else []
-                if not c or not c[0]:
+                if not c or len(c[0]) < 3:
                     continue
-                ring = np.array([_to_ll(float(x), float(y)) for x, y in ((q[0], q[1]) for q in c[0])], float)
-                cx, cy = ring[:, 0].mean(), ring[:, 1].mean()
-                if not (w <= cx <= e and s <= cy <= n):
-                    continue
-                kx = 111320.0 * math.cos(cy * D2R)
-                a_, cx, cy = ring_area_centroid((ring[:, 0] - cx) * kx, (ring[:, 1] - cy) * 110540.0)
-                cx, cy = ring[:, 0].mean() + cx / kx, ring[:, 1].mean() + cy / 110540.0
-                tk.append(k); tlo.append(cx); tla.append(cy); th.append(hv[0]); tv.append(hv[1]); ta.append(a_); trings.append(ring.astype(np.float64))
-        off = np.cumsum([0] + [len(r) for r in trings]).astype(np.int64)
-        os.makedirs(cache_dir, exist_ok=True)
-        np.savez(ck, keys=np.array(tk), lon=np.array(tlo), lat=np.array(tla), h=np.array(th), var=np.array(tv), area=np.array(ta), ring_off=off,
-                 ring_xy=np.concatenate(trings) if trings else np.zeros((0, 2)))
-        log(f"  {t}: {len(tlo):,} buildings >= {min_h:g} m in the area ({time.time() - t0:.0f} s, cached)")
-        keys += tk; lon += tlo; lat += tla; hh += th; var += tv; area += ta; ring_xy += trings
+                ring = _to_ll_arr(c[0])
+                mx, my = ring[:, 0].mean(), ring[:, 1].mean()
+                kx = 111320.0 * math.cos(my * D2R)
+                a_, cx, cy = ring_area_centroid((ring[:, 0] - mx) * kx, (ring[:, 1] - my) * 110540.0)
+                tk.append(k); tlo.append(mx + cx / kx); tla.append(my + cy / 110540.0); th.append(hv[0]); tv.append(hv[1]); ta.append(a_)
+                trings.append(ring)
+        done += sz
+    del heights
+    off = np.cumsum([0] + [len(r) for r in trings]).astype(np.int64)
+    d = dict(keys=np.array(tk), lon=np.array(tlo, float), lat=np.array(tla, float), h=np.array(th, float), var=np.array(tv, float),
+             area=np.array(ta, float), ring_off=off, ring_xy=np.concatenate(trings) if trings else np.zeros((0, 2)))
+    os.makedirs(cache_dir, exist_ok=True)
+    np.savez(ck, **d)
+    log(f"  {label}: {len(tlo):,} buildings >= {min_h:g} m with outlines ({time.time() - t0:.0f} s, cached)")
+    return d
+
+
+def load_buildings(tiles_files, bbox, min_h, cache_dir, log=print, progress=lambda f: None):
+    """All Atlas buildings >= min_h m with their centre inside bbox: dict of arrays + outer rings (lon/lat)."""
+    w, s, e, n = bbox
+    keys, lon, lat, hh, var, area, rings = [], [], [], [], [], [], []
+    for ti, (label, js, pgs) in enumerate(tiles_files):
+        z = _tile_buildings(label, js, pgs, min_h, cache_dir, log, lambda f: progress((ti + f) / len(tiles_files)))
+        sel = np.nonzero((z["lon"] >= w) & (z["lon"] <= e) & (z["lat"] >= s) & (z["lat"] <= n))[0]
+        off, xy = z["ring_off"], z["ring_xy"]
+        keys += list(z["keys"][sel]); lon += list(z["lon"][sel]); lat += list(z["lat"][sel]); hh += list(z["h"][sel])
+        var += list(z["var"][sel]); area += list(z["area"][sel])
+        rings += [xy[off[i]:off[i + 1]] for i in sel]
+        log(f"  {label}: {len(sel):,} of them in the area")
     return dict(key=np.array(keys), lon=np.array(lon, float), lat=np.array(lat, float), h=np.array(hh, float), var=np.array(var, float),
-                area=np.array(area, float), rings=ring_xy)
+                area=np.array(area, float), rings=rings)
 
 
 # ======================================================================= ICAO obstacle data collection surfaces
@@ -1003,7 +1048,9 @@ def selftest(folder, shb, log=print):
             ring.append([lo * D2R * MERC_R, math.log(math.tan(math.pi / 4 + la * D2R / 2)) * MERC_R])
         feats.append({"type": "Feature", "properties": {"source": "t", "id": k, "region": "x"}, "geometry": {"type": "Polygon", "coordinates": [ring]}})
     json.dump(hj, open(os.path.join(d, "gba", "LoD1", "asiaeast", tile + ".json"), "w"))
-    json.dump({"type": "FeatureCollection", "features": feats}, open(os.path.join(d, "gba", "Polygon", "asiaeast", tile + ".geojson"), "w"))
+    os.makedirs(os.path.join(d, "gba", "ODbLPolygon", "asiaeast"), exist_ok=True)      # outlines split over the two repositories
+    json.dump({"type": "FeatureCollection", "features": feats[0::2]}, open(os.path.join(d, "gba", "Polygon", "asiaeast", tile + ".geojson"), "w"))
+    json.dump({"type": "FeatureCollection", "features": feats[1::2]}, open(os.path.join(d, "gba", "ODbLPolygon", "asiaeast", tile + ".geojson"), "w"))
     # flat DTM at 600 m
     with rasterio.open(os.path.join(d, "dtm.tif"), "w", driver="GTiff", width=800, height=800, count=1, dtype="float32", crs="EPSG:4326",
                        transform=from_origin(lon0 - 0.4, lat0 + 0.45, 0.001, 0.001)) as ds:
