@@ -87,7 +87,7 @@ import shapefile
 from PIL import Image, ImageDraw, ImageFont
 
 APP = "Shadow Height Batch"
-VERSION = "3.13.1"
+VERSION = "3.14"
 D2R, R2D = math.pi / 180.0, 180.0 / math.pi
 FT = 3.28084
 # automatic modes: minaret / mast shadows are 1.4-2.5 m wide; gaps between buildings and kerb lines are thinner
@@ -5798,6 +5798,13 @@ def selftest(folder):
         ok = ok and ok8
     except Exception as ex:
         print("Metadata matching test FAILED:", ex); traceback.print_exc(); ok = False
+    # eTOD gap finder (Atlas buildings + ICAO areas + eTOD shapefile / AIXM + building shadows), all offline
+    try:
+        import etod_gaps
+        ok_g = etod_gaps.selftest(folder, sys.modules[__name__], log=lambda m: print(m) if "gap finder (" in m else None)
+        ok = ok and ok_g
+    except Exception as ex:
+        print("eTOD gap finder test FAILED:", ex); traceback.print_exc(); ok = False
     # automatic modes on the same image: must find exactly the 6 towers
     try:
         mcsv = os.path.join(folder, "selftest_mosques.csv")
@@ -6734,6 +6741,18 @@ def main():
     ap.add_argument("--metadata", help="image footprints (shapefile / GeoJSON; several separated by ;) with sun elevation, sun azimuth, satellite angles")
     ap.add_argument("--no-sun-calibration", action="store_true", help="do not calibrate the sun from the nDSM objects / known heights")
     ap.add_argument("--peak-min", type=float, default=8.0, help="with --make-light: lowest slender object kept in the _peaks.geojson (m)")
+    ap.add_argument("--etod-gaps", action="store_true", help="find buildings that are ICAO Area 1/2 obstacles but missing from the eTOD data "
+                    "(GlobalBuildingAtlas heights, corrected by the eTOD heights, checked by the image shadows)")
+    ap.add_argument("--etod", help="with --etod-gaps: eTOD obstacles - shapefile / CSV / GeoJSON with a height field, or AIXM 5.1 XML")
+    ap.add_argument("--runways", help="with --etod-gaps: runways CSV (airport, runway, lat1, lon1, elev1, lat2, lon2, elev2 [m]; or OurAirports columns)")
+    ap.add_argument("--airports", help="with --etod-gaps: ICAO codes, e.g. OERK,OERY - runways from OurAirports")
+    ap.add_argument("--dtm", help="with --etod-gaps: ground elevation raster (else Copernicus GLO-30 is downloaded)")
+    ap.add_argument("--data-dir", help="with --etod-gaps: folder for downloaded data (Atlas tiles, DEM, runways); default ~/ShadowHeightBatch_data")
+    ap.add_argument("--gba-dir", help="with --etod-gaps: folder that already holds GlobalBuildingAtlas tiles (LoD1/..., Polygon/...)")
+    ap.add_argument("--no-download", action="store_true", help="with --etod-gaps: use only data already on disk")
+    ap.add_argument("--strip-half", type=float, help="with --etod-gaps: Area 2a half-width (m, default 150)")
+    ap.add_argument("--strip-ext", type=float, help="with --etod-gaps: Area 2a beyond the runway ends (m, default 60)")
+    ap.add_argument("--progress-lines", action="store_true", help="print PROGRESS n lines (for the ArcGIS Pro add-in)")
     ap.add_argument("--make-light", action="store_true", help="make light files of --ndsm (raster or raster inside a .gdb) and --metadata, and exit")
     ap.add_argument("--no-view-correction", action="store_true", help="with --metadata: do not correct for the shadow part hidden by the leaning object")
     ap.add_argument("--ref-heights", help="objects with correct heights (eTOD / survey obstacles, CSV or SHP): all heights are corrected to match them")
@@ -6750,6 +6769,22 @@ def main():
         return
     if a.correct:
         correct_result_file(a.correct, a.ref_heights)
+        return
+    if a.etod_gaps:
+        import etod_gaps
+        bbox = None
+        if a.area:
+            lls = area_latlons(a.area)
+            bbox = (min(b for _, b in lls), min(x for x, _ in lls), max(b for _, b in lls), max(x for x, _ in lls))
+        prog = (lambda f: print(f"PROGRESS {int(f * 100)}", flush=True)) if a.progress_lines else (lambda f: None)
+        if a.user or a.password or a.windows_auth:
+            set_service_auth(a.user, a.password, a.windows_auth, getattr(a, "token", None))
+        def lg(m):
+            print(m, flush=True)
+        etod_gaps.run(dict(etod=a.etod, runways=a.runways, airports=[x for x in (a.airports or "").replace(";", ",").split(",") if x.strip()],
+                           dtm=a.dtm, image=a.image, out_dir=a.out, cache=a.data_dir, gba_dir=a.gba_dir, no_download=a.no_download,
+                           bbox=bbox, sun_elev=a.sun_elev, shadow_az=a.shadow_az,
+                           params=dict(strip_half=a.strip_half, strip_ext=a.strip_ext)), sys.modules[__name__], log=lg, progress=prog)
         return
     if a.make_light:
         make_light_files(a.ndsm, split_paths(a.metadata) if a.metadata else None, a.out if "--out" in sys.argv else None, a.peak_min)

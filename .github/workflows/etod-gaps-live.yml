@@ -1,0 +1,52 @@
+name: etod-gaps-live
+on:
+  workflow_dispatch:
+  push:
+    branches: [gba-obstacles]
+    paths: ['tools/etod_gaps_test/**', '.github/workflows/etod-gaps-live.yml']
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - run: pip install rasterio numpy opencv-python-headless pyshp pillow requests ijson huggingface_hub
+      - name: GBA file sizes for the Riyadh tiles
+        run: |
+          python - <<'PY'
+          from huggingface_hub import HfApi
+          api = HfApi()
+          info = api.dataset_info("zhu-xlab/GBA.LoD1", files_metadata=True)
+          for s in info.siblings:
+              if "e045_n25_e050_n20" in s.rfilename or "e045_n30_e050_n25" in s.rfilename:
+                  print(s.rfilename, round((s.size or 0) / 1e6), "MB")
+          PY
+      - name: eTOD gap finder, live (OERY, 12 x 12 km, no eTOD = everything is missing; then half the obstacles as eTOD)
+        working-directory: tools/etod_gaps_test
+        run: |
+          cp ../shadow_height_batch/shadow_height_batch.py ../shadow_height_batch/etod_gaps.py .
+          printf 'name,lat,lon\nA,24.66,46.67\nB,24.77,46.79\n' > area.csv
+          /usr/bin/time -v python shadow_height_batch.py --etod-gaps --airports OERY --area area.csv --data-dir data --out out1 2>&1 | tee run1.log | tail -40
+          python - <<'PY'
+          import csv, random
+          rows = list(csv.DictReader(open("out1/etod_missing_buildings.csv", encoding="utf-8-sig")))
+          random.seed(1); random.shuffle(rows)
+          half = rows[: len(rows) // 2]
+          with open("fake_etod.csv", "w", newline="") as f:
+              w = csv.writer(f); w.writerow(["obst_id", "lat", "lon", "height"])
+              for r in half:
+                  w.writerow([r["id"], r["lat"], r["lon"], round(float(r["gba_h"]) * 1.2, 1)])
+          print(len(rows), "obstacles;", len(half), "written as fake eTOD (Atlas x 1.2)")
+          PY
+          python shadow_height_batch.py --etod-gaps --airports OERY --area area.csv --data-dir data --etod fake_etod.csv \
+            --image "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer" --out out2 2>&1 | tee run2.log | tail -40
+      - name: Commit
+        if: always()
+        run: |
+          mkdir -p results_etod_gaps && cd tools/etod_gaps_test && zip -q -r ../../results_etod_gaps/out.zip out1 out2 run1.log run2.log fake_etod.csv 2>/dev/null; cp run1.log run2.log ../../results_etod_gaps/ 2>/dev/null; cd ../..
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add results_etod_gaps && git commit -m "etod gaps live test ${{ github.run_id }} [skip ci]" && (git push || (git pull --rebase && git push))
