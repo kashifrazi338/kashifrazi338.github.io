@@ -1,0 +1,56 @@
+--- eTOD gap finder (Shadow Height Batch 3.14)  2026-12-23 19:55
+STEP 1/6 eTOD obstacles and runways
+  downloading OurAirports airports.csv
+  downloading OurAirports runways.csv
+Runways: 1 from OurAirports for OERY
+  OERY Riyadh Air Base 01/19: ends 24.70510,46.72450 - 24.74180,46.73020, elevation 623.3 / 634.6 m
+  area: lon 46.6700 to 46.7900, lat 24.6600 to 24.7700
+STEP 2/6 Buildings and heights (GlobalBuildingAtlas)
+  listing GlobalBuildingAtlas files on Hugging Face
+  downloading GBA.LoD1/LoD1/africa/e045_n25_e050_n20.json (large - once, then kept in data/gba)
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+  downloading GBA.LoD1/Polygon/africa/e045_n25_e050_n20.geojson (large - once, then kept in data/gba)
+  downloading GBA.ODbLPolygon/africa/e045_n25_e050_n20.geojson (large - once, then kept in data/gba)
+  africa/e045_n25_e050_n20: 722,653 buildings >= 3 m listed (3 s); reading their outlines
+  africa/e045_n25_e050_n20: 722,653 buildings >= 3 m with outlines (41 s, cached)
+  africa/e045_n25_e050_n20: 81,622 of them in the area
+  81,622 buildings of 3 m or more in the area
+STEP 3/6 eTOD obstacles on the buildings
+Atlas heights: only 0 eTOD obstacles with a height on an Atlas building - Atlas heights used as they are
+STEP 4/6 ICAO obstacle collection surfaces
+  downloading ground elevation tile Copernicus_DSM_COG_10_N24_00_E046_00_DEM (Copernicus GLO-30)
+  ground elevation from Copernicus GLO-30
+  293 buildings are obstacles: Area 2b: 247, Area 2c: 46
+  0 of them are in the eTOD data, 293 are MISSING
+STEP 5/6 Shadow check: no image given - skipped
+STEP 6/6 Writing results
+eTOD gap finder - 2026-12-23 19:56
+Buildings that are obstacles (ICAO Area 1 / 2a-2d): 293
+  in the eTOD data: 0
+  MISSING from the eTOD data: 293  (Area 2b: 247, Area 2c: 46)
+  of these confirmed by the image shadow: 0
+eTOD obstacles checked against the Atlas: 0; height differences flagged: 0
+Done.
+	Command being timed: "python shadow_height_batch.py --etod-gaps --airports OERY --area area.csv --data-dir data --out out1"
+	User time (seconds): 44.54
+	System time (seconds): 1.87
+	Percent of CPU this job got: 82%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:56.57
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 976280
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 5
+	Minor (reclaiming a frame) page faults: 424611
+	Voluntary context switches: 18539
+	Involuntary context switches: 3188
+	Swaps: 0
+	File system inputs: 3560
+	File system outputs: 2212280
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
