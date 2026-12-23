@@ -16,37 +16,23 @@ jobs:
       - name: probe
         run: |
           mkdir -p results_probe
-          python - <<'PY' 2>&1 | tee results_probe/probe.txt
+          python - <<'PY' 2>&1 | tee results_probe/probe2.txt
           from huggingface_hub import HfApi, hf_hub_download
-          import collections, os, json
+          import collections, os
           api = HfApi()
-          for a in ("zhu-xlab",):
-              print("== datasets by", a)
-              for d in api.list_datasets(author=a):
-                  print(" ", d.id)
-          info = api.dataset_info("zhu-xlab/GBA.LoD1", files_metadata=True)
+          info = api.dataset_info("zhu-xlab/GBA.ODbLPolygon", files_metadata=True)
           sib = info.siblings
           print("files:", len(sib))
           tops = collections.Counter("/".join(s.rfilename.split("/")[:2]) for s in sib)
           for k, v in sorted(tops.items()): print(" ", k, v)
           for s in sib:
-              if "e045" in s.rfilename and ("n25" in s.rfilename or "n30" in s.rfilename):
-                  print(s.rfilename, s.size)
-          print([s.rfilename for s in sib if not s.rfilename.startswith(("LoD1/", "Polygon/"))][:50])
-          for f in ("Polygon/africa/e045_n25_e050_n20.geojson",):
-              p = hf_hub_download("zhu-xlab/GBA.LoD1", f, repo_type="dataset", local_dir="d")
-              print(f, os.path.getsize(p)); print(open(p, "rb").read(3000))
-          p = hf_hub_download("zhu-xlab/GBA.LoD1", "LoD1/africa/e045_n25_e050_n20.json", repo_type="dataset", local_dir="d")
-          b = open(p, "rb").read(3000); print(b)
-          import ijson
-          with open(p, "rb") as fh:
-              for i, (k, v) in enumerate(ijson.kvitems(fh, "")):
-                  if i < 3: print(k, str(v)[:600])
-                  else: break
-          try:
-              rd = open("d/README.md").read() if os.path.exists("d/README.md") else open(hf_hub_download("zhu-xlab/GBA.LoD1", "README.md", repo_type="dataset", local_dir="d")).read()
-              print(rd[:6000])
-          except Exception as e: print("readme", e)
+              if "e045_n25_e050_n20" in s.rfilename or "e045_n30_e050_n25" in s.rfilename: print(s.rfilename, s.size)
+          print([s.rfilename for s in sib][:15])
+          p = hf_hub_download("zhu-xlab/GBA.LoD1", "produce_lod1.py", repo_type="dataset", local_dir="d")
+          print(open(p).read()[:9000])
+          small = sorted([s for s in sib if s.rfilename.endswith(".geojson") and (s.size or 0) > 2000], key=lambda s: s.size)[0]
+          q = hf_hub_download("zhu-xlab/GBA.ODbLPolygon", small.rfilename, repo_type="dataset", local_dir="o")
+          print(small.rfilename, small.size); print(open(q, "rb").read(2500))
           PY
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add results_probe && git commit -m "gba probe [skip ci]" && (git push || (git pull --rebase && git push))
