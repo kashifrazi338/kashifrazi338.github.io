@@ -21,8 +21,9 @@ jobs:
           cd .. && 7z x -y -oeng eng.zip > /dev/null
           printf 'name,lat,lon\nA,24.66,46.67\nB,24.77,46.79\n' > area.csv
           printf 'obst_id,lat,lon,HGT_AGL_FT\nX1,24.7467459,46.7229488,65\n' > et.csv
+          python -c "open('rw_excel.csv','wb').write('ICAO;RWY;THR Lat;THR Long;THR Elev (ft);Remark \u2013 AIP\r\nOERY;01;244218.36N;0464328.20E;2045;a \u2013 b\r\nOERY;19;244430.48N;0464348.72E;2082;a \u2013 b\r\n'.encode('cp1252'))"
           set +e
-          ./eng/ShadowHeightBatch/ShadowHeightBatch.exe --etod-gaps --progress-lines --airports OERY --area area.csv --data-dir data --etod "et.csv|HGT_AGL_FT|ft" \
+          ./eng/ShadowHeightBatch/ShadowHeightBatch.exe --etod-gaps --progress-lines --runways rw_excel.csv --area area.csv --data-dir data --etod "et.csv|HGT_AGL_FT|ft" \
             --image "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer" --out out > exe_live.log 2>&1
           echo "exit code $?" | tee -a exe_live.log
           set -e
