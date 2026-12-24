@@ -126,6 +126,7 @@ h1 em{font-style:italic;color:var(--teal)}
 .lg-c{width:8px;height:8px;border-radius:50%;background:#A3AD6A}.lg-p{width:8px;height:8px;background:#8FB2CC}
 .lg-s{color:#D9B54A;font-size:11px}.lg-r{width:16px;border-top:2px solid #D9B54A}.lg-t{width:16px;border-top:1px dashed #D9B54A}
 .lyrs{display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:center;max-width:600px;width:100%;margin:0 auto}
+.tm input{width:120px;accent-color:#D9B54A;height:18px}
 .lgp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .lyrl{font:500 10px var(--mono);color:#959B8F;text-transform:uppercase;letter-spacing:.1em;margin-right:2px}
 .lyr{font:500 10.5px var(--mono);color:#B4BAAE;background:transparent;border:1px solid rgba(163,173,106,.35);border-radius:4px;padding:5px 9px;cursor:pointer;transition:.2s}
@@ -374,6 +375,9 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
       <button type="button" class="lyr on" data-lyr="term" aria-pressed="true">Day / night</button>
       <button type="button" class="lyr on" data-lyr="route" aria-pressed="true">Route</button>
       <button type="button" class="lyr on" data-lyr="sat" aria-pressed="true">Satellite</button></div>
+    <div class="lgp tm"><span class="lyrl">Time</span>
+      <input type="range" id="tOff" min="-720" max="720" step="15" value="0" aria-label="Shift the sun and terminator by up to 12 hours either way">
+      <button type="button" class="lyr on" id="tLive" aria-pressed="true">Live</button></div>
     <div class="lgp"><span class="lyrl">Tool</span>
       <button type="button" class="lyr tool" data-lyr="measure" aria-pressed="false">⌖ Measure</button></div>
   </div>
@@ -393,9 +397,9 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
     <h2>Selected <em>work</em></h2>
   </div>
   <div class="chips rv" role="group" aria-label="Filter work">
-    <button class="chip on" type="button" data-f="all" aria-pressed="true">All<i>11</i></button>
+    <button class="chip on" type="button" data-f="all" aria-pressed="true">All<i>12</i></button>
     <button class="chip" type="button" data-f="delivery" aria-pressed="false">Delivery<i>4</i></button>
-    <button class="chip" type="button" data-f="products" aria-pressed="false">Products<i>4</i></button>
+    <button class="chip" type="button" data-f="products" aria-pressed="false">Products<i>5</i></button>
     <button class="chip" type="button" data-f="opensource" aria-pressed="false">Open source<i>1</i></button>
     <button class="chip" type="button" data-f="books" aria-pressed="false">Books<i>2</i></button>
   </div>
@@ -450,6 +454,13 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
       <div class="tags"><span class="tag">Satellite imagery</span><span class="tag">Building heights</span><span class="tag">Batch</span></div>
     </article>
 
+    <article class="card rv" data-cat="products" id="syncCard">
+      <div class="k">Product · ArcGIS Pro add-in</div>
+      <h3>ArcGIS Pro × Google Earth Sync</h3>
+      <p>Keeps ArcGIS Pro and Google Earth Pro on the same view, and adds a shadow-height calculator that reads the imagery date from either source. Built for ArcGIS Pro 3.0 to 3.4.</p>
+      <div class="tags"><span class="tag">ArcGIS Pro SDK</span><span class="tag">Google Earth Pro</span><span class="tag">Imagery dating</span></div>
+    </article>
+
     <article class="card rv" data-cat="opensource">
       <div class="swipe" id="swipe">
         <picture><source srcset="assets/mosaic-balanced.webp" type="image/webp"><img src="assets/mosaic-balanced.jpg" alt="Colour-balanced, feathered mosaic output" width="481" height="481" loading="lazy" decoding="async"></picture>
@@ -498,7 +509,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
     <div><b>Manage data</b><span>QC, publish and catalogue imagery and vector data, including supplier deliveries.</span></div>
   </div>
   <div class="kit rv"><div class="kl">Toolbox</div><div class="tags">
-    <span class="tag">ArcGIS Enterprise</span><span class="tag">ArcGIS Pro</span><span class="tag">Portal for ArcGIS</span><span class="tag">Web GIS</span><span class="tag">Geodatabases</span><span class="tag">ERDAS Imagine</span><span class="tag">ERDAS Apollo</span><span class="tag">Photogrammetry</span><span class="tag">OGC services</span><span class="tag">Python</span><span class="tag">GDAL</span><span class="tag">Google Earth Engine</span><span class="tag">Node.js</span><span class="tag">Geospatial QC</span><span class="tag">Scrum</span><span class="tag">Requirements gathering</span><span class="tag">Arabic / English UI</span></div></div>
+    <span class="tag">ArcGIS Enterprise</span><span class="tag">ArcGIS Pro</span><span class="tag">Portal for ArcGIS</span><span class="tag">Web GIS</span><span class="tag">Geodatabases</span><span class="tag">ERDAS Imagine</span><span class="tag">ERDAS Apollo</span><span class="tag">Photogrammetry</span><span class="tag">RPF imagery products</span><span class="tag">OGC services</span><span class="tag">ArcGIS Pro SDK</span><span class="tag">Python</span><span class="tag">GDAL</span><span class="tag">Google Earth Engine</span><span class="tag">Node.js</span><span class="tag">Geospatial QC</span><span class="tag">Scrum</span><span class="tag">Requirements gathering</span><span class="tag">Arabic / English UI</span></div></div>
   <div class="kit rv"><div class="kl">Sectors</div><div class="tags"><span class="tag">Government safety &amp; security</span><span class="tag">National mapping</span><span class="tag">Public safety</span><span class="tag">Smart cities</span><span class="tag">Municipalities</span></div></div>
   <div class="kit rv"><div class="kl">Certified</div><div class="tags"><span class="tag lg"><b>PMP</b> Project Management Professional</span><span class="tag lg"><b>PMI-PBA</b> Business Analysis</span><span class="tag lg"><b>PSM</b> Scrum Master</span><span class="tag lg"><b>PSPO</b> Scrum Product Owner</span></div></div>
 </section>
@@ -637,7 +648,7 @@ LAND=null;
 $('fPts').textContent=n.toLocaleString('en');
 
 var view={lon:60,lat:18}, vel={lon:0,lat:0}, dragging=false, auto=!reduce, fly=null, lastInteract=0;
-var activeLeg=-1, legT=1, showSat=true, showTerm=true, showTissot=false, showGrat=true, showRoute=true, measuring=false, mpts=[], mKm=0, down=null, mouse=null, s=sun(new Date()), sunV=vec(s.lon,s.lat);
+var tOffMin=0, activeLeg=-1, legT=1, showSat=true, showTerm=true, showTissot=false, showGrat=true, showRoute=true, measuring=false, mpts=[], mKm=0, down=null, mouse=null, s=sun(new Date()), sunV=vec(s.lon,s.lat);
 
 function resize(){
   var r=cv.getBoundingClientRect(); dpr=Math.min(window.devicePixelRatio||1,2);
@@ -840,13 +851,13 @@ function updHud(){
   var e=elevAz(ll[0],ll[1],s); $('sSun').textContent=(e.el>=0?'+':'')+e.el.toFixed(1)+'° '+(e.el>0?'day':'night');
 }
 function updSun(){
-  var now=new Date(); s=sun(now); sunV=vec(s.lon,s.lat);
+  var now=new Date(Date.now()+tOffMin*60000); s=sun(now); sunV=vec(s.lon,s.lat);
   var hh=('0'+now.getUTCHours()).slice(-2)+':'+('0'+now.getUTCMinutes()).slice(-2)+':'+('0'+now.getUTCSeconds()).slice(-2)+' UTC';
-  $('utc').textContent=hh; $('sUtc').textContent=hh;
-  var r=elevAz(P.riyadh[0],P.riyadh[1],s), txt;
+  $('utc').textContent=hh; $('sUtc').textContent=hh+(tOffMin?' (sim)':'');
+  var r=elevAz(P.riyadh[0],P.riyadh[1],s), txt, RN=tOffMin?'Riyadh at '+hh.slice(0,5)+' UTC: ':'Riyadh now: ';
   if(r.el>0.5){var sh=10/Math.tan(r.el*D);
-    txt='Riyadh now: sun <b>'+r.el.toFixed(1)+'°</b> up, so a 10 m mast casts <b>'+sh.toFixed(1)+' m</b> of shadow. <a href="#shadowCard">Shadow Height Batch</a> runs this in reverse to measure buildings.';}
-  else txt='Riyadh now: sun <b>'+Math.abs(r.el).toFixed(1)+'°</b> below the horizon, no shadows. In daylight, <a href="#shadowCard">Shadow Height Batch</a> turns shadow length into building heights.';
+    txt=RN+'sun <b>'+r.el.toFixed(1)+'°</b> up, so a 10 m mast casts <b>'+sh.toFixed(1)+' m</b> of shadow. <a href="#shadowCard">Shadow Height Batch</a> runs this in reverse to measure buildings.';}
+  else txt=RN+'sun <b>'+Math.abs(r.el).toFixed(1)+'°</b> below the horizon, no shadows. In daylight, <a href="#shadowCard">Shadow Height Batch</a> turns shadow length into building heights.';
   $('sunline').innerHTML=txt;
 }
 
@@ -941,6 +952,10 @@ function frame(t){
   }
   requestAnimationFrame(frame);
 }
+(function(){var sl=$('tOff'),lv=$('tLive');
+  function set(v){tOffMin=v;sl.value=v;lv.classList.toggle('on',!v);lv.setAttribute('aria-pressed',!v);updSun();}
+  sl.addEventListener('input',function(){set(+sl.value)}); lv.addEventListener('click',function(){set(0)});
+  window.__setT=set;})();
 resize(); setRot(); updSun(); setInterval(updSun,1000);
 window.addEventListener('resize',resize);
 if(reduce){for(var w=0;w<140;w++){sat.u+=0.012;} goLeg(LEGS.length-1,true);} else setTimeout(function(){tour(0)},700);
