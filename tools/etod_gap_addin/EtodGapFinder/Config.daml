@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ArcGIS defaultAssembly="EtodGapFinder.dll" defaultNamespace="EtodGapFinder" xmlns="http://schemas.esri.com/DADF/Registry" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://schemas.esri.com/DADF/Registry file:///C:/Program%20Files/ArcGIS/Pro/bin/ArcGIS.Desktop.Framework.xsd">
-  <AddInInfo id="{6b7f3f0e-4a2c-4e57-9d3e-2f1a8c5e7d41}" version="1.0" desktopVersion="3.0.34047">
+  <AddInInfo id="{6b7f3f0e-4a2c-4e57-9d3e-2f1a8c5e7d41}" version="1.0.1" desktopVersion="3.0.34047">
     <Name>eTOD Gap Finder</Name>
     <Description>Buildings that are ICAO Area 1 / 2 obstacles but missing from the eTOD data: GlobalBuildingAtlas heights corrected with the eTOD heights, checked by the image shadows.</Description>
     <Image>Images\EtodGap32.png</Image>
     <Author>Kashif Razi</Author>
     <Company>KS GeoTech</Company>
-    <Date>12/23/2026</Date>
+    <Date>12/24/2026</Date>
     <Subject>Map Exploration, Geoprocessing</Subject>
   </AddInInfo>
   <modules>

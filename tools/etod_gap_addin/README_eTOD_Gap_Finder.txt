@@ -1,4 +1,4 @@
-eTOD GAP FINDER 1.0  -  ArcGIS Pro add-in (Pro 3.0 to 3.x)
+eTOD GAP FINDER 1.0.1  -  ArcGIS Pro add-in (Pro 3.0 to 3.x)
 =========================================================
 
 Finds the buildings that are ICAO Annex 15 Area 1 / Area 2 obstacles but are NOT in your eTOD obstacle data,
@@ -18,7 +18,9 @@ USE
 1 eTOD obstacles  - pick the point/polygon layer from the map, or browse to an AIXM 5.1 XML / shapefile / CSV.
                     Height field: blank = found by name (HEIGHT, HEIGHT_AGL, AGL, VERTEXTENT ...). Tick "feet" if it is in feet.
 2 Runways         - airport ICAO codes (e.g. OERK, OEJN) - runway ends from OurAirports,
-                    or a CSV: airport,runway,lat1,lon1,elev1,lat2,lon2,elev2 (elevations in m; blank = from the ground model).
+                    or a CSV straight from Excel: one row per runway (airport, runway, lat1, lon1, elev1, lat2, lon2, elev2)
+                    or one row per threshold (airport, RWY 01 / 19, lat, lon, elev). Decimal, DMS or AIP coordinates
+                    (244218.40N); elevations in m, or feet when the column name has "ft". Blank elevation = ground model.
 3 Image           - optional: an image layer, a file, or "Esri" for World Imagery. Used to check the heights by the shadows.
 4 Ground          - optional: your DTM layer/file. Blank = Copernicus GLO-30 with the buildings taken off it.
 5 Area            - the current map extent (start with this), or everything within 45 km of the runways.
