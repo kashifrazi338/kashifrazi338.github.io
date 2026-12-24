@@ -17,7 +17,7 @@ jobs:
         shell: bash
         run: |
           cd results_tool
-          if ls ShadowHeightBatch_v3_14.zip.part_* >/dev/null 2>&1; then cat ShadowHeightBatch_v3_14.zip.part_* > ../eng.zip; else cp ShadowHeightBatch_v3_14.zip ../eng.zip; fi
+          if ls ShadowHeightBatch_v3_14_1.zip.part_* >/dev/null 2>&1; then cat ShadowHeightBatch_v3_14_1.zip.part_* > ../eng.zip; else cp ShadowHeightBatch_v3_14_1.zip ../eng.zip; fi
           cd .. && 7z x -y -oeng eng.zip > /dev/null
           printf 'name,lat,lon\nA,24.66,46.67\nB,24.77,46.79\n' > area.csv
           printf 'obst_id,lat,lon,HGT_AGL_FT\nX1,24.7467459,46.7229488,65\n' > et.csv

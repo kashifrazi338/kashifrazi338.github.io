@@ -1,4 +1,4 @@
-SHADOW HEIGHT BATCH 3.14  -  heights of minarets, towers, poles and pylons from satellite shadows
+SHADOW HEIGHT BATCH 3.14.1  -  heights of minarets, towers, poles and pylons from satellite shadows
 ================================================================================================
 
 WHAT IT DOES
@@ -61,6 +61,13 @@ ranked list holds half of the real minarets, the top 49% holds 85%. Every Train 
 In dense blocks, narrow gaps between buildings still look like minaret shadows, so ALWAYS check the review page.
 About 200-300 labelled examples from your own imagery should improve it clearly.
 Shadows that fall into a dark courtyard or onto another building's shadow cannot be seen - those minarets are missed.
+
+NEW IN 3.14.1
+- Runway CSV from Excel read in any form: ANSI (Arabic / Western) or UTF-8 / UTF-16, comma / semicolon / tab;
+  one row per runway (lat1, lon1, lat2, lon2 ...) or one row per threshold (RWY 01 and 19 on separate rows, paired
+  automatically); coordinates in decimal degrees, DMS (24°42'18.4"N) or AIP style (244218.40N / 0464327.20E);
+  elevation columns in m or feet (any name with "elev" / "ft").
+- A wrong input file now gives a plain message (what was found, what is expected) instead of a Python traceback.
 
 NEW IN 3.14 - eTOD GAP FINDER (buildings missing from the eTOD obstacle data)
 Used from ArcGIS Pro (add-in "eTOD Gap Finder") or from the command line:

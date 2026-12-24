@@ -30,6 +30,7 @@ namespace EtodGapFinder
     {
         private const string DockPaneId = "EtodGapFinder_Dockpane";
         private Process _proc;
+        private string _lastError;
 
         public ObservableCollection<string> FeatureLayers { get; } = new ObservableCollection<string>();
         public ObservableCollection<string> RasterLayers { get; } = new ObservableCollection<string>();
@@ -180,7 +181,7 @@ namespace EtodGapFinder
                     return;
                 }
                 SaveSettings();
-                IsRunning = true; Progress = 0; LogText = ""; Status = "Preparing the inputs...";
+                IsRunning = true; Progress = 0; LogText = ""; _lastError = null; _sb.Clear(); Status = "Preparing the inputs...";
                 Directory.CreateDirectory(OutFolder);
                 var work = Path.Combine(OutFolder, "_inputs");
                 Directory.CreateDirectory(work);
@@ -250,7 +251,13 @@ namespace EtodGapFinder
                 }
                 Status = "Running...";
                 var code = await RunEngine(args);
-                if (code != 0) { Finish($"The engine stopped with an error (code {code}) - see the log."); return; }
+                if (code != 0)
+                {
+                    var why = string.IsNullOrEmpty(_lastError) ? $"The engine stopped with an error (code {code}) - see the log." : _lastError;
+                    Finish(why);
+                    RunOnUi(() => MessageBox.Show(why, "eTOD Gap Finder"));
+                    return;
+                }
                 Status = "Adding the results to the map...";
                 await AddResults();
                 Finish("Done - results added to the map.");
@@ -297,6 +304,8 @@ namespace EtodGapFinder
                 return;
             }
             if (line.StartsWith("STEP ")) RunOnUi(() => Status = line.Substring(5));
+            if (line.StartsWith("ERROR: ")) _lastError = line.Substring(7);
+            else if (line.Contains("Error: ") && string.IsNullOrEmpty(_lastError)) _lastError = line.Trim();
             AppendLog(line);
         }
 

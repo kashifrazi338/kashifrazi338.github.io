@@ -87,7 +87,7 @@ import shapefile
 from PIL import Image, ImageDraw, ImageFont
 
 APP = "Shadow Height Batch"
-VERSION = "3.14"
+VERSION = "3.14.1"
 D2R, R2D = math.pi / 180.0, 180.0 / math.pi
 FT = 3.28084
 # automatic modes: minaret / mast shadows are 1.4-2.5 m wide; gaps between buildings and kerb lines are thinner
@@ -3036,7 +3036,7 @@ def model_class(model, score):
 def _read_table(path):
     """Rows of a CSV saved by the review page, Excel (comma / semicolon / tab, UTF-8 / UTF-16 / ANSI) or a text editor."""
     raw = open(path, "rb").read()
-    for enc in ("utf-8-sig", "utf-16", "cp1252", "cp1256", "latin-1"):
+    for enc in (("utf-16",) if raw[:2] in (b"\xff\xfe", b"\xfe\xff") or raw[1:200:2].count(0) > 50 else ()) + ("utf-8-sig", "cp1252", "cp1256", "latin-1"):
         try:
             text = raw.decode(enc)
             if "\x00" in text:
@@ -6781,10 +6781,14 @@ def main():
             set_service_auth(a.user, a.password, a.windows_auth, getattr(a, "token", None))
         def lg(m):
             print(m, flush=True)
-        etod_gaps.run(dict(etod=a.etod, runways=a.runways, airports=[x for x in (a.airports or "").replace(";", ",").split(",") if x.strip()],
-                           dtm=a.dtm, image=a.image, out_dir=a.out, cache=a.data_dir, gba_dir=a.gba_dir, no_download=a.no_download,
-                           bbox=bbox, sun_elev=a.sun_elev, shadow_az=a.shadow_az,
-                           params=dict(strip_half=a.strip_half, strip_ext=a.strip_ext)), sys.modules[__name__], log=lg, progress=prog)
+        try:
+            etod_gaps.run(dict(etod=a.etod, runways=a.runways, airports=[x for x in (a.airports or "").replace(";", ",").split(",") if x.strip()],
+                               dtm=a.dtm, image=a.image, out_dir=a.out, cache=a.data_dir, gba_dir=a.gba_dir, no_download=a.no_download,
+                               bbox=bbox, sun_elev=a.sun_elev, shadow_az=a.shadow_az,
+                               params=dict(strip_half=a.strip_half, strip_ext=a.strip_ext)), sys.modules[__name__], log=lg, progress=prog)
+        except (ValueError, OSError) as ex:
+            print(f"ERROR: {ex}", flush=True)
+            sys.exit(1)
         return
     if a.make_light:
         make_light_files(a.ndsm, split_paths(a.metadata) if a.metadata else None, a.out if "--out" in sys.argv else None, a.peak_min)

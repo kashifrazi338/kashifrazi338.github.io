@@ -20,6 +20,7 @@ Data: GBA.LoD1 / GBA.Polygon are CC BY-NC 4.0 (non-commercial), GBA.ODbLPolygon 
 OurAirports runways public domain.
 """
 import csv
+import io
 import json
 import math
 import os
@@ -209,33 +210,188 @@ def read_aixm(path, log=print):
 
 
 # ======================================================================= runways
-def read_runways(path, log=print):
-    """CSV: airport, runway, lat1, lon1, elev1, lat2, lon2, elev2 (elevations in m; *_ft columns in feet), optional arp_lat / arp_lon.
-    OurAirports runways.csv columns (le_latitude_deg, le_elevation_ft, ...) are read too."""
-    rows = list(csv.DictReader(open(path, newline="", encoding="utf-8-sig")))
-    out = []
-    for r in rows:
-        k = {_nk(a): a for a in r}
-
-        def g(*names, ft=False):
-            for n in names:
-                if _nk(n) in k:
-                    v = _num(r[k[_nk(n)]])
-                    if v is not None:
-                        return v * 0.3048 if ft else v
-            return None
-        la1, lo1 = g("lat1", "le_latitude_deg"), g("lon1", "le_longitude_deg")
-        la2, lo2 = g("lat2", "he_latitude_deg"), g("lon2", "he_longitude_deg")
-        if None in (la1, lo1, la2, lo2):
+def read_csv_any(path):
+    """Rows of a CSV from Excel or any editor: UTF-8 / UTF-16 / Windows ANSI (Arabic or Western), comma / semicolon / tab.
+    Returns (rows as dicts, field names)."""
+    raw = open(path, "rb").read()
+    text = None
+    for enc in (("utf-16",) if raw[:2] in (b"\xff\xfe", b"\xfe\xff") or raw[1:200:2].count(0) > 50 else ()) + ("utf-8-sig", "cp1256", "cp1252", "latin-1"):
+        try:
+            t = raw.decode(enc)
+        except UnicodeDecodeError:
             continue
-        e1 = g("elev1", "elev1_m") or g("elev1_ft", "le_elevation_ft", ft=True)
-        e2 = g("elev2", "elev2_m") or g("elev2_ft", "he_elevation_ft", ft=True)
-        out.append(dict(airport=str(r.get(k.get("airport", ""), "") or r.get(k.get("airportident", ""), "") or ""),
-                        runway=str(r.get(k.get("runway", ""), "") or f"{r.get(k.get('leident', ''), '')}/{r.get(k.get('heident', ''), '')}"),
-                        lat1=la1, lon1=lo1, lat2=la2, lon2=lo2, elev1=e1, elev2=e2,
-                        arp_lat=g("arp_lat"), arp_lon=g("arp_lon")))
-    log(f"Runways: {len(out)} from {os.path.basename(path)}")
-    return out
+        if "\x00" in t:
+            continue
+        text = t
+        break
+    if text is None:
+        text = raw.decode("latin-1")
+    lines = [ln for ln in text.splitlines() if ln.strip()]
+    first = lines[0] if lines else ""
+    delim = max((",", ";", "\t", "|"), key=lambda d: first.count(d))
+    rd = csv.DictReader(io.StringIO("\n".join(lines)), delimiter=delim)
+    fields = [(f or "").strip() for f in (rd.fieldnames or [])]
+    rows = [{(k or "").strip(): (v or "").strip() if isinstance(v, str) else v for k, v in r.items()} for r in rd]
+    return rows, fields
+
+
+_DMS_RE = re.compile(r"^\s*([NSEW])?\s*(\d{1,3})\s*[°:\s\-]\s*(\d{1,2})\s*['′:\s\-]\s*(\d{1,2}(?:[.,]\d+)?)\s*[\"″]?\s*([NSEW])?\s*$")
+_AIP_RE = re.compile(r"^\s*([NSEW])?\s*(\d{6,7}(?:[.,]\d+)?)\s*([NSEW])?\s*$")
+
+
+def parse_angle(v, is_lat):
+    """Decimal degrees, DMS (24°42'18.4"N, 24 42 18.4 N, N24-42-18.4) or AIP style (244218.40N / 0464327.20E)."""
+    if v is None:
+        return None
+    t = str(v).strip().upper().replace("º", "°").replace("’", "'").replace("”", '"').replace("''", '"')
+    if not t:
+        return None
+    m = _DMS_RE.match(t)
+    if m:
+        h = m.group(1) or m.group(5) or ""
+        val = float(m.group(2)) + float(m.group(3)) / 60 + float(m.group(4).replace(",", ".")) / 3600
+        return -val if h in ("S", "W") else val
+    m = _AIP_RE.match(t)
+    if m and (m.group(1) or m.group(3) or len(m.group(2).split(".")[0].split(",")[0]) in (6, 7)):
+        digits = m.group(2).replace(",", ".")
+        ip = digits.split(".")[0]
+        nd = 2 if is_lat else 3
+        if len(ip) == nd + 4:
+            h = m.group(1) or m.group(3) or ""
+            val = float(ip[:nd]) + float(ip[nd:nd + 2]) / 60 + float(ip[nd + 2:] + (digits[len(ip):] or "")) / 3600
+            return -val if h in ("S", "W") else val
+    t2 = t.rstrip("NSEW").lstrip("NSEW").strip()
+    f = _num(t2)
+    if f is None:
+        return None
+    if t.endswith(("S", "W")) or t.startswith(("S", "W")):
+        f = -abs(f)
+    return f
+
+
+# column names seen in runway / threshold tables (compared without case, spaces or punctuation)
+_RW = dict(
+    lat1=("lat1", "lat_1", "latitude1", "thr1lat", "thr1latitude", "startlat", "latstart", "le_latitude_deg", "lelat", "lowlat"),
+    lon1=("lon1", "lon_1", "long1", "lng1", "longitude1", "thr1lon", "thr1long", "thr1longitude", "startlon", "lonstart",
+          "le_longitude_deg", "lelon", "lowlon"),
+    lat2=("lat2", "lat_2", "latitude2", "thr2lat", "thr2latitude", "endlat", "latend", "he_latitude_deg", "helat", "highlat"),
+    lon2=("lon2", "lon_2", "long2", "lng2", "longitude2", "thr2lon", "thr2long", "thr2longitude", "endlon", "lonend",
+          "he_longitude_deg", "helon", "highlon"),
+    elev1=("elev1", "elev1_m", "elevation1", "thr1elev", "thr1elevation", "startelev", "elev1m"),
+    elev2=("elev2", "elev2_m", "elevation2", "thr2elev", "thr2elevation", "endelev", "elev2m"),
+    elev1ft=("elev1_ft", "elev1ft", "le_elevation_ft", "thr1elevft", "elevation1ft"),
+    elev2ft=("elev2_ft", "elev2ft", "he_elevation_ft", "thr2elevft", "elevation2ft"),
+    lat=("lat", "latitude", "thrlat", "thresholdlat", "thrlatitude", "y", "lat_dd", "latdd"),
+    lon=("lon", "long", "lng", "longitude", "thrlon", "thrlong", "thresholdlon", "thrlongitude", "x", "lon_dd", "londd"),
+    elev=("elev", "elevation", "elev_m", "elevm", "threlev", "thrElevation", "thresholdelev", "elevationm", "alt", "altitude"),
+    elevft=("elev_ft", "elevft", "elevationft", "threlevft", "elevation_ft"),
+    airport=("airport", "airport_ident", "airportident", "icao", "icao_code", "icaocode", "aerodrome", "ad", "location", "arpt"),
+    runway=("runway", "rwy", "runway_id", "runwayid", "designator", "rwy_desig", "rwydesig", "thr", "threshold", "ident"),
+    arp_lat=("arp_lat", "arplat"), arp_lon=("arp_lon", "arplon"))
+
+
+def _rw_desig_pair(a, b):
+    """True when two threshold designators are the two ends of one runway (01/19, 18L/36R, 09C/27C)."""
+    def sp(d):
+        m = re.match(r"^\s*(?:RWY\s*)?(\d{1,2})\s*([LRC]?)\s*$", str(d).upper())
+        return (int(m.group(1)), m.group(2)) if m else None
+    pa, pb = sp(a), sp(b)
+    if not pa or not pb:
+        return False
+    opp = {"L": "R", "R": "L", "C": "C", "": ""}
+    return (pa[0] + 18 - 1) % 36 + 1 == pb[0] and opp[pa[1]] == pb[1]
+
+
+def read_runways(path, log=print):
+    """Runway ends from a CSV, in either layout:
+       one row per runway:   airport, runway, lat1, lon1, elev1, lat2, lon2, elev2   (elevations m; *_ft columns feet)
+       one row per threshold: airport, runway (01, 19, 18L ...), lat, lon, elev    -> ends paired by designator
+    Coordinates in decimal degrees, DMS or AIP style (244218.40N). OurAirports runways.csv is read too."""
+    rows, fields = read_csv_any(path)
+    k = {_nk(a): a for a in fields}
+
+    def col(key):
+        return next((k[_nk(n)] for n in _RW[key] if _nk(n) in k), None)
+
+    C = {key: col(key) for key in _RW}
+    # elevation columns named any other way: "THR Elev (m)", "Elevation_ft", "Elev 1 (ft)" ...
+    for f in fields:
+        n = _nk(f)
+        if not ("elev" in n or n.startswith("alt")) or "lat" in n or "lon" in n:
+            continue
+        ft = "ft" in n or "feet" in n
+        num = "1" if "1" in n else "2" if "2" in n else ""
+        key = f"elev{num}{'ft' if ft else ''}"
+        if key in C and not C[key]:
+            C[key] = f
+
+    def val(r, key, is_lat=None, ft=False):
+        c = C.get(key)
+        if not c:
+            return None
+        v = parse_angle(r.get(c), is_lat) if is_lat is not None else _num(r.get(c))
+        return None if v is None else (v * 0.3048 if ft else v)
+
+    def text(r, key):
+        c = C.get(key)
+        return str(r.get(c) or "").strip() if c else ""
+
+    out = []
+    if C["lat1"] and C["lon1"] and C["lat2"] and C["lon2"]:
+        for r in rows:
+            la1, lo1, la2, lo2 = val(r, "lat1", True), val(r, "lon1", False), val(r, "lat2", True), val(r, "lon2", False)
+            if None in (la1, lo1, la2, lo2):
+                continue
+            e1 = val(r, "elev1") if val(r, "elev1") is not None else val(r, "elev1ft", ft=True)
+            e2 = val(r, "elev2") if val(r, "elev2") is not None else val(r, "elev2ft", ft=True)
+            rw = text(r, "runway")
+            if not rw and "le_ident" in fields:
+                rw = f"{r.get('le_ident', '')}/{r.get('he_ident', '')}"
+            out.append(dict(airport=text(r, "airport"), runway=rw, lat1=la1, lon1=lo1, lat2=la2, lon2=lo2, elev1=e1, elev2=e2,
+                            arp_lat=val(r, "arp_lat"), arp_lon=val(r, "arp_lon")))
+    elif C["lat"] and C["lon"]:
+        thr = []
+        for r in rows:
+            la, lo = val(r, "lat", True), val(r, "lon", False)
+            if la is None or lo is None:
+                continue
+            e = val(r, "elev") if val(r, "elev") is not None else val(r, "elevft", ft=True)
+            thr.append(dict(ap=text(r, "airport"), rw=text(r, "runway"), lat=la, lon=lo, e=e))
+        used = set()
+        for i, a in enumerate(thr):
+            if i in used:
+                continue
+            for j in range(i + 1, len(thr)):
+                b = thr[j]
+                if j in used or a["ap"] != b["ap"] or not _rw_desig_pair(a["rw"], b["rw"]):
+                    continue
+                used.update((i, j))
+                out.append(dict(airport=a["ap"], runway=f"{a['rw']}/{b['rw']}", lat1=a["lat"], lon1=a["lon"], lat2=b["lat"],
+                                lon2=b["lon"], elev1=a["e"], elev2=b["e"], arp_lat=None, arp_lon=None))
+                break
+        single = [thr[i]["rw"] or f"row {i + 2}" for i in range(len(thr)) if i not in used]
+        if single:
+            log(f"  thresholds without their opposite end (skipped): {', '.join(single[:10])}")
+    # sanity: a runway is 200 m to 8 km long (catches swapped lat/lon or a wrong end)
+    good = []
+    for rw in out:
+        L = math.hypot((rw["lat2"] - rw["lat1"]) * 110540, (rw["lon2"] - rw["lon1"]) * 111320 * math.cos(rw["lat1"] * D2R))
+        if 200 <= L <= 8000:
+            good.append(rw)
+        else:
+            log(f"  runway {rw['airport']} {rw['runway']} skipped: ends {L:.0f} m apart (check the coordinates)")
+    if not good:
+        raise ValueError(
+            f"{os.path.basename(path)}: no runways read. Columns found: {', '.join(fields) or '(none)'}.\n"
+            "Use either  airport, runway, lat1, lon1, elev1, lat2, lon2, elev2  (one row per runway)\n"
+            "or  airport, runway, lat, lon, elev  (one row per threshold: 01 and 19 on separate rows).\n"
+            "Coordinates: decimal degrees, DMS (24°42'18.4\"N) or AIP style (244218.40N). Elevations in m (or *_ft columns).\n"
+            "Or leave the CSV out and type the airport ICAO codes instead.")
+    log(f"Runways: {len(good)} from {os.path.basename(path)}")
+    for rw in good:
+        log(f"  {rw['airport']} {rw['runway']}: ends {rw['lat1']:.5f},{rw['lon1']:.5f} - {rw['lat2']:.5f},{rw['lon2']:.5f}, "
+            f"elevation {'-' if rw['elev1'] is None else round(rw['elev1'], 1)} / {'-' if rw['elev2'] is None else round(rw['elev2'], 1)} m")
+    return good
 
 
 def ourairports_runways(shb, cache, idents=None, bbox=None, log=print):
@@ -1078,6 +1234,14 @@ def selftest(folder, shb, log=print):
     with open(os.path.join(d, "runways.csv"), "w", newline="") as f:
         w = csv.writer(f); w.writerow(["airport", "runway", "lat1", "lon1", "elev1", "lat2", "lon2", "elev2"])
         w.writerow([rw["airport"], rw["runway"], rw["lat1"], rw["lon1"], rw["elev1"], rw["lat2"], rw["lon2"], rw["elev2"]])
+    # the same runway as Excel saves a threshold table: ANSI, semicolons, AIP coordinates, a dash in a header
+    def aip(v, nd, h):
+        dd = int(v); mm = int((v - dd) * 60); ss = ((v - dd) * 60 - mm) * 60
+        return f"{dd:0{nd}d}{mm:02d}{ss:05.2f}{h}"
+    with open(os.path.join(d, "runways_thresholds_excel.csv"), "wb") as f:
+        f.write(("ICAO;RWY;THR Lat;THR Long;THR Elev (m);Remark \u2013 source\r\n"
+                 f"TEST;01;{aip(rw['lat1'], 2, 'N')};{aip(rw['lon1'], 3, 'E')};600;AIP \u2013 test\r\n"
+                 f"TEST;19;{aip(rw['lat2'], 2, 'N')};{aip(rw['lon2'], 3, 'E')};600;AIP \u2013 test\r\n").encode("cp1252"))
     loc = Local(lat0, lon0)
 
     def ll(x, y):
@@ -1166,7 +1330,8 @@ def selftest(folder, shb, log=print):
     ok = True
     for src in ("etod.shp", "etod.xml"):
         out = os.path.join(d, "out_" + src.split(".")[1])
-        res = run(dict(etod=os.path.join(d, src), runways=os.path.join(d, "runways.csv"), dtm=os.path.join(d, "dtm.tif"), image=os.path.join(d, "image.tif"),
+        rwf = "runways.csv" if src == "etod.shp" else "runways_thresholds_excel.csv"
+        res = run(dict(etod=os.path.join(d, src), runways=os.path.join(d, rwf), dtm=os.path.join(d, "dtm.tif"), image=os.path.join(d, "image.tif"),
                        out_dir=out, cache=os.path.join(d, "cache"), gba_dir=os.path.join(d, "gba"), no_download=True), shb, log=log)
         rows = list(csv.DictReader(open(os.path.join(out, "etod_missing_buildings.csv"), encoding="utf-8-sig")))
         want = [b for b in T if b["obst"] and not b["e"]]
